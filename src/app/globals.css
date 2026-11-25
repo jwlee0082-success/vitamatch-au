@@ -1,0 +1,159 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-display);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --pine: #1b3a2f;
+  --leaf: #3f7a62;
+  --mist: #d9ebe3;
+  --foam: #f3faf6;
+  --citrus: #d6e86a;
+  --sand: #e7efd8;
+  --ink-soft: #3d5349;
+  --quiet: #6d8177;
+  --line: #c5d9ce;
+  --cream: #eef6f1;
+
+  --background: var(--foam);
+  --foreground: var(--pine);
+  --card: #ffffff;
+  --card-foreground: var(--pine);
+  --popover: #ffffff;
+  --popover-foreground: var(--pine);
+  --primary: var(--pine);
+  --primary-foreground: var(--foam);
+  --secondary: var(--mist);
+  --secondary-foreground: var(--pine);
+  --muted: var(--mist);
+  --muted-foreground: var(--quiet);
+  --accent: var(--sand);
+  --accent-foreground: var(--pine);
+  --destructive: oklch(0.55 0.2 25);
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--leaf);
+  --chart-1: var(--leaf);
+  --chart-2: var(--citrus);
+  --chart-3: var(--pine);
+  --chart-4: #5fa889;
+  --chart-5: #9fc5b4;
+  --radius: 0.75rem;
+  --sidebar: var(--foam);
+  --sidebar-foreground: var(--pine);
+  --sidebar-primary: var(--pine);
+  --sidebar-primary-foreground: var(--foam);
+  --sidebar-accent: var(--mist);
+  --sidebar-accent-foreground: var(--pine);
+  --sidebar-border: var(--line);
+  --sidebar-ring: var(--leaf);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    background-image:
+      radial-gradient(ellipse 80% 50% at 10% -10%, #cfe8dc 0%, transparent 55%),
+      radial-gradient(ellipse 60% 40% at 100% 0%, #e4f0c9 0%, transparent 45%),
+      linear-gradient(180deg, #eef6f1 0%, #f7fcf9 40%, #e8f3ed 100%);
+    background-attachment: fixed;
+  }
+  html {
+    @apply font-sans;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes drift {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-12px) rotate(2deg);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
+
+.animate-rise {
+  animation: rise 0.55s ease-out both;
+}
+
+.animate-drift {
+  animation: drift 7s ease-in-out infinite;
+}
+
+.hero-shimmer {
+  background-size: 200% 200%;
+  animation: shimmer 8s ease infinite alternate;
+}
+
+.leaf-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%233f7a62' fill-opacity='0.07'%3E%3Cpath d='M30 5c8 10 8 20 0 30-8-10-8-20 0-30zm0 20c8 10 8 20 0 30-8-10-8-20 0-30z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+}
