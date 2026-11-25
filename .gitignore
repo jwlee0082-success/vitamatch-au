@@ -44,5 +44,7 @@ next-env.d.ts
 vitamatch-week1/vitamatch.db
 vitamatch-week1/exports/
 vitamatch-week1/cw_deals.csv
+vitamatch-week1/coles_deals.csv
+vitamatch-week1/woolworths_deals.csv
 __pycache__/
 *.py[cod]

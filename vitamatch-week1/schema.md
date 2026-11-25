@@ -117,3 +117,22 @@ python scrape_cw.py
   (현재 404/차단이면 `shop-online/81/vitamins-supplements`로 자동 폴백)
 - 결과 CSV: `cw_deals.csv`
 - DB: `weekly_deals` (`retailer='Chemist Warehouse'`)
+
+---
+
+## Coles & Woolworths scrape
+
+```bash
+cd vitamatch-week1
+python scrape_supermarkets.py
+# or one retailer:
+python scrape_supermarkets.py --retailer coles
+python scrape_supermarkets.py --retailer woolworths
+```
+
+| Retailer    | Source                                                                 | CSV                     |
+| ----------- | ---------------------------------------------------------------------- | ----------------------- |
+| Coles       | `browse/health-beauty/vitamins-supplements` (`__NEXT_DATA__`) + search | `coles_deals.csv`       |
+| Woolworths  | cookie warm-up + `/apis/ui/Search/products`                            | `woolworths_deals.csv`  |
+
+Both insert into `weekly_deals` with `retailer='Coles'` / `retailer='Woolworths'`.
