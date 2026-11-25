@@ -29,6 +29,18 @@ Open [http://localhost:3847](http://localhost:3847).
 | `npm run start`| Serve the production build |
 | `npm run lint` | Run ESLint               |
 
+## Week 1 database (`vitamatch-week1/`)
+
+SQLite schema and init for AU supplement price comparison / ingredient recommendation:
+
+```bash
+cd vitamatch-week1
+python3 database.py              # create empty tables in vitamatch.db
+python3 database.py --export-csv # also write exports/*.csv
+```
+
+See `vitamatch-week1/schema.md` for table definitions.
+
 ## Notes
 
 - Formulas are computed in the browser. Nothing is saved to a server.

@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# vitamatch-week1 local data
+vitamatch-week1/vitamatch.db
+vitamatch-week1/exports/
