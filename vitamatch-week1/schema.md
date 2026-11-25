@@ -160,3 +160,15 @@ python compare_prices.py
 ```
 
 Joins `products_master` × `weekly_deals`, groups by `product_id` / brand·ingredient·dose soft key, writes `price_comparison.csv`, and prints savings / discount / unit-price top 10.
+
+---
+
+## Recommendations
+
+```bash
+cd vitamatch-week1
+python recommend.py
+python recommend.py --health-goal "피로,면역" --max-price 30 --json --csv
+```
+
+`recommend_supplements(...)` filters by goals/ingredients/budget/retailer and ranks current lowest-price deals.

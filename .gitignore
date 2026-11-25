@@ -47,5 +47,7 @@ vitamatch-week1/cw_deals.csv
 vitamatch-week1/coles_deals.csv
 vitamatch-week1/woolworths_deals.csv
 vitamatch-week1/price_comparison.csv
+vitamatch-week1/recommendations.json
+vitamatch-week1/recommendations.csv
 __pycache__/
 *.py[cod]
