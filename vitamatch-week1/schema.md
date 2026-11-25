@@ -149,3 +149,14 @@ python normalize_products.py --no-llm   # rules only
 ```
 
 Parses `weekly_deals.raw_title` (imports CSV if DB empty), UPSERTs `products_master`, and rewrites `weekly_deals.product_id` to the normalized master id.
+
+---
+
+## Price comparison
+
+```bash
+cd vitamatch-week1
+python compare_prices.py
+```
+
+Joins `products_master` × `weekly_deals`, groups by `product_id` / brand·ingredient·dose soft key, writes `price_comparison.csv`, and prints savings / discount / unit-price top 10.

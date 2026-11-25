@@ -42,6 +42,7 @@ python3 -m playwright install chromium
 python3 scrape_cw.py             # Chemist Warehouse vitamins → cw_deals.csv + weekly_deals
 python3 scrape_supermarkets.py   # Coles + Woolworths → CSV + weekly_deals
 python3 normalize_products.py    # raw_title → products_master + relink deals
+python3 compare_prices.py        # cross-retailer price comparison CSV + insights
 ```
 
 See `vitamatch-week1/schema.md` for table definitions.
