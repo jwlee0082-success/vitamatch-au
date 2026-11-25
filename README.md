@@ -37,6 +37,9 @@ SQLite schema and init for AU supplement price comparison / ingredient recommend
 cd vitamatch-week1
 python3 database.py              # create empty tables in vitamatch.db
 python3 database.py --export-csv # also write exports/*.csv
+pip install -r requirements.txt
+python3 -m playwright install chromium
+python3 scrape_cw.py             # Chemist Warehouse vitamins → cw_deals.csv + weekly_deals
 ```
 
 See `vitamatch-week1/schema.md` for table definitions.

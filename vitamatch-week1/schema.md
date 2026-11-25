@@ -101,3 +101,19 @@ python database.py
 ```
 
 빈 테이블이 생성되고 성공 메시지가 출력됩니다.
+
+---
+
+## Chemist Warehouse scrape
+
+```bash
+cd vitamatch-week1
+pip install -r requirements.txt
+python -m playwright install chromium
+python scrape_cw.py
+```
+
+- 기본 시작 URL: `https://www.chemistwarehouse.com.au/buy/vitamins`  
+  (현재 404/차단이면 `shop-online/81/vitamins-supplements`로 자동 폴백)
+- 결과 CSV: `cw_deals.csv`
+- DB: `weekly_deals` (`retailer='Chemist Warehouse'`)

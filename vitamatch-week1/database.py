@@ -130,6 +130,66 @@ def export_all_to_csv(
     return paths
 
 
+WEEKLY_DEALS_CSV_FIELDS = [
+    "product_id",
+    "retailer",
+    "raw_title",
+    "regular_price",
+    "sale_price",
+    "discount_pct",
+    "image_url",
+    "product_url",
+    "scraped_at",
+]
+
+
+def insert_weekly_deals(
+    deals: list[dict],
+    db_path: Path = DB_PATH,
+) -> int:
+    """Insert deal rows into weekly_deals. Returns number of rows inserted."""
+    if not deals:
+        return 0
+
+    init_db(db_path)
+    columns = [
+        "product_id",
+        "retailer",
+        "raw_title",
+        "regular_price",
+        "sale_price",
+        "discount_pct",
+        "image_url",
+        "product_url",
+        "scraped_at",
+    ]
+    placeholders = ", ".join("?" for _ in columns)
+    sql = f"INSERT INTO weekly_deals ({', '.join(columns)}) VALUES ({placeholders})"
+
+    rows = []
+    for deal in deals:
+        rows.append(tuple(deal.get(col) for col in columns))
+
+    with get_connection(db_path) as conn:
+        conn.executemany(sql, rows)
+        conn.commit()
+    return len(rows)
+
+
+def save_deals_csv(
+    deals: list[dict],
+    csv_path: Path,
+) -> Path:
+    """Write scraped deals to CSV (header-only when empty)."""
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    with csv_path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=WEEKLY_DEALS_CSV_FIELDS, extrasaction="ignore")
+        writer.writeheader()
+        for deal in deals:
+            writer.writerow({field: deal.get(field) for field in WEEKLY_DEALS_CSV_FIELDS})
+    return csv_path
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Initialize VitaMatch SQLite DB and optionally export CSV."
