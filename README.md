@@ -44,7 +44,10 @@ python3 scrape_supermarkets.py   # Coles + Woolworths → CSV + weekly_deals
 python3 normalize_products.py    # raw_title → products_master + relink deals
 python3 compare_prices.py        # cross-retailer price comparison CSV + insights
 python3 recommend.py             # goal-based deal recommendations (+ JSON/CSV)
+cd vitamatch-week1 && streamlit run app.py --server.port 8501 --server.address 0.0.0.0
 ```
+
+Streamlit demo (**port 8501**): VitaMatch AU curation & lowest-price matching dashboard.
 
 See `vitamatch-week1/schema.md` for table definitions.
 

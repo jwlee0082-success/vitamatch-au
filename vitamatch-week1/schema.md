@@ -172,3 +172,14 @@ python recommend.py --health-goal "피로,면역" --max-price 30 --json --csv
 ```
 
 `recommend_supplements(...)` filters by goals/ingredients/budget/retailer and ranks current lowest-price deals.
+
+---
+
+## Streamlit dashboard
+
+```bash
+cd vitamatch-week1
+streamlit run app.py --server.port 8501 --server.address 0.0.0.0
+```
+
+Open **http://localhost:8501** (port **8501**). Sidebar filters call `recommend_supplements` live; tabs cover recommendations, price comparison, and raw tables.
