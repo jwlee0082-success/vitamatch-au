@@ -136,3 +136,16 @@ python scrape_supermarkets.py --retailer woolworths
 | Woolworths  | cookie warm-up + `/apis/ui/Search/products`                            | `woolworths_deals.csv`  |
 
 Both insert into `weekly_deals` with `retailer='Coles'` / `retailer='Woolworths'`.
+
+---
+
+## Product normalization
+
+```bash
+cd vitamatch-week1
+# optional: put OPENAI_API_KEY or GEMINI_API_KEY in .env
+python normalize_products.py
+python normalize_products.py --no-llm   # rules only
+```
+
+Parses `weekly_deals.raw_title` (imports CSV if DB empty), UPSERTs `products_master`, and rewrites `weekly_deals.product_id` to the normalized master id.
