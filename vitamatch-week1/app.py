@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""VitaMatch AU — modern wellness fintech Streamlit dashboard."""
+"""VitaMatch AU — dark modern editorial Streamlit dashboard."""
 
 from __future__ import annotations
 
 import html
+import io
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -16,35 +17,26 @@ from recommend import Recommendation, recommend_supplements
 
 PRICE_CSV = BASE_DIR / "price_comparison.csv"
 
-GOAL_OPTIONS = [
-    "전체",
-    "피로",
-    "면역",
-    "뼈건강",
-    "혈행",
-    "수면",
-    "관절",
-    "피부",
-    "두뇌",
-    "장건강",
-    "눈건강",
-    "간건강",
-    "임신",
-    "여성건강",
-    "남성건강",
-]
+# Keep filters compact — primary goals only
+GOAL_OPTIONS = ["피로", "면역", "뼈건강", "혈행", "수면", "관절", "피부", "장건강"]
 RETAILER_FILTERS = ["전체", "Chemist Warehouse", "Coles", "Woolworths"]
-DISCOUNT_FILTERS = ["전체", "30%+", "50% 하프프라이스"]
+DISCOUNT_FILTERS = ["전체", "30%+", "50%+"]
+SORT_OPTIONS = {
+    "매칭 점수": "score",
+    "낮은 가격": "price_asc",
+    "높은 할인율": "discount",
+    "낮은 단가": "unit",
+}
 
-RETAILER_STYLE = {
-    "Chemist Warehouse": ("#FFF3CD", "#C0392B", "CW"),
-    "Coles": ("#FDECEA", "#E01A22", "Coles"),
-    "Woolworths": ("#E8F5E9", "#178841", "Woolies"),
+RETAILER_LABEL = {
+    "Chemist Warehouse": "CHEMIST WAREHOUSE",
+    "Coles": "COLES",
+    "Woolworths": "WOOLWORTHS",
 }
 
 st.set_page_config(
     page_title="VitaMatch AU",
-    page_icon="💊",
+    page_icon="◆",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -53,319 +45,285 @@ st.markdown(
     """
 <style>
   @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Inter:wght@400;500;600;700&display=swap');
 
   :root {
-    --bg: #F7F8FA;
-    --card: #FFFFFF;
-    --ink: #1E272E;
-    --muted: #8B95A1;
-    --line: #EEF0F3;
-    --mint: #00B894;
-    --mint-soft: #E6F8F3;
-    --coral: #FF4757;
-    --coral-soft: #FFE8EA;
-    --navy: #1E272E;
-    --radius: 20px;
-    --shadow: 0 4px 20px rgba(0,0,0,0.04);
-    --shadow-hover: 0 12px 28px rgba(0,0,0,0.08);
+    --bg: #0B0D10;
+    --surface: #13171D;
+    --surface-2: #181C23;
+    --ink: #F4F6F8;
+    --muted: #8B939E;
+    --hair: rgba(255,255,255,0.09);
+    --hair-soft: rgba(255,255,255,0.06);
+    --mint: #2EE59D;
+    --coral: #FF5C77;
+    --radius: 14px;
   }
 
   html, body, [class*="css"] {
-    font-family: 'Pretendard', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: 'Inter', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: var(--ink);
+  }
+  .stApp {
+    background: radial-gradient(1200px 500px at 10% -10%, #152018 0%, transparent 55%),
+                radial-gradient(900px 400px at 100% 0%, #1A1420 0%, transparent 50%),
+                var(--bg);
   }
 
-  .stApp { background: var(--bg); color: var(--ink); }
-
-  /* Hide Streamlit chrome */
+  /* Hide Streamlit chrome / sidebar */
   header[data-testid="stHeader"] { background: transparent; }
-  #MainMenu, footer, header [data-testid="stToolbar"],
+  #MainMenu, footer,
   div[data-testid="stDecoration"],
-  a[href*="streamlit.io"],
-  button[kind="header"],
   [data-testid="stStatusWidget"],
   [data-testid="stDeployButton"],
-  [data-testid="stToolbarModeToggle"] {
-    display: none !important;
-    visibility: hidden !important;
-  }
+  [data-testid="stToolbarModeToggle"],
+  a[href*="streamlit.io"] { display: none !important; }
   section[data-testid="stSidebar"] { display: none !important; }
   .block-container {
-    padding-top: 1.25rem !important;
-    padding-bottom: 3rem !important;
-    max-width: 1200px;
+    padding-top: 1rem !important;
+    padding-bottom: 2.5rem !important;
+    max-width: 1180px;
   }
 
-  .vm-hero {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    margin-bottom: 1.25rem;
-  }
-  .vm-kicker {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    width: fit-content;
-    background: var(--mint-soft);
-    color: var(--mint);
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    padding: 0.35rem 0.7rem;
-    border-radius: 999px;
-  }
-  .vm-hero h1 {
-    margin: 0;
-    font-size: clamp(1.8rem, 3vw, 2.4rem);
-    font-weight: 800;
-    letter-spacing: -0.03em;
-    color: var(--navy);
-  }
-  .vm-hero p {
-    margin: 0;
-    color: var(--muted);
-    font-size: 1.02rem;
-  }
-
-  .bento {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 0.9rem;
-    margin: 0.4rem 0 1.3rem;
-  }
-  @media (max-width: 960px) {
-    .bento { grid-template-columns: repeat(2, 1fr); }
-  }
-  .bento-card {
-    background: var(--card);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-    padding: 1.1rem 1.15rem;
-    border: 1px solid var(--line);
-    transition: transform .2s ease, box-shadow .2s ease;
-    min-height: 112px;
-  }
-  .bento-card:hover {
-    transform: translateY(-3px);
-    box-shadow: var(--shadow-hover);
-  }
-  .bento-icon {
-    width: 34px; height: 34px;
-    border-radius: 10px;
-    display: grid; place-items: center;
-    font-size: 1rem;
-    margin-bottom: 0.7rem;
-  }
-  .bento-label {
-    color: var(--muted);
-    font-size: 0.82rem;
-    font-weight: 600;
-  }
-  .bento-value {
-    margin-top: 0.2rem;
-    font-size: 1.55rem;
-    font-weight: 800;
-    letter-spacing: -0.03em;
-    color: var(--navy);
-  }
-  .bento-value.mint { color: var(--mint); }
-  .bento-value.coral { color: var(--coral); }
-
-  .filter-shell {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 24px;
-    box-shadow: var(--shadow);
-    padding: 1rem 1.1rem 0.35rem;
-    margin-bottom: 1.1rem;
-  }
-  .filter-label {
-    font-size: 0.78rem;
-    font-weight: 700;
-    color: var(--muted);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    margin-bottom: 0.15rem;
-  }
-
-  .product-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 1rem;
-  }
-  @media (max-width: 1100px) {
-    .product-grid { grid-template-columns: repeat(2, 1fr); }
-  }
-  @media (max-width: 700px) {
-    .product-grid { grid-template-columns: 1fr; }
-  }
-  .product-card {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-    padding: 1.05rem 1.1rem 1.15rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.7rem;
-    min-height: 320px;
-    transition: transform .2s ease, box-shadow .2s ease;
-  }
-  .product-card:hover {
-    transform: translateY(-3px);
-    box-shadow: var(--shadow-hover);
-  }
-  .badge-row {
+  /* Header */
+  .vm-top {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.35rem;
-    align-items: center;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.85rem 1.25rem;
+    margin-bottom: 0.85rem;
   }
-  .badge {
+  .vm-brand {
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-size: 0.92rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    color: var(--ink);
+  }
+  .vm-sub {
+    margin-top: 0.2rem;
+    color: var(--muted);
+    font-size: 0.86rem;
+    font-weight: 500;
+  }
+
+  /* Compact KPI strip */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.45rem;
+    min-width: min(560px, 100%);
+  }
+  .kpi-cell {
+    background: var(--surface);
+    border: 1px solid var(--hair);
+    border-radius: 10px;
+    padding: 0.45rem 0.65rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+  .kpi-label {
+    color: var(--muted);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .kpi-value {
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .kpi-value.mint { color: var(--mint); }
+  .kpi-value.coral { color: var(--coral); }
+
+  /* Compact filter bar */
+  .filter-bar {
+    background: var(--surface);
+    border: 1px solid var(--hair);
+    border-radius: var(--radius);
+    padding: 0.55rem 0.75rem 0.15rem;
+    margin-bottom: 0.85rem;
+  }
+  .ctrl-label {
+    color: var(--muted);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 0.1rem;
+  }
+
+  /* Product cards */
+  .pc {
+    background: var(--surface);
+    border: 1px solid var(--hair);
+    border-radius: var(--radius);
+    padding: 0.9rem 0.95rem 0.95rem;
+    height: 100%;
+    min-height: 268px;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    transition: border-color .15s ease, transform .15s ease;
+  }
+  .pc:hover {
+    border-color: rgba(46,229,157,0.35);
+    transform: translateY(-2px);
+  }
+  .pc-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+  .pc-badges { display: flex; gap: 0.3rem; flex-wrap: wrap; align-items: center; }
+  .chip {
     display: inline-flex;
     align-items: center;
-    gap: 0.2rem;
     border-radius: 999px;
-    padding: 0.22rem 0.55rem;
-    font-size: 0.72rem;
-    font-weight: 700;
-  }
-  .badge-score {
-    background: #F1F3F5;
-    color: var(--navy);
-  }
-  .badge-off {
-    background: var(--coral-soft);
-    color: var(--coral);
-  }
-  .pc-brand {
-    color: var(--muted);
-    font-size: 0.8rem;
+    padding: 0.14rem 0.42rem;
+    font-size: 0.66rem;
     font-weight: 700;
     letter-spacing: 0.02em;
   }
-  .pc-title {
-    margin: 0.1rem 0 0;
-    font-size: 1.08rem;
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    color: var(--navy);
-    line-height: 1.3;
+  .chip-off {
+    background: rgba(255,92,119,0.14);
+    color: var(--coral);
+    border: 1px solid rgba(255,92,119,0.28);
   }
-  .spec-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
+  .chip-store {
+    background: rgba(255,255,255,0.04);
+    color: #C9D0D8;
+    border: 1px solid var(--hair);
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    letter-spacing: 0.04em;
   }
-  .spec {
-    background: #F4F6F8;
-    color: #4B5563;
-    border-radius: 8px;
-    padding: 0.22rem 0.45rem;
-    font-size: 0.75rem;
-    font-weight: 600;
+  .chip-score {
+    background: rgba(46,229,157,0.12);
+    color: var(--mint);
+    border: 1px solid rgba(46,229,157,0.28);
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
   }
-  .price-box {
-    background: linear-gradient(180deg, #F8FFFC 0%, #F3FBF8 100%);
-    border: 1px solid #D7F3EA;
-    border-radius: 14px;
-    padding: 0.75rem 0.85rem;
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    gap: 0.5rem;
-  }
-  .was {
+  .pc-brand {
     color: var(--muted);
-    text-decoration: line-through;
-    font-size: 0.82rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
-  .now {
-    color: var(--navy);
-    font-size: 1.45rem;
-    font-weight: 800;
+  .pc-title {
+    margin: 0.12rem 0 0;
+    color: var(--ink);
+    font-size: 0.98rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.3;
+    height: 2.6em;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .pc-spec {
+    color: var(--muted);
+    font-size: 0.76rem;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pc-price-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding-top: 0.15rem;
+    border-top: 1px solid var(--hair-soft);
+  }
+  .pc-now {
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
+    font-size: 1.28rem;
+    font-weight: 600;
+    color: var(--ink);
     letter-spacing: -0.03em;
     line-height: 1;
   }
-  .unit-badge {
-    background: #FFFFFF;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    padding: 0.3rem 0.55rem;
+  .pc-was {
+    margin-left: 0.35rem;
+    color: var(--muted);
+    font-size: 0.76rem;
+    text-decoration: line-through;
+  }
+  .pc-unit {
+    color: #A7B0BB;
     font-size: 0.72rem;
-    font-weight: 700;
-    color: #4B5563;
-    white-space: nowrap;
+    font-weight: 600;
+    font-family: 'IBM Plex Mono', ui-monospace, monospace;
   }
-  .reason-list {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.28rem;
+  .pc-why {
+    color: #9AA3AE;
+    font-size: 0.76rem;
+    line-height: 1.4;
+    min-height: 2.2em;
   }
-  .reason-list li {
-    font-size: 0.82rem;
-    color: #4B5563;
-    display: flex;
-    gap: 0.35rem;
-    align-items: flex-start;
-  }
-  .reason-list li::before {
-    content: "✓";
-    color: var(--mint);
-    font-weight: 800;
-    flex-shrink: 0;
-  }
-  .cta {
+  .pc-link {
     margin-top: auto;
     display: inline-flex;
-    justify-content: center;
     align-items: center;
-    width: 100%;
-    background: var(--navy);
-    color: #fff !important;
+    gap: 0.25rem;
+    color: var(--mint) !important;
     text-decoration: none !important;
-    border-radius: 12px;
-    padding: 0.72rem 0.9rem;
-    font-size: 0.9rem;
+    font-size: 0.8rem;
     font-weight: 700;
-    transition: background .15s ease, transform .15s ease;
   }
-  .cta:hover {
-    background: #2C3A45;
-    transform: translateY(-1px);
-  }
-  .cta.disabled {
-    background: #D1D5DB;
-    pointer-events: none;
-  }
-  .empty-panel {
-    background: var(--card);
-    border: 1px dashed #D8DEE6;
+  .pc-link:hover { opacity: 0.85; }
+  .empty {
+    border: 1px dashed var(--hair);
     border-radius: var(--radius);
-    padding: 2rem;
-    text-align: center;
+    background: var(--surface);
     color: var(--muted);
+    padding: 1.4rem;
+    text-align: center;
+    font-size: 0.9rem;
   }
-  .section-title {
-    font-size: 1.15rem;
-    font-weight: 800;
-    color: var(--navy);
-    margin: 0.2rem 0 0.8rem;
-    letter-spacing: -0.02em;
+  .section-h {
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+    margin: 0.15rem 0 0.65rem;
   }
 
-  /* Streamlit widget polish */
+  /* Dark widgets */
   div[data-testid="stTabs"] button {
-    font-weight: 700 !important;
+    color: var(--muted) !important;
+    font-weight: 650 !important;
+  }
+  div[data-testid="stTabs"] button[aria-selected="true"] {
+    color: var(--ink) !important;
   }
   div[data-baseweb="select"] > div,
-  div[data-testid="stNumberInput"] input,
-  div[data-testid="stTextInput"] input {
-    border-radius: 12px !important;
+  div[data-testid="stTextInput"] input,
+  div[data-testid="stNumberInput"] input {
+    background: var(--surface-2) !important;
+    border-color: var(--hair) !important;
+    color: var(--ink) !important;
+    border-radius: 10px !important;
+  }
+  div[data-testid="stSlider"] > div > div {
+    color: var(--mint) !important;
+  }
+  .stCaption, [data-testid="stCaptionContainer"] {
+    color: var(--muted) !important;
+  }
+  div[data-testid="stDataFrame"] {
+    border: 1px solid var(--hair);
+    border-radius: 12px;
+    overflow: hidden;
   }
 </style>
 """,
@@ -385,7 +343,7 @@ def safe_query_df(sql: str, db_path: Path = DB_PATH) -> pd.DataFrame:
         with get_connection(db_path) as conn:
             return pd.read_sql_query(sql, conn)
     except (sqlite3.Error, pd.errors.DatabaseError, ValueError, OSError) as exc:
-        st.caption(f"DB 조회를 건너뜁니다: {exc}")
+        st.caption(f"DB 조회 건너뜀 · {exc}")
         return pd.DataFrame()
 
 
@@ -417,7 +375,7 @@ def load_metrics(db_path: Path = DB_PATH) -> dict[str, Any]:
             metrics["max_discount"] = row["max_d"]
             metrics["avg_sale"] = row["avg_s"]
     except Exception as exc:  # noqa: BLE001
-        st.caption(f"요약 지표를 일부만 표시합니다 ({exc})")
+        st.caption(f"KPI 일부 생략 · {exc}")
     return metrics
 
 
@@ -427,109 +385,50 @@ def load_price_comparison(path: Path = PRICE_CSV) -> pd.DataFrame:
     try:
         return pd.read_csv(path)
     except Exception as exc:  # noqa: BLE001
-        st.caption(f"price_comparison.csv 읽기 실패: {exc}")
+        st.caption(f"CSV 읽기 실패 · {exc}")
         return pd.DataFrame()
 
 
-def reason_bullets(reason: str | None, limit: int = 3) -> list[str]:
+def discount_threshold(label: str | None) -> float | None:
+    if label == "30%+":
+        return 30.0
+    if label == "50%+":
+        return 50.0
+    return None
+
+
+def summarize_reason(reason: str | None) -> str:
     if not reason:
-        return ["현재 딜 기준으로 추천"]
+        return "현재 딜 기준 추천"
     parts = [p.strip() for p in str(reason).split(";") if p.strip()]
-    cleaned: list[str] = []
-    for part in parts:
-        text = part
-        for prefix in ("목표 태그 일치:", "선호 성분 포함:", "예산 적합", "고할인", "할인"):
-            if text.startswith(prefix) or prefix in text[:12]:
-                break
-        cleaned.append(text)
-    return cleaned[:limit] or ["현재 딜 기준으로 추천"]
+    short = parts[:2]
+    text = " · ".join(short)
+    return text if len(text) <= 110 else text[:107] + "…"
 
 
-def retailer_badge(retailer: str | None) -> str:
-    style = RETAILER_STYLE.get(retailer or "", ("#F1F3F5", "#1E272E", retailer or "Store"))
-    bg, fg, label = style
-    return (
-        f'<span class="badge" style="background:{bg};color:{fg};">'
-        f"{esc(label)}</span>"
-    )
-
-
-def render_product_cards(rows: list[Recommendation]) -> None:
-    if not rows:
-        st.markdown(
-            '<div class="empty-panel">조건에 맞는 추천이 없어요. '
-            "목표·예산·할인 필터를 조금 느슨하게 바꿔보세요.</div>",
-            unsafe_allow_html=True,
+def sort_rows(rows: list[Recommendation], mode: str) -> list[Recommendation]:
+    if mode == "price_asc":
+        return sorted(rows, key=lambda r: (r.sale_price, -r.score))
+    if mode == "discount":
+        return sorted(
+            rows,
+            key=lambda r: (
+                -(r.discount_pct or -1),
+                r.sale_price,
+            ),
         )
-        return
-
-    chunks: list[str] = ['<div class="product-grid">']
-    for r in rows:
-        off = (
-            f'<span class="badge badge-off">🔥 {int(round(r.discount_pct))}% OFF</span>'
-            if r.discount_pct is not None and r.discount_pct > 0
-            else ""
+    if mode == "unit":
+        return sorted(
+            rows,
+            key=lambda r: (
+                r.unit_price if r.unit_price is not None else 1e9,
+                r.sale_price,
+            ),
         )
-        score = f'<span class="badge badge-score">✨ {r.score:.0f}점</span>'
-        was = (
-            f'<div class="was">A${r.regular_price:.2f}</div>'
-            if r.regular_price is not None and r.regular_price > (r.sale_price or 0)
-            else '<div class="was">&nbsp;</div>'
-        )
-        unit = (
-            f"A${r.unit_price:.4f} / ea"
-            if r.unit_price is not None
-            else "단가 정보 없음"
-        )
-        specs = []
-        if r.main_ingredient:
-            specs.append(f'<span class="spec">{esc(r.main_ingredient)}</span>')
-        if r.health_tags:
-            for tag in str(r.health_tags).split(",")[:3]:
-                tag = tag.strip()
-                if tag:
-                    specs.append(f'<span class="spec">{esc(tag)}</span>')
-        bullets = "".join(
-            f"<li>{esc(item)}</li>" for item in reason_bullets(r.reason)
-        )
-        if r.product_url:
-            cta = (
-                f'<a class="cta" href="{esc(r.product_url)}" target="_blank" '
-                f'rel="noopener noreferrer">최저가 보러가기 →</a>'
-            )
-        else:
-            cta = '<span class="cta disabled">링크 없음</span>'
-
-        chunks.append(
-            f"""
-            <article class="product-card">
-              <div class="badge-row">
-                {retailer_badge(r.best_retailer)}
-                {off}
-                {score}
-              </div>
-              <div>
-                <div class="pc-brand">{esc(r.brand)}</div>
-                <h3 class="pc-title">{esc(r.product_name)}</h3>
-              </div>
-              <div class="spec-row">{''.join(specs) or '<span class="spec">스펙 미정</span>'}</div>
-              <div class="price-box">
-                <div>
-                  {was}
-                  <div class="now">A${r.sale_price:.2f}</div>
-                </div>
-                <div class="unit-badge">{esc(unit)}</div>
-              </div>
-              <ul class="reason-list">{bullets}</ul>
-              {cta}
-            </article>
-            """
-        )
-    chunks.append("</div>")
-    st.markdown("\n".join(chunks), unsafe_allow_html=True)
+    return sorted(rows, key=lambda r: (-r.score, r.sale_price))
 
 
-def render_bento(metrics: dict[str, Any]) -> None:
+def render_header(metrics: dict[str, Any]) -> None:
     max_d = (
         f"{metrics['max_discount']:.0f}%"
         if metrics.get("max_discount") is not None
@@ -542,26 +441,28 @@ def render_bento(metrics: dict[str, Any]) -> None:
     )
     st.markdown(
         f"""
-        <div class="bento">
-          <div class="bento-card">
-            <div class="bento-icon" style="background:#E6F8F3;">📦</div>
-            <div class="bento-label">총 분석 상품</div>
-            <div class="bento-value">{metrics.get('master_count', 0):,}</div>
+        <div class="vm-top">
+          <div>
+            <div class="vm-brand">VITAMATCH AU</div>
+            <div class="vm-sub">호주 아시안 맞춤 영양제 &amp; 최저가 매칭</div>
           </div>
-          <div class="bento-card">
-            <div class="bento-icon" style="background:#EEF2FF;">🏷️</div>
-            <div class="bento-label">이번 주 특가 딜</div>
-            <div class="bento-value mint">{metrics.get('deal_count', 0):,}</div>
-          </div>
-          <div class="bento-card">
-            <div class="bento-icon" style="background:#FFE8EA;">🔥</div>
-            <div class="bento-label">최대 할인율</div>
-            <div class="bento-value coral">{max_d}</div>
-          </div>
-          <div class="bento-card">
-            <div class="bento-icon" style="background:#F1F3F5;">💸</div>
-            <div class="bento-label">평균 최저가</div>
-            <div class="bento-value">{avg_s}</div>
+          <div class="kpi-strip">
+            <div class="kpi-cell">
+              <div class="kpi-label">SKUs</div>
+              <div class="kpi-value">{metrics.get('master_count', 0):,}</div>
+            </div>
+            <div class="kpi-cell">
+              <div class="kpi-label">Deals</div>
+              <div class="kpi-value mint">{metrics.get('deal_count', 0):,}</div>
+            </div>
+            <div class="kpi-cell">
+              <div class="kpi-label">Max OFF</div>
+              <div class="kpi-value coral">Up to {max_d}</div>
+            </div>
+            <div class="kpi-cell">
+              <div class="kpi-label">Avg price</div>
+              <div class="kpi-value">Avg {avg_s}</div>
+            </div>
           </div>
         </div>
         """,
@@ -569,208 +470,261 @@ def render_bento(metrics: dict[str, Any]) -> None:
     )
 
 
-def discount_threshold(label: str) -> float | None:
-    if label == "30%+":
-        return 30.0
-    if label == "50% 하프프라이스":
-        return 50.0
-    return None
+def render_cards(rows: list[Recommendation]) -> None:
+    if not rows:
+        st.markdown(
+            '<div class="empty">조건에 맞는 추천이 없습니다. 필터를 조금 완화해 보세요.</div>',
+            unsafe_allow_html=True,
+        )
+        return
+
+    for i in range(0, len(rows), 3):
+        cols = st.columns(3, gap="small")
+        chunk = rows[i : i + 3]
+        for col, r in zip(cols, chunk):
+            store = RETAILER_LABEL.get(r.best_retailer or "", (r.best_retailer or "STORE").upper())
+            off = (
+                f'<span class="chip chip-off">-{int(round(r.discount_pct))}%</span>'
+                if r.discount_pct is not None and r.discount_pct > 0
+                else ""
+            )
+            was = (
+                f'<span class="pc-was">A${r.regular_price:.2f}</span>'
+                if r.regular_price is not None and r.regular_price > r.sale_price
+                else ""
+            )
+            unit = (
+                f"A${r.unit_price:.3f}/정"
+                if r.unit_price is not None
+                else "—"
+            )
+            spec_bits = [r.main_ingredient or None]
+            # dose/count aren't on Recommendation — keep ingredient + tags
+            if r.health_tags:
+                spec_bits.append(str(r.health_tags).split(",")[0].strip())
+            spec = " · ".join(b for b in spec_bits if b) or "스펙 미정"
+            why = summarize_reason(r.reason)
+            link = (
+                f'<a class="pc-link" href="{esc(r.product_url)}" target="_blank" '
+                f'rel="noopener noreferrer">열기 ↗</a>'
+                if r.product_url
+                else '<span class="pc-link" style="opacity:.45">링크 없음</span>'
+            )
+            with col:
+                st.markdown(
+                    f"""
+                    <article class="pc">
+                      <div class="pc-top">
+                        <div class="pc-badges">
+                          {off}
+                          <span class="chip chip-store">{esc(store)}</span>
+                        </div>
+                        <span class="chip chip-score">{r.score:.0f}</span>
+                      </div>
+                      <div>
+                        <div class="pc-brand">{esc(r.brand)}</div>
+                        <h3 class="pc-title">{esc(r.product_name)}</h3>
+                        <div class="pc-spec">{esc(spec)}</div>
+                      </div>
+                      <div class="pc-price-row">
+                        <div>
+                          <span class="pc-now">A${r.sale_price:.2f}</span>{was}
+                        </div>
+                        <div class="pc-unit">{esc(unit)}</div>
+                      </div>
+                      <div class="pc-why">{esc(why)}</div>
+                      {link}
+                    </article>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+
+def df_to_csv_bytes(df: pd.DataFrame) -> bytes:
+    buf = io.StringIO()
+    df.to_csv(buf, index=False)
+    return buf.getvalue().encode("utf-8")
 
 
 def main() -> None:
-    st.markdown(
-        """
-        <div class="vm-hero">
-          <div class="vm-kicker">VitaMatch AU · Weekly Deals</div>
-          <h1>VitaMatch AU 💊</h1>
-          <p>호주 약국·마트 이번 주 반값 영양제 AI 큐레이터</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
     metrics = load_metrics()
-    render_bento(metrics)
+    render_header(metrics)
 
     if metrics["master_count"] == 0 or metrics["deal_count"] == 0:
-        st.info(
-            "데이터가 비어 있습니다. `scrape_*.py` → `normalize_products.py` → "
-            "`compare_prices.py`를 실행하면 추천이 채워집니다."
-        )
+        st.info("데이터가 비어 있습니다. 스크레이프 → 정규화 → 비교 스크립트를 먼저 실행하세요.")
 
-    # Top filter panel
-    st.markdown('<div class="filter-shell">', unsafe_allow_html=True)
-    st.markdown('<div class="filter-label">건강 목표</div>', unsafe_allow_html=True)
-    try:
-        goals = st.pills(
-            "건강 목표",
-            options=GOAL_OPTIONS,
-            selection_mode="multi",
-            default=["피로", "면역"],
-            label_visibility="collapsed",
-        )
-    except Exception:
+    # Compact filter bar (1–2 rows)
+    st.markdown('<div class="filter-bar">', unsafe_allow_html=True)
+    r1c1, r1c2, r1c3, r1c4, r1c5 = st.columns([1.6, 1.1, 1.2, 0.9, 1.0], gap="small")
+    with r1c1:
+        st.markdown('<div class="ctrl-label">건강 목표</div>', unsafe_allow_html=True)
         goals = st.multiselect(
-            "건강 목표",
+            "goals",
             options=GOAL_OPTIONS,
             default=["피로", "면역"],
             label_visibility="collapsed",
+            placeholder="목표 선택",
         )
-
-    f1, f2, f3, f4 = st.columns([1.3, 1.1, 1.1, 1])
-    with f1:
-        st.markdown('<div class="filter-label">최대 예산 (AUD)</div>', unsafe_allow_html=True)
+    with r1c2:
+        st.markdown('<div class="ctrl-label">최대 예산</div>', unsafe_allow_html=True)
         max_price = st.slider(
-            "max_price",
-            min_value=5,
-            max_value=100,
-            value=30,
-            step=1,
+            "budget",
+            5,
+            100,
+            30,
+            1,
             label_visibility="collapsed",
         )
-    with f2:
-        st.markdown('<div class="filter-label">판매처</div>', unsafe_allow_html=True)
-        try:
-            retailer = st.segmented_control(
-                "retailer",
-                options=RETAILER_FILTERS,
-                default="전체",
-                label_visibility="collapsed",
-            )
-        except Exception:
-            retailer = st.selectbox(
-                "판매처",
-                options=RETAILER_FILTERS,
-                index=0,
-                label_visibility="collapsed",
-            )
-    with f3:
-        st.markdown('<div class="filter-label">최소 할인율</div>', unsafe_allow_html=True)
-        try:
-            discount_label = st.segmented_control(
-                "discount",
-                options=DISCOUNT_FILTERS,
-                default="전체",
-                label_visibility="collapsed",
-            )
-        except Exception:
-            discount_label = st.selectbox(
-                "최소 할인율",
-                options=DISCOUNT_FILTERS,
-                index=0,
-                label_visibility="collapsed",
-            )
-    with f4:
-        st.markdown('<div class="filter-label">추천 개수</div>', unsafe_allow_html=True)
-        limit = st.select_slider(
-            "limit",
-            options=[6, 9, 12, 15, 18],
-            value=9,
+    with r1c3:
+        st.markdown('<div class="ctrl-label">판매처</div>', unsafe_allow_html=True)
+        retailer = st.selectbox(
+            "retailer",
+            options=RETAILER_FILTERS,
+            index=0,
+            label_visibility="collapsed",
+        )
+    with r1c4:
+        st.markdown('<div class="ctrl-label">최소 할인</div>', unsafe_allow_html=True)
+        discount_label = st.selectbox(
+            "discount",
+            options=DISCOUNT_FILTERS,
+            index=0,
+            label_visibility="collapsed",
+        )
+    with r1c5:
+        st.markdown('<div class="ctrl-label">정렬</div>', unsafe_allow_html=True)
+        sort_label = st.selectbox(
+            "sort",
+            options=list(SORT_OPTIONS.keys()),
+            index=0,
             label_visibility="collapsed",
         )
 
-    a1, a2 = st.columns(2)
-    with a1:
+    r2c1, r2c2, r2c3 = st.columns([1.2, 1.2, 0.7], gap="small")
+    with r2c1:
         prefer = st.text_input(
-            "선호 성분",
-            value="",
-            placeholder="예: magnesium, vitamin d, 오메가",
+            "prefer",
+            placeholder="선호 성분 · magnesium, vitamin d",
+            label_visibility="collapsed",
         )
-    with a2:
+    with r2c2:
         exclude = st.text_input(
-            "제외 성분",
-            value="",
-            placeholder="예: iron, fish oil",
+            "exclude",
+            placeholder="제외 성분 · iron",
+            label_visibility="collapsed",
+        )
+    with r2c3:
+        limit = st.selectbox(
+            "limit",
+            options=[6, 9, 12, 15],
+            index=1,
+            label_visibility="collapsed",
         )
     st.markdown("</div>", unsafe_allow_html=True)
 
-    selected_goals = [g for g in (goals or []) if g and g != "전체"]
-    min_discount = discount_threshold(discount_label or "전체")
-    prefer_retailer = None if not retailer or retailer == "전체" else retailer
+    prefer_retailer = None if retailer == "전체" else retailer
+    min_discount = discount_threshold(discount_label)
 
-    tab_reco, tab_compare, tab_explore = st.tabs(
-        ["✨ 맞춤 추천", "⚖️ 판매처 가격 비교", "🔎 전체 딜 탐색"]
+    tab_reco, tab_compare, tab_data = st.tabs(
+        ["추천 큐레이션", "가격 비교", "전체 데이터"]
     )
 
     with tab_reco:
-        st.markdown('<div class="section-title">AI 매칭 추천</div>', unsafe_allow_html=True)
+        st.markdown('<div class="section-h">Recommended</div>', unsafe_allow_html=True)
         try:
             rows = recommend_supplements(
-                health_goal=selected_goals or None,
+                health_goal=goals or None,
                 prefer_ingredients=prefer or None,
                 exclude_ingredients=exclude or None,
-                max_price=float(max_price) if max_price else None,
+                max_price=float(max_price),
                 retailer=prefer_retailer,
                 min_discount_pct=min_discount,
                 limit=int(limit),
                 db_path=DB_PATH,
             )
+            rows = sort_rows(rows, SORT_OPTIONS.get(sort_label, "score"))
         except Exception as exc:  # noqa: BLE001
-            st.error(f"추천 엔진을 불러오지 못했습니다: {exc}")
+            st.error(f"추천 실패 · {exc}")
             rows = []
-        render_product_cards(rows)
+
+        render_cards(rows)
+
+        if rows:
+            export_df = pd.DataFrame(
+                [
+                    {
+                        "brand": r.brand,
+                        "product_name": r.product_name,
+                        "main_ingredient": r.main_ingredient,
+                        "health_tags": r.health_tags,
+                        "best_retailer": r.best_retailer,
+                        "sale_price": r.sale_price,
+                        "regular_price": r.regular_price,
+                        "discount_pct": r.discount_pct,
+                        "unit_price": r.unit_price,
+                        "score": r.score,
+                        "reason": r.reason,
+                        "product_url": r.product_url,
+                    }
+                    for r in rows
+                ]
+            )
+            st.download_button(
+                "추천 결과 CSV",
+                data=df_to_csv_bytes(export_df),
+                file_name="vitamatch_recommendations.csv",
+                mime="text/csv",
+            )
 
     with tab_compare:
-        st.markdown(
-            '<div class="section-title">판매처별 최저가 비교</div>',
-            unsafe_allow_html=True,
-        )
+        st.markdown('<div class="section-h">Price compare</div>', unsafe_allow_html=True)
         cmp_df = load_price_comparison()
         if cmp_df.empty:
             st.markdown(
-                '<div class="empty-panel">price_comparison.csv가 아직 없습니다. '
-                "<code>python compare_prices.py</code>를 실행해 주세요.</div>",
+                '<div class="empty">price_comparison.csv가 없습니다. '
+                "<code>python compare_prices.py</code> 실행 후 다시 열어주세요.</div>",
                 unsafe_allow_html=True,
             )
         else:
-            search = st.text_input(
-                "상품·브랜드 검색",
-                placeholder="Blackmores, Magnesium, Vitamin D …",
-            )
+            c1, c2 = st.columns([2, 1], gap="small")
+            with c1:
+                q = st.text_input(
+                    "search_cmp",
+                    placeholder="브랜드·제품 검색",
+                    label_visibility="collapsed",
+                )
+            with c2:
+                sort_cmp = st.selectbox(
+                    "cmp_sort",
+                    options=["절약액", "할인율", "최저가"],
+                    index=0,
+                    label_visibility="collapsed",
+                )
+
             view = cmp_df.copy()
-            if search and search.strip():
-                q = search.strip().lower()
+            if q and q.strip():
+                ql = q.strip().lower()
                 mask = pd.Series(False, index=view.index)
                 for col in ("brand", "product_name", "main_ingredient", "best_retailer"):
                     if col in view.columns:
-                        mask = mask | view[col].astype(str).str.lower().str.contains(
-                            q, na=False
-                        )
+                        mask |= view[col].astype(str).str.lower().str.contains(ql, na=False)
                 view = view[mask]
 
-            # Retailer win share among multi-retailer matches
+            if sort_cmp == "할인율" and "max_discount_pct" in view.columns:
+                view = view.sort_values("max_discount_pct", ascending=False, na_position="last")
+            elif sort_cmp == "최저가" and "min_sale_price" in view.columns:
+                view = view.sort_values("min_sale_price", ascending=True, na_position="last")
+            elif "save_amount_vs_max" in view.columns:
+                view = view.sort_values("save_amount_vs_max", ascending=False, na_position="last")
+
             if "best_retailer" in view.columns and "retailer_count" in view.columns:
                 multi = view[view["retailer_count"].fillna(0) >= 2]
                 if not multi.empty:
-                    wins = (
-                        multi["best_retailer"]
-                        .value_counts(normalize=True)
-                        .mul(100)
-                        .round(1)
-                        .rename("최저가 우위 비율(%)")
-                    )
-                    c1, c2 = st.columns([1, 1.4])
-                    with c1:
-                        st.caption("교차 매칭 기준 최저가 우위")
-                        st.bar_chart(wins)
-                    with c2:
-                        if "max_discount_pct" in view.columns:
-                            disc = (
-                                view.dropna(subset=["max_discount_pct"])[
-                                    "max_discount_pct"
-                                ]
-                                .clip(lower=0, upper=100)
-                            )
-                            bins = pd.cut(
-                                disc,
-                                bins=[-0.1, 10, 20, 30, 40, 50, 100],
-                                labels=["0-10", "10-20", "20-30", "30-40", "40-50", "50+"],
-                            )
-                            hist = bins.value_counts().sort_index()
-                            st.caption("할인율 분포")
-                            st.bar_chart(hist)
+                    wins = multi["best_retailer"].value_counts()
+                    st.caption("교차 매칭 최저가 우위")
+                    st.bar_chart(wins, height=180, color="#2EE59D")
 
-            show_cols = [
+            cols = [
                 c
                 for c in [
                     "brand",
@@ -784,29 +738,35 @@ def main() -> None:
                     "cw_sale_price",
                     "coles_sale_price",
                     "woolworths_sale_price",
-                    "retailer_count",
                 ]
                 if c in view.columns
             ]
             st.dataframe(
-                view[show_cols].head(80) if show_cols else view.head(80),
+                view[cols].head(100) if cols else view.head(100),
                 use_container_width=True,
                 hide_index=True,
+                height=420,
+            )
+            st.download_button(
+                "비교표 CSV",
+                data=df_to_csv_bytes(view[cols] if cols else view),
+                file_name="vitamatch_price_comparison_view.csv",
+                mime="text/csv",
             )
 
-    with tab_explore:
-        st.markdown(
-            '<div class="section-title">전체 딜 / 마스터 탐색</div>',
-            unsafe_allow_html=True,
+    with tab_data:
+        st.markdown('<div class="section-h">All data</div>', unsafe_allow_html=True)
+        q = st.text_input(
+            "search_all",
+            placeholder="원본 딜·마스터 검색",
+            label_visibility="collapsed",
         )
-        q = st.text_input("원본 데이터 검색", placeholder="원본 타이틀·브랜드 검색")
         deals = safe_query_df(
             """
-            SELECT deal_id, retailer, raw_title, sale_price, regular_price,
-                   discount_pct, product_id
+            SELECT retailer, raw_title, sale_price, regular_price, discount_pct, product_id
             FROM weekly_deals
             ORDER BY discount_pct DESC NULLS LAST
-            LIMIT 300
+            LIMIT 400
             """
         )
         masters = safe_query_df(
@@ -814,7 +774,7 @@ def main() -> None:
             SELECT brand, product_name, main_ingredient, dose_amount, dose_unit,
                    total_count, health_tags, product_id
             FROM products_master
-            LIMIT 300
+            LIMIT 400
             """
         )
         if q and q.strip():
@@ -832,24 +792,33 @@ def main() -> None:
                     .any(axis=1)
                 ]
 
-        c1, c2 = st.columns(2)
-        with c1:
+        left, right = st.columns(2, gap="small")
+        with left:
             st.caption("weekly_deals")
             if deals.empty:
-                st.info("딜 데이터가 없거나 검색 결과가 없습니다.")
+                st.info("딜 없음")
             else:
-                st.dataframe(deals, use_container_width=True, hide_index=True)
-        with c2:
+                st.dataframe(deals, use_container_width=True, hide_index=True, height=420)
+                st.download_button(
+                    "딜 CSV",
+                    data=df_to_csv_bytes(deals),
+                    file_name="weekly_deals_view.csv",
+                    mime="text/csv",
+                )
+        with right:
             st.caption("products_master")
             if masters.empty:
-                st.info("마스터 데이터가 없거나 검색 결과가 없습니다.")
+                st.info("마스터 없음")
             else:
-                st.dataframe(masters, use_container_width=True, hide_index=True)
+                st.dataframe(masters, use_container_width=True, hide_index=True, height=420)
+                st.download_button(
+                    "마스터 CSV",
+                    data=df_to_csv_bytes(masters),
+                    file_name="products_master_view.csv",
+                    mime="text/csv",
+                )
 
-    st.caption(
-        "교육용 데모 · 의학적 조언 아님 · "
-        "`python3 -m streamlit run app.py --server.port 8501 --server.address 0.0.0.0`"
-    )
+    st.caption("VitaMatch AU · demo only · port 8501")
 
 
 if __name__ == "__main__":
