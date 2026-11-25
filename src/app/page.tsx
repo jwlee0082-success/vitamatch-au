@@ -25,9 +25,9 @@ export default function HomePage() {
 
         <SiteHeader />
 
-        <section className="relative z-10 flex flex-1 flex-col justify-end px-5 pb-16 pt-10 sm:px-8 sm:pb-20 lg:px-12 lg:pb-24">
+        <section className="relative z-10 flex flex-1 flex-col justify-center px-5 py-12 sm:px-8 lg:px-12 lg:py-16">
           <div className="mx-auto w-full max-w-6xl animate-rise">
-            <p className="font-[family-name:var(--font-display)] text-6xl leading-[0.92] tracking-tight text-white sm:text-7xl lg:text-8xl">
+            <p className="font-[family-name:var(--font-display)] text-5xl leading-[0.92] tracking-tight text-white sm:text-6xl lg:text-7xl">
               VitaMatch
             </p>
             <h1 className="mt-5 max-w-xl text-xl font-medium leading-snug text-white/90 sm:text-2xl">

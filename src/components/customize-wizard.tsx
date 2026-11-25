@@ -381,11 +381,15 @@ export function CustomizeWizard() {
             mocked for this demo — no payment required.
           </p>
 
-          <label className="mt-8 block">
+          <label htmlFor="pack-name" className="mt-8 block">
             <span className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--leaf)]">
               Pack name
             </span>
             <input
+              id="pack-name"
+              name="packName"
+              type="text"
+              autoComplete="off"
               value={packName}
               onChange={(e) => setPackName(e.target.value)}
               className="mt-2 w-full rounded-xl border border-[var(--line)] bg-white/90 px-4 py-3 text-lg text-[var(--pine)] outline-none ring-[var(--leaf)]/30 transition focus:ring-4"
