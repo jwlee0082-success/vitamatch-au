@@ -237,7 +237,7 @@ st.set_page_config(
 )
 
 CAPSULE_LOGO_SVG = (
-    '<svg class="vm-logo" width="40" height="40" viewBox="0 0 64 64" fill="none" '
+    '<svg class="vm-logo" width="44" height="44" viewBox="4 4 56 56" fill="none" '
     'xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
     '<defs>'
     '<linearGradient id="capLeft" x1="8" y1="12" x2="34" y2="52" gradientUnits="userSpaceOnUse">'
@@ -253,14 +253,14 @@ CAPSULE_LOGO_SVG = (
     '</linearGradient>'
     '</defs>'
     '<g transform="rotate(-32 32 32)">'
-    '<rect x="14" y="18" width="36" height="28" rx="14" fill="#059669" opacity="0.12"/>'
-    '<path d="M14 32c0-7.732 6.268-14 14-14h0c7.732 0 14 6.268 14 14v0c0 7.732-6.268 14-14 14h0C20.268 46 14 39.732 14 32z" '
-    'fill="url(#capLeft)" stroke="#059669" stroke-opacity="0.25" stroke-width="1"/>'
-    '<path d="M28 18h8c7.732 0 14 6.268 14 14v0c0 7.732-6.268 14-14 14h-8V18z" '
-    'fill="url(#capRight)" stroke="#6EE7B7" stroke-opacity="0.8" stroke-width="1"/>'
-    '<path d="M20 22c2.2-3.4 5.6-5.2 8.8-5.2 1.4 0 2.4.2 3.4.6-4.2 1-7.4 4.2-8.8 8.4-.8 2.4-1 4.4-.8 6.2-2.2-2.6-3-5.8-2.6-9.999z" '
+    '<rect x="12" y="16" width="40" height="32" rx="16" fill="#059669" opacity="0.12"/>'
+    '<path d="M12 32c0-8.837 7.163-16 16-16h0c8.837 0 16 7.163 16 16v0c0 8.837-7.163 16-16 16h0C19.163 48 12 40.837 12 32z" '
+    'fill="url(#capLeft)" stroke="#059669" stroke-opacity="0.28" stroke-width="1.2"/>'
+    '<path d="M28 16h8c8.837 0 16 7.163 16 16v0c0 8.837-7.163 16-16 16h-8V16z" '
+    'fill="url(#capRight)" stroke="#6EE7B7" stroke-opacity="0.85" stroke-width="1.2"/>'
+    '<path d="M18 20c2.4-3.8 6.2-5.8 9.8-5.8 1.5 0 2.7.2 3.8.7-4.6 1.1-8.2 4.6-9.8 9.2-.9 2.6-1.1 4.8-.9 6.8-2.4-2.8-3.3-6.4-2.9-11z" '
     'fill="url(#capShine)"/>'
-    '<circle cx="40.5" cy="26.5" r="2.2" fill="#FFFFFF" fill-opacity="0.55"/>'
+    '<circle cx="42" cy="25.5" r="2.4" fill="#FFFFFF" fill-opacity="0.55"/>'
     '</g></svg>'
 )
 
@@ -308,12 +308,13 @@ st.markdown(
 
   .vm-header {
     display: flex;
-    align-items: center;
-    gap: 0.85rem;
+    align-items: flex-start;
+    gap: 0.8rem;
     margin-bottom: 0.35rem;
   }
   .vm-logo {
     flex-shrink: 0;
+    margin-top: 0.1rem;
     filter: drop-shadow(0 6px 14px rgba(16,185,129,0.18));
   }
   .vm-wordmark {
