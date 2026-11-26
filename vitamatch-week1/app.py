@@ -369,8 +369,8 @@ st.markdown(
       linear-gradient(180deg, #F9FAF8 0%, #F4F6F3 100%);
   }
   header[data-testid="stHeader"] { background: transparent; }
-  #MainMenu, footer, [data-testid="stDeployButton"], [data-testid="stStatusWidget"],
-  section[data-testid="stSidebar"] { display: none !important; }
+  #MainMenu, footer, [data-testid="stDeployButton"], [data-testid="stAppDeployButton"],
+  [data-testid="stStatusWidget"], section[data-testid="stSidebar"] { display: none !important; }
   .block-container {
     max-width: 720px !important;
     margin: 0 auto !important;
@@ -467,22 +467,23 @@ st.markdown(
   }
 
   .hero-type {
-    min-height: clamp(180px, 28vh, 280px);
+    min-height: clamp(220px, 36vh, 340px);
     display: flex;
     align-items: center;
-    margin: 0.35rem 0 1.35rem;
+    justify-content: flex-start;
+    margin: 0.5rem 0 1.5rem;
     animation: chatIn 0.35s ease both;
   }
   .hero-type h1 {
     margin: 0 !important;
     padding: 0 !important;
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
-    font-size: clamp(1.55rem, 4.4vw, 2.2rem) !important;
+    font-size: clamp(1.7rem, 5vw, 2.45rem) !important;
     font-weight: 750 !important;
-    letter-spacing: -0.035em !important;
-    line-height: 1.28 !important;
+    letter-spacing: -0.04em !important;
+    line-height: 1.22 !important;
     color: #111827 !important;
-    max-width: 18ch;
+    max-width: 16ch;
   }
   .hero-type .cursor {
     display: inline-block;
@@ -552,26 +553,31 @@ st.markdown(
   .choice-hint {
     color: var(--muted);
     font-size: 0.84rem;
-    margin: 0 0 0.85rem;
+    margin: 0 0 0.95rem;
     font-weight: 400;
     letter-spacing: -0.01em;
   }
-  .tile-cap {
+  /* Full visual card — Streamlit button sits as a transparent hit target on top. */
+  .sym-tile {
     background: #FFFFFF;
     border: 1px solid #E5E7EB;
-    border-bottom: none;
-    border-radius: 14px 14px 0 0;
-    padding: 0.95rem 1.1rem 0.2rem;
-    margin: 0;
+    border-radius: 16px;
+    padding: 1.05rem 1.15rem 1.15rem;
+    min-height: 7.1rem;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    pointer-events: none;
   }
-  .tile-cap.on {
+  .sym-tile.on {
     background: #ECFDF5;
     border-color: #059669;
+    box-shadow: inset 0 0 0 1px #059669;
   }
-  .choice-top {
+  .sym-tile-top {
     display: flex;
     align-items: center;
     gap: 0.55rem;
+    margin-bottom: 0.7rem;
   }
   .tile-icon {
     color: #064E3B;
@@ -585,53 +591,80 @@ st.markdown(
     color: #6B7280;
     white-space: nowrap;
   }
-  .tile-cap.on .choice-tag { color: #059669; }
-  /*
-    Symptom tiles = icon cap + Streamlit button fused into one card.
-    Override the global pill radius so these never look like Select chips.
-  */
-  div[data-testid="column"] div[data-testid="element-container"]:has(.tile-cap) {
-    margin-bottom: 0 !important;
+  .sym-tile.on .choice-tag { color: #059669; }
+  .sym-tile-title {
+    margin: 0;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-size: 0.98rem;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.35;
+    color: #111827;
   }
-  div[data-testid="column"] div[data-testid="element-container"]:has(.tile-cap)
-    + div[data-testid="element-container"] {
+  .sym-tile.on .sym-tile-title { color: #064E3B; }
+  .sym-tile-check {
+    display: none;
+    margin-top: 0.65rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #059669;
+  }
+  .sym-tile.on .sym-tile-check { display: block; }
+
+  /* Streamlit 1.67+: data-testid is stColumn / stElementContainer */
+  div[data-testid="stColumn"]:has(.sym-tile) {
+    position: relative !important;
     margin-bottom: 0.75rem !important;
   }
-  div[data-testid="column"] div[data-testid="element-container"]:has(.tile-cap)
-    + div[data-testid="element-container"] div.stButton > button,
-  div[data-testid="column"] div[data-testid="element-container"]:has(.tile-cap)
-    + div[data-testid="element-container"] div.stButton > button[kind="secondary"],
-  div[data-testid="column"] div[data-testid="element-container"]:has(.tile-cap)
-    + div[data-testid="element-container"] div.stButton > button[kind="primary"] {
-    border-radius: 0 0 14px 14px !important;
-    border: 1px solid #E5E7EB !important;
-    border-top: none !important;
-    margin-top: 0 !important;
-    min-height: 3.4rem !important;
-    height: auto !important;
-    padding: 0.35rem 1.1rem 1.05rem !important;
-    background: #FFFFFF !important;
-    color: #111827 !important;
-    box-shadow: none !important;
-    opacity: 1 !important;
-    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
-    font-size: 0.95rem !important;
-    font-weight: 700 !important;
-    letter-spacing: -0.025em !important;
-    text-align: left !important;
-    justify-content: flex-start !important;
-    white-space: normal !important;
-    line-height: 1.35 !important;
+  div[data-testid="stColumn"] div[data-testid="stElementContainer"]:has(.sym-tile) {
+    margin-bottom: 0 !important;
   }
-  div[data-testid="column"] div[data-testid="element-container"]:has(.tile-cap.on)
-    + div[data-testid="element-container"] div.stButton > button,
-  div[data-testid="column"] div[data-testid="element-container"]:has(.tile-cap.on)
-    + div[data-testid="element-container"] div.stButton > button[kind="primary"],
-  div[data-testid="column"] div[data-testid="element-container"]:has(.tile-cap.on)
-    + div[data-testid="element-container"] div.stButton > button[kind="secondary"] {
-    background: #ECFDF5 !important;
-    border-color: #059669 !important;
-    color: #064E3B !important;
+  /* Invisible hit-target button covering the whole card */
+  div[data-testid="stColumn"]:has(.sym-tile)
+    div[data-testid="stVerticalBlock"]
+    > div[data-testid="stElementContainer"]:has(.sym-tile)
+    + div[data-testid="stElementContainer"] {
+    position: absolute !important;
+    inset: 0 !important;
+    z-index: 3 !important;
+    margin: 0 !important;
+    height: auto !important;
+  }
+  div[data-testid="stColumn"]:has(.sym-tile)
+    div[data-testid="stVerticalBlock"]
+    > div[data-testid="stElementContainer"]:has(.sym-tile)
+    + div[data-testid="stElementContainer"] [data-testid="stButton"],
+  div[data-testid="stColumn"]:has(.sym-tile)
+    div[data-testid="stVerticalBlock"]
+    > div[data-testid="stElementContainer"]:has(.sym-tile)
+    + div[data-testid="stElementContainer"] [data-testid="stButton"] > div {
+    height: 100% !important;
+  }
+  div[data-testid="stColumn"]:has(.sym-tile)
+    div[data-testid="stVerticalBlock"]
+    > div[data-testid="stElementContainer"]:has(.sym-tile)
+    + div[data-testid="stElementContainer"] [data-testid="stButton"] > button,
+  div[data-testid="stColumn"]:has(.sym-tile)
+    div[data-testid="stVerticalBlock"]
+    > div[data-testid="stElementContainer"]:has(.sym-tile)
+    + div[data-testid="stElementContainer"] button[data-testid="stBaseButton-secondary"],
+  div[data-testid="stColumn"]:has(.sym-tile)
+    div[data-testid="stVerticalBlock"]
+    > div[data-testid="stElementContainer"]:has(.sym-tile)
+    + div[data-testid="stElementContainer"] button[data-testid="stBaseButton-primary"] {
+    opacity: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 100% !important;
+    border: none !important;
+    border-radius: 16px !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: transparent !important;
+    cursor: pointer !important;
+    padding: 0 !important;
   }
   .selected-bar {
     display: flex;
@@ -913,11 +946,11 @@ st.markdown(
   div[data-testid="stHorizontalBlock"] {
     align-items: stretch !important;
   }
-  div[data-testid="column"] {
+  div[data-testid="stColumn"] {
     display: flex !important;
     flex-direction: column !important;
   }
-  div[data-testid="column"] > div { height: 100%; }
+  div[data-testid="stColumn"] > div { height: 100%; }
   .stTextInput input {
     border-radius: 12px !important;
     border-color: #E5E7EB !important;
@@ -1183,7 +1216,7 @@ def toggle_symptom(symptom_id: str) -> None:
 
 
 def render_choice_grid() -> None:
-    """Strict 2-col tiles: icon cap + title button fused into one card (no Select)."""
+    """Strict 2-col visual cards; transparent button is the whole-card hit target."""
     options = list(SYMPTOMS) + [
         {"id": OTHER_ID, "icon": ICON_OTHER, "tag": "Custom", "title": "Other"},
     ]
@@ -1195,9 +1228,11 @@ def render_choice_grid() -> None:
             with col:
                 st.markdown(
                     (
-                        f'<div class="tile-cap {"on" if is_on else ""}">'
-                        f'<div class="choice-top">{item["icon"]}'
+                        f'<div class="sym-tile {"on" if is_on else ""}">'
+                        f'<div class="sym-tile-top">{item["icon"]}'
                         f'<span class="choice-tag">{esc(item["tag"])}</span></div>'
+                        f'<p class="sym-tile-title">{esc(item["title"])}</p>'
+                        f'<p class="sym-tile-check">Selected</p>'
                         "</div>"
                     ),
                     unsafe_allow_html=True,
@@ -1205,7 +1240,7 @@ def render_choice_grid() -> None:
                 if st.button(
                     item["title"],
                     key=f"opt_{item['id']}",
-                    type="primary" if is_on else "secondary",
+                    type="secondary",
                     use_container_width=True,
                 ):
                     toggle_symptom(item["id"])
@@ -1215,15 +1250,15 @@ def render_choice_grid() -> None:
 def render_symptom_step() -> None:
     type_hero_message("step1_hero", STEP1_QUESTION)
     st.markdown(
-        '<p class="choice-hint">Tap a tile to select — multi-select stays on.</p>',
+        '<p class="choice-hint">Tap any card to select — multi-select stays on.</p>',
         unsafe_allow_html=True,
     )
     render_choice_grid()
 
     if OTHER_ID in st.session_state.selected_symptoms:
         st.text_input(
-            "Type your symptoms",
-            placeholder="Type your symptoms, e.g., dry eyes, bloating, hair thinning...",
+            "Describe your symptoms",
+            placeholder="Describe your symptoms… e.g. dry eyes, bloating, hair thinning",
             label_visibility="collapsed",
             key="other_text",
         )

@@ -1,58 +1,32 @@
-# VitaMatch
+# VitaMatch AU
 
-Customize your own nutrition supplements. VitaMatch is a web app that helps you build a personal daily vitamin and supplement blend from your goals, diet, activity, and stress profile.
+English wellness guide: pick symptoms, see nutrient solutions, then match the cheapest AU retail deals with nearest-store Google Maps directions.
 
-This project is fully independent — it does not share code, config, or data with any other VitaMatch or healthcare repos.
+Week 1 lives in `vitamatch-week1/` (Streamlit + SQLite).
 
 ## Features
 
-- Goal-based recommendations (energy, sleep, immunity, focus, fitness, skin)
-- Lifestyle filters for diet, activity, and stress
-- Dose-tunable ingredient blend (add, remove, adjust)
-- Named monthly pack summary with sample pricing
+- **Symptoms → Solution → Recommend** flow
+- Hero typewriter question and 2-column symptom tiles (5 concerns + Other)
+- Nutrient solution cards from selected symptoms
+- Lowest-price deal ranking with product images
+- Nearest Coles / Woolworths / Chemist Warehouse branch + Google Maps link
 
 ## Run locally
 
 ```bash
-npm install
-npm run dev -- -p 3847
-```
-
-Open [http://localhost:3847](http://localhost:3847).
-
-## Scripts
-
-| Command        | Description              |
-| -------------- | ------------------------ |
-| `npm run dev`  | Start the Next.js dev server |
-| `npm run build`| Production build         |
-| `npm run start`| Serve the production build |
-| `npm run lint` | Run ESLint               |
-
-## Week 1 database (`vitamatch-week1/`)
-
-SQLite schema and init for AU supplement price comparison / ingredient recommendation:
-
-```bash
 cd vitamatch-week1
-python3 database.py              # create empty tables in vitamatch.db
-python3 database.py --export-csv # also write exports/*.csv
 pip install -r requirements.txt
-python3 -m playwright install chromium
-python3 scrape_cw.py             # Chemist Warehouse vitamins → cw_deals.csv + weekly_deals
-python3 scrape_supermarkets.py   # Coles + Woolworths → CSV + weekly_deals
-python3 normalize_products.py    # raw_title → products_master + relink deals
-python3 compare_prices.py        # cross-retailer price comparison CSV + insights
-python3 recommend.py             # goal-based deal recommendations (+ JSON/CSV)
-cd vitamatch-week1
-python3 -m streamlit run app.py --server.port 8501 --server.address 0.0.0.0
+python3 database.py              # create tables if needed
+python3 -m streamlit run app.py --server.port 8501
 ```
 
-Streamlit demo (**port 8501**): VitaMatch AU curation & lowest-price matching dashboard.
+Open [http://localhost:8501](http://localhost:8501).
 
-See `vitamatch-week1/schema.md` for table definitions.
+Deal recommendations need scraped/normalized data in `vitamatch.db`. Without it, Steps 1–2 still work; Step 3 shows an empty-state message.
 
-## Notes
+## Layout notes
 
-- Formulas are computed in the browser. Nothing is saved to a server.
-- Content is educational sample data, not medical advice.
+- UI copy is English only
+- Brand uses a two-tone capsule SVG logo and **Plus Jakarta Sans**
+- Symptom choices are a 2-column card grid (no separate Select buttons)
