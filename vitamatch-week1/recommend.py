@@ -65,6 +65,7 @@ class Recommendation:
     image_url: str | None
     score: float
     reason: str
+    raw_title: str | None = None
 
 
 def clean(text: str | None) -> str:
@@ -461,6 +462,7 @@ def recommend_supplements(
                 image_url=product.get("image_url"),
                 score=score,
                 reason="; ".join(reasons),
+                raw_title=product.get("raw_title"),
             )
         )
 

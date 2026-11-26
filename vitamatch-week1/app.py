@@ -8,32 +8,28 @@ import re
 import sqlite3
 import time
 from typing import Any
+from urllib.parse import quote
 
 import streamlit as st
 
 from database import DB_PATH, get_connection, init_db
 from recommend import Recommendation, load_catalog, recommend_supplements
+from stores import DEFAULT_ORIGIN_LABEL, NearestStore, find_nearest_store
 
-PLACEHOLDER_SVG = (
-    "data:image/svg+xml,"
-    + html.escape(
-        """
-<svg xmlns='http://www.w3.org/2000/svg' width='640' height='640' viewBox='0 0 640 640'>
-  <defs>
-    <linearGradient id='g' x1='0' y1='0' x2='1' y2='1'>
-      <stop offset='0%' stop-color='#E8F5F0'/>
-      <stop offset='100%' stop-color='#DCE8F5'/>
-    </linearGradient>
-  </defs>
-  <rect width='640' height='640' fill='url(#g)'/>
-  <circle cx='320' cy='250' r='78' fill='#B7D8C9'/>
-  <rect x='210' y='360' width='220' height='28' rx='14' fill='#A9C3D8'/>
-  <rect x='240' y='410' width='160' height='18' rx='9' fill='#C5D6E4'/>
-  <text x='320' y='520' text-anchor='middle' font-family='Inter,Arial' font-size='28' fill='#5B6B7A'>No image</text>
-</svg>
-""".replace("\n", "")
-    )
+_PLACEHOLDER_MARKUP = (
+    "<svg xmlns='http://www.w3.org/2000/svg' width='640' height='640' viewBox='0 0 640 640'>"
+    "<defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'>"
+    "<stop offset='0%' stop-color='#E8F5F0'/>"
+    "<stop offset='100%' stop-color='#DCE8F5'/>"
+    "</linearGradient></defs>"
+    "<rect width='640' height='640' fill='url(%23g)'/>"
+    "<circle cx='320' cy='250' r='78' fill='#B7D8C9'/>"
+    "<rect x='210' y='360' width='220' height='28' rx='14' fill='#A9C3D8'/>"
+    "<rect x='240' y='410' width='160' height='18' rx='9' fill='#C5D6E4'/>"
+    "<text x='320' y='520' text-anchor='middle' font-family='Inter,Arial' "
+    "font-size='28' fill='#5B6B7A'>No image</text></svg>"
 )
+PLACEHOLDER_SVG = "data:image/svg+xml;charset=utf-8," + quote(_PLACEHOLDER_MARKUP, safe="")
 
 # Step 1: five representative symptoms only (+ Other handled separately).
 SYMPTOMS: list[dict[str, Any]] = [
@@ -553,12 +549,14 @@ st.markdown(
     box-shadow: 0 1px 2px rgba(15,23,42,0.03);
   }
   .deal-img-wrap {
-    background: #EEF3F0;
+    background: linear-gradient(160deg, #F3FAF6 0%, #EEF3F8 100%);
     aspect-ratio: 1 / 1;
     display: grid;
     place-items: center;
     overflow: hidden;
     position: relative;
+    padding: 0.85rem;
+    box-sizing: border-box;
   }
   .deal-img-wrap img {
     width: 100%;
@@ -567,8 +565,9 @@ st.markdown(
     max-height: 100%;
     object-fit: contain;
     object-position: center;
-    background: #fff;
+    background: transparent;
     display: block;
+    border-radius: 8px;
   }
   .deal-body {
     padding: 0.85rem 0.9rem 1rem;
@@ -617,11 +616,14 @@ st.markdown(
   .deal-title {
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
     font-weight: 750;
-    font-size: 0.98rem;
-    line-height: 1.3;
+    font-size: 0.95rem;
+    line-height: 1.35;
     margin: 0;
     min-height: 2.5em;
     letter-spacing: -0.02em;
+    overflow-wrap: break-word;
+    word-break: normal;
+    hyphens: manual;
   }
   .deal-price {
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
@@ -651,6 +653,61 @@ st.markdown(
     font-weight: 700;
     font-size: 0.88rem;
     letter-spacing: -0.01em;
+  }
+  .deal-cta.maps {
+    background: #FFFFFF;
+    color: #059669 !important;
+    border: 1px solid #A7F3D0;
+    margin-top: 0.45rem;
+  }
+  .nearest-box {
+    margin-top: 0.55rem;
+    padding: 0.65rem 0.7rem;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 14px;
+  }
+  .nearest-label {
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #059669;
+    margin: 0 0 0.25rem;
+  }
+  .nearest-name {
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: #0F172A;
+    margin: 0 0 0.15rem;
+    line-height: 1.3;
+  }
+  .nearest-meta {
+    font-size: 0.76rem;
+    color: #64748B;
+    margin: 0;
+    line-height: 1.4;
+  }
+  .location-panel {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 18px;
+    padding: 0.85rem 1rem 0.95rem;
+    margin: 0.35rem 0 1rem;
+    box-shadow: 0 1px 2px rgba(15,23,42,0.03);
+  }
+  .location-panel h3 {
+    margin: 0 0 0.25rem;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-size: 0.98rem;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+  }
+  .location-panel p {
+    margin: 0 0 0.65rem;
+    color: #64748B;
+    font-size: 0.86rem;
+    line-height: 1.45;
   }
   .empty {
     background: var(--card);
@@ -731,6 +788,8 @@ def init_state() -> None:
         "typed_keys": set(),
         "result_retailer": "All",
         "result_budget": 80,
+        "user_location": DEFAULT_ORIGIN_LABEL,
+        "location_resolved": DEFAULT_ORIGIN_LABEL,
     }
     for key, value in defaults.items():
         if key not in st.session_state:
@@ -1079,15 +1138,73 @@ def nutrient_queries(selected_names: list[str]) -> list[str]:
 
 
 def clean_product_name(name: str | None) -> str:
-    cleaned = re.sub(r"^[\s&|,/-]+", "", (name or "").strip())
+    cleaned = re.sub(r"^[\s&+,|/.-]+", "", (name or "").strip())
     cleaned = re.sub(r"\s+", " ", cleaned)
-    return cleaned or "Supplement deal"
+    return cleaned
 
 
-def render_deal_card(rank: int, row: Recommendation) -> str:
+def display_title(row: Recommendation) -> str:
+    """Prefer retailer raw_title; otherwise join brand + fragment product_name."""
+    raw = clean_product_name(getattr(row, "raw_title", None))
+    if raw and len(raw) >= 8:
+        return raw
+    brand = clean_product_name(row.brand)
+    name = clean_product_name(row.product_name)
+    if not name and not brand:
+        return "Supplement deal"
+    if not name:
+        return brand
+    if not brand:
+        return name
+    if name.lower().startswith(brand.lower()):
+        return name
+    # Short / connector fragments after brand-splitting look incomplete alone.
+    if len(name.split()) <= 3 or name[:1].islower() or name[:1].isdigit():
+        return f"{brand} {name}".strip()
+    return name
+
+
+def img_src_attr(url: str) -> str:
+    """Escape for HTML attributes without breaking data: URIs."""
+    if url.startswith("data:"):
+        return url.replace('"', "&quot;")
+    return esc(url)
+
+
+def nearest_store_html(nearest: NearestStore | None, retailer: str) -> str:
+    if nearest is None:
+        return (
+            '<div class="nearest-box">'
+            '<p class="nearest-label">Nearest store</p>'
+            f'<p class="nearest-meta">No mapped {esc(retailer)} branch near this suburb yet. '
+            "Try Docklands VIC 3008 or Melbourne VIC 3000.</p>"
+            "</div>"
+        )
+    dist = (
+        f"{nearest.distance_km:.1f} km · ~{nearest.walk_minutes} min walk"
+        if nearest.distance_km >= 0.1
+        else f"Under 100 m · ~{nearest.walk_minutes} min walk"
+    )
+    return (
+        '<div class="nearest-box">'
+        '<p class="nearest-label">Nearest store</p>'
+        f'<p class="nearest-name">{esc(nearest.name)}</p>'
+        f'<p class="nearest-meta">{esc(nearest.address)}</p>'
+        f'<p class="nearest-meta">{esc(dist)}</p>'
+        f'<a class="deal-cta maps" href="{esc(nearest.maps_url)}" '
+        'target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>'
+        "</div>"
+    )
+
+
+def render_deal_card(
+    rank: int,
+    row: Recommendation,
+    nearest: NearestStore | None = None,
+) -> str:
     # Flat one-line HTML: Streamlit markdown treats indented blocks as code.
     img = safe_image_url(row.image_url)
-    title = clean_product_name(row.product_name)
+    title = display_title(row)
     store = row.best_retailer or "Store"
     off = (
         f'<span class="off">{int(round(row.discount_pct))}% OFF</span>'
@@ -1116,22 +1233,56 @@ def render_deal_card(rank: int, row: Recommendation) -> str:
         if href
         else '<span class="deal-cta" style="opacity:.5">Link unavailable</span>'
     )
-    # Prefer placeholder when remote URL is missing; avoid onerror JS (Streamlit strips it).
+    nearest_block = nearest_store_html(nearest, store)
     return (
         '<article class="deal-card">'
-        f'<div class="deal-img-wrap"><img src="{esc(img)}" alt="{esc(title)}" loading="lazy" /></div>'
+        f'<div class="deal-img-wrap"><img src="{img_src_attr(img)}" alt="{esc(title)}" loading="lazy" /></div>'
         '<div class="deal-body">'
         f'<div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;">'
         f'<span class="{rank_cls}">{rank_label}</span>'
         f'<span class="store">{esc(store)}</span>{off}</div>'
-        f'<div class="deal-brand">{esc(row.brand)}</div>'
+        f'<div class="deal-brand">{esc(row.brand or "")}</div>'
         f'<h3 class="deal-title">{esc(title)}</h3>'
         f'<div class="deal-unit">{esc(row.main_ingredient or "Supplement")} · {esc(unit)}</div>'
         f'<div><span class="deal-price">A${row.sale_price:.2f}</span>{was}</div>'
         f'<div class="deal-why">{esc(why)}</div>'
         f"{cta}"
+        f"{nearest_block}"
         "</div></article>"
     )
+
+
+def render_location_panel() -> str:
+    st.markdown(
+        '<div class="location-panel">'
+        "<h3>Nearest Store &amp; Google Maps Directions</h3>"
+        "<p>Enter your suburb or postcode (browser geolocation is optional). "
+        "We match Coles, Woolworths, and Chemist Warehouse branches near Melbourne "
+        "using built-in locations — no API key required.</p>"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+    c1, c2 = st.columns([2.4, 1])
+    with c1:
+        st.text_input(
+            "Your suburb / postcode",
+            key="user_location",
+            placeholder="e.g. Docklands VIC 3008 or Melbourne VIC 3000",
+        )
+    with c2:
+        st.write("")
+        st.write("")
+        find = st.button("Find Nearest Store", key="find_nearest", use_container_width=True)
+
+    typed = (st.session_state.get("user_location") or "").strip()
+    if find or not st.session_state.get("location_resolved"):
+        st.session_state.location_resolved = typed or DEFAULT_ORIGIN_LABEL
+    # Keep cards in sync when the text field already has a value on first load.
+    origin = (st.session_state.get("location_resolved") or typed or DEFAULT_ORIGIN_LABEL).strip()
+    if find:
+        st.rerun()
+    st.caption(f"Directions origin: {origin}")
+    return origin
 
 
 def render_recommend_step() -> None:
@@ -1147,6 +1298,8 @@ def render_recommend_step() -> None:
             st.session_state.flow_step = 2
             st.rerun()
         return
+
+    origin = render_location_panel()
 
     f1, f2, f3 = st.columns([1.1, 1.1, 1])
     with f1:
@@ -1193,6 +1346,9 @@ def render_recommend_step() -> None:
     rows = sorted(rows, key=lambda r: (r.sale_price, -(r.discount_pct or 0), r.brand))
     rows = rows[: int(limit)]
 
+    # Cache nearest store per retailer for this origin.
+    nearest_by_retailer: dict[str, NearestStore | None] = {}
+
     if not rows:
         st.markdown(
             '<div class="empty">No matching deals for this combination. '
@@ -1204,9 +1360,22 @@ def render_recommend_step() -> None:
             cols = st.columns(3, gap="medium")
             chunk = rows[i : i + 3]
             for col, row, rank in zip(cols, chunk, range(i + 1, i + 1 + len(chunk))):
+                retailer_key = row.best_retailer or "Store"
+                if retailer_key not in nearest_by_retailer:
+                    nearest_by_retailer[retailer_key] = find_nearest_store(
+                        retailer_key,
+                        origin,
+                    )
                 with col:
                     try:
-                        st.markdown(render_deal_card(rank, row), unsafe_allow_html=True)
+                        st.markdown(
+                            render_deal_card(
+                                rank,
+                                row,
+                                nearest=nearest_by_retailer[retailer_key],
+                            ),
+                            unsafe_allow_html=True,
+                        )
                     except Exception:
                         st.info(f"{row.brand} · {row.product_name} · A${row.sale_price:.2f}")
 
@@ -1224,6 +1393,8 @@ def render_recommend_step() -> None:
             st.session_state.selected_nutrients = []
             st.session_state.result_retailer = "All"
             st.session_state.result_budget = 80
+            st.session_state.user_location = DEFAULT_ORIGIN_LABEL
+            st.session_state.location_resolved = DEFAULT_ORIGIN_LABEL
             st.session_state.typed_keys = set()
             st.rerun()
 
