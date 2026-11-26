@@ -236,87 +236,172 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
+CAPSULE_LOGO_SVG = """
+<svg class="vm-logo" width="40" height="40" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <linearGradient id="capLeft" x1="8" y1="12" x2="34" y2="52" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#34D399"/>
+      <stop offset="1" stop-color="#10B981"/>
+    </linearGradient>
+    <linearGradient id="capRight" x1="28" y1="8" x2="56" y2="48" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ECFDF5"/>
+      <stop offset="0.45" stop-color="#A7F3D0"/>
+      <stop offset="1" stop-color="#6EE7B7"/>
+    </linearGradient>
+    <linearGradient id="capShine" x1="18" y1="14" x2="28" y2="36" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <g transform="rotate(-32 32 32)">
+    <rect x="14" y="18" width="36" height="28" rx="14" fill="#059669" opacity="0.12"/>
+    <path d="M14 32c0-7.732 6.268-14 14-14h0c7.732 0 14 6.268 14 14v0c0 7.732-6.268 14-14 14h0C20.268 46 14 39.732 14 32z" fill="url(#capLeft)" stroke="#059669" stroke-opacity="0.25" stroke-width="1"/>
+    <path d="M28 18h8c7.732 0 14 6.268 14 14v0c0 7.732-6.268 14-14 14h-8V18z" fill="url(#capRight)" stroke="#6EE7B7" stroke-opacity="0.8" stroke-width="1"/>
+    <path d="M20 22c2.2-3.4 5.6-5.2 8.8-5.2 1.4 0 2.4.2 3.4.6-4.2 1-7.4 4.2-8.8 8.4-.8 2.4-1 4.4-.8 6.2-2.2-2.6-3-5.8-2.6-9.999z" fill="url(#capShine)"/>
+    <circle cx="40.5" cy="26.5" r="2.2" fill="#FFFFFF" fill-opacity="0.55"/>
+  </g>
+</svg>
+"""
+
 st.markdown(
     """
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
 
   :root {
-    --bg: #F4F7F5;
+    --bg: #F8FAFC;
+    --bg-tint: #F2F7F5;
     --card: #FFFFFF;
-    --ink: #14211C;
-    --muted: #66756E;
-    --line: #E3EBE6;
-    --mint: #0F9F6E;
-    --mint-soft: #E7F7F0;
-    --coral: #E5484D;
-    --coral-soft: #FDECEC;
-    --navy: #16302A;
+    --ink: #0F172A;
+    --muted: #64748B;
+    --line: #E2E8F0;
+    --mint: #10B981;
+    --mint-deep: #059669;
+    --mint-soft: #ECFDF5;
+    --sage: #A7F3D0;
+    --coral: #F43F5E;
+    --coral-soft: #FFF1F2;
+    --navy: #0F172A;
     --radius: 18px;
   }
 
   html, body, [class*="css"] {
-    font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     color: var(--ink);
+    letter-spacing: -0.01em;
   }
   .stApp {
     background:
-      radial-gradient(900px 420px at 0% -10%, #DCEFE6 0%, transparent 55%),
-      radial-gradient(700px 360px at 100% 0%, #E7EEF8 0%, transparent 50%),
-      var(--bg);
+      radial-gradient(920px 420px at 8% -12%, #E8F8F1 0%, transparent 58%),
+      radial-gradient(760px 380px at 100% 0%, #EEF4FF 0%, transparent 52%),
+      linear-gradient(180deg, var(--bg-tint) 0%, var(--bg) 42%, #F8FAFC 100%);
   }
   header[data-testid="stHeader"] { background: transparent; }
   #MainMenu, footer, [data-testid="stDeployButton"], [data-testid="stStatusWidget"],
   section[data-testid="stSidebar"] { display: none !important; }
   .block-container {
     max-width: 980px;
-    padding-top: 1.2rem !important;
+    padding-top: 1.15rem !important;
     padding-bottom: 3rem !important;
   }
 
-  .brand {
-    font-family: 'Fraunces', Georgia, serif;
-    font-size: 1.65rem;
-    letter-spacing: -0.02em;
-    margin: 0;
+  .vm-header {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    margin-bottom: 0.35rem;
   }
-  .brand span { color: var(--mint); }
-  .tagline { color: var(--muted); margin: 0.15rem 0 1rem; font-size: 0.95rem; }
+  .vm-logo {
+    flex-shrink: 0;
+    filter: drop-shadow(0 6px 14px rgba(16,185,129,0.18));
+  }
+  .vm-wordmark {
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+  }
+  .vm-title-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .vm-name {
+    margin: 0;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-size: 1.55rem;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    color: #0F172A;
+    line-height: 1.1;
+  }
+  .vm-au {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #ECFDF5;
+    color: #059669;
+    border: 1px solid #A7F3D0;
+    border-radius: 999px;
+    padding: 0.18rem 0.55rem;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+  }
+  .vm-tagline {
+    margin: 0;
+    color: var(--muted);
+    font-family: 'Inter', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
 
   .progress {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 0.5rem;
-    margin: 0.4rem 0 1.25rem;
+    gap: 0.55rem;
+    margin: 1rem 0 1.35rem;
   }
   .step-pill {
     background: var(--card);
     border: 1px solid var(--line);
     border-radius: 999px;
-    padding: 0.55rem 0.8rem;
+    padding: 0.58rem 0.85rem;
     text-align: center;
-    font-size: 0.82rem;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-size: 0.8rem;
     font-weight: 700;
+    letter-spacing: -0.01em;
     color: var(--muted);
+    box-shadow: 0 1px 2px rgba(15,23,42,0.03);
   }
   .step-pill.active {
-    background: var(--navy);
-    border-color: var(--navy);
+    background: #0F172A;
+    border-color: #0F172A;
     color: #fff;
   }
   .step-pill.done {
     background: var(--mint-soft);
-    border-color: #BFE8D4;
-    color: var(--mint);
+    border-color: #A7F3D0;
+    color: var(--mint-deep);
   }
 
   .hero-copy h2 {
-    font-family: 'Fraunces', Georgia, serif;
-    font-size: clamp(1.45rem, 3vw, 1.9rem);
-    letter-spacing: -0.02em;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-size: clamp(1.4rem, 3vw, 1.85rem);
+    font-weight: 800;
+    letter-spacing: -0.035em;
     margin: 0 0 0.45rem;
+    color: #0F172A;
   }
-  .hero-copy p { color: var(--muted); margin: 0 0 1rem; line-height: 1.55; }
+  .hero-copy p {
+    color: var(--muted);
+    margin: 0 0 1rem;
+    line-height: 1.6;
+    font-weight: 400;
+    font-size: 0.98rem;
+  }
 
   .symptom-grid {
     display: grid;
@@ -328,24 +413,30 @@ st.markdown(
   }
   .symptom-card {
     background: var(--card);
-    border: 1.5px solid var(--line);
-    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    border-radius: 20px;
     padding: 1rem 1rem 0.85rem;
     min-height: 132px;
     transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease;
   }
   .symptom-card:hover {
     transform: translateY(-2px);
-    box-shadow: 0 10px 24px rgba(20,33,28,0.06);
+    box-shadow: 0 10px 24px rgba(15,23,42,0.05);
   }
   .symptom-card.selected {
-    border-color: var(--mint);
-    background: linear-gradient(180deg, #F3FBF7 0%, #FFFFFF 70%);
-    box-shadow: 0 0 0 3px rgba(15,159,110,0.12);
+    border-color: #10B981;
+    background: linear-gradient(180deg, #ECFDF5 0%, #FFFFFF 68%);
+    box-shadow: 0 0 0 3px rgba(16,185,129,0.12);
   }
   .symptom-emoji { font-size: 1.45rem; }
-  .symptom-title { font-weight: 760; font-size: 1.02rem; margin: 0.35rem 0 0.2rem; }
-  .symptom-blurb { color: var(--muted); font-size: 0.86rem; line-height: 1.4; margin: 0; }
+  .symptom-title {
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-weight: 750;
+    font-size: 1.02rem;
+    margin: 0.35rem 0 0.2rem;
+    letter-spacing: -0.02em;
+  }
+  .symptom-blurb { color: var(--muted); font-size: 0.86rem; line-height: 1.45; margin: 0; font-weight: 400; }
   .selected-dot {
     display: inline-block;
     margin-top: 0.55rem;
@@ -357,24 +448,28 @@ st.markdown(
   .solution-card {
     background: var(--card);
     border: 1px solid var(--line);
-    border-radius: var(--radius);
+    border-radius: 20px;
     padding: 1rem 1.05rem;
     margin-bottom: 0.75rem;
   }
   .solution-card h3 {
     margin: 0 0 0.35rem;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
     font-size: 1.05rem;
+    font-weight: 750;
+    letter-spacing: -0.02em;
   }
-  .solution-card p { color: var(--muted); margin: 0.25rem 0; line-height: 1.5; font-size: 0.92rem; }
+  .solution-card p { color: var(--muted); margin: 0.25rem 0; line-height: 1.55; font-size: 0.92rem; font-weight: 400; }
 
   .deal-card {
     background: var(--card);
     border: 1px solid var(--line);
-    border-radius: var(--radius);
+    border-radius: 20px;
     overflow: hidden;
     height: 100%;
     display: flex;
     flex-direction: column;
+    box-shadow: 0 1px 2px rgba(15,23,42,0.03);
   }
   .deal-img-wrap {
     background: #EEF3F0;
@@ -401,7 +496,7 @@ st.markdown(
     font-size: 0.72rem;
     font-weight: 700;
   }
-  .rank.best { background: var(--mint); }
+  .rank.best { background: #059669; }
   .store {
     display: inline-flex;
     border-radius: 999px;
@@ -420,9 +515,22 @@ st.markdown(
     background: var(--coral-soft);
     color: var(--coral);
   }
-  .deal-brand { color: var(--muted); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
-  .deal-title { font-weight: 760; font-size: 0.98rem; line-height: 1.3; margin: 0; min-height: 2.5em; }
-  .deal-price { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.03em; }
+  .deal-brand { color: var(--muted); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+  .deal-title {
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-weight: 750;
+    font-size: 0.98rem;
+    line-height: 1.3;
+    margin: 0;
+    min-height: 2.5em;
+    letter-spacing: -0.02em;
+  }
+  .deal-price {
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
   .deal-was { color: var(--muted); text-decoration: line-through; font-size: 0.82rem; margin-left: 0.35rem; }
   .deal-unit { color: var(--muted); font-size: 0.78rem; font-weight: 600; }
   .deal-why { color: #4F5F58; font-size: 0.8rem; line-height: 1.4; min-height: 2.4em; }
@@ -431,18 +539,20 @@ st.markdown(
     display: inline-flex;
     justify-content: center;
     width: 100%;
-    background: var(--navy);
+    background: #0F172A;
     color: #fff !important;
     text-decoration: none !important;
-    border-radius: 12px;
+    border-radius: 14px;
     padding: 0.65rem 0.8rem;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
     font-weight: 700;
     font-size: 0.88rem;
+    letter-spacing: -0.01em;
   }
   .empty {
     background: var(--card);
     border: 1px dashed var(--line);
-    border-radius: var(--radius);
+    border-radius: 20px;
     padding: 1.4rem;
     text-align: center;
     color: var(--muted);
@@ -451,6 +561,18 @@ st.markdown(
     color: var(--muted);
     font-size: 0.78rem;
     margin-top: 1.2rem;
+    font-weight: 400;
+  }
+
+  div.stButton > button {
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
+    font-weight: 700 !important;
+    border-radius: 999px !important;
+    letter-spacing: -0.01em;
+  }
+  div.stButton > button[kind="primary"] {
+    background: #0F172A !important;
+    border-color: #0F172A !important;
   }
 </style>
 """,
@@ -487,8 +609,26 @@ def db_ready() -> bool:
         return False
 
 
+def render_brand_header() -> None:
+    st.markdown(
+        f"""
+        <div class="vm-header">
+          {CAPSULE_LOGO_SVG}
+          <div class="vm-wordmark">
+            <div class="vm-title-row">
+              <h1 class="vm-name">VitaMatch</h1>
+              <span class="vm-au">AU</span>
+            </div>
+            <p class="vm-tagline">Smart supplement guide &amp; lowest AU prices</p>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 def render_progress(step: int) -> None:
-    labels = ["1. Symptoms", "2. Solution", "3. Best Deals"]
+    labels = ["1. Symptoms", "2. Solution", "3. Recommend"]
     pills = []
     for i, label in enumerate(labels, start=1):
         cls = "step-pill"
@@ -866,11 +1006,7 @@ def render_recommend_step() -> None:
 
 def main() -> None:
     init_state()
-    st.markdown(
-        '<p class="brand">VitaMatch <span>AU</span></p>'
-        '<p class="tagline">Your conversational guide to cheaper AU vitamin deals</p>',
-        unsafe_allow_html=True,
-    )
+    render_brand_header()
     step = int(st.session_state.flow_step)
     render_progress(step)
 
