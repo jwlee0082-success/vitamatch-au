@@ -1,0 +1,456 @@
+"""Bottle scan / Vision analysis with offline demo fallback + gift dosage guides."""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import re
+import urllib.error
+import urllib.request
+from dataclasses import asdict, dataclass
+from typing import Any
+
+from database import DB_PATH, get_connection, init_db
+from i18n import LANG_EN, LANG_ZH
+from recommend import Recommendation, load_catalog, recommend_supplements
+
+
+@dataclass
+class BottleScan:
+    brand: str
+    product_name: str
+    main_ingredient: str
+    daily_dose: float  # capsules / tablets per day
+    total_count: int
+    form: str  # capsules / tablets / softgels
+    dose_note_zh: str
+    dose_note_en: str
+    who_zh: str
+    who_en: str
+    source: str  # vision_gemini | vision_openai | demo | search
+
+
+SAMPLE_BOTTLES: list[dict[str, Any]] = [
+    {
+        "id": "demo_swisse_mag",
+        "label_zh": "样例 · Swisse 镁",
+        "label_en": "Sample · Swisse Magnesium",
+        "scan": BottleScan(
+            brand="Swisse",
+            product_name="Ultiboost Magnesium",
+            main_ingredient="Magnesium",
+            daily_dose=1,
+            total_count=120,
+            form="tablets",
+            dose_note_zh="每日 1 粒，随餐服用；运动量大时可遵医嘱调整。",
+            dose_note_en="Take 1 tablet daily with food; athletes may adjust with clinician advice.",
+            who_zh="适合日常易抽筋、肌肉紧张或压力偏大的上班族与运动爱好者；有助于肌肉放松与能量代谢。",
+            who_en="For people with muscle tightness, cramps, or everyday stress — supports muscle relaxation and energy metabolism.",
+            source="demo",
+        ),
+    },
+    {
+        "id": "demo_blackmores_d",
+        "label_zh": "样例 · 澳佳宝 维生素 D",
+        "label_en": "Sample · Blackmores Vitamin D3",
+        "scan": BottleScan(
+            brand="Blackmores",
+            product_name="Vitamin D3",
+            main_ingredient="Vitamin D",
+            daily_dose=1,
+            total_count=60,
+            form="capsules",
+            dose_note_zh="每日 1 粒，建议随餐；日照不足季节可优先考虑。",
+            dose_note_en="Take 1 capsule daily with food; especially useful in low-sun seasons.",
+            who_zh="适合日照较少、关注骨骼与免疫力的成年人；也常见于送礼给父母的骨健康组合。",
+            who_en="For adults with limited sun exposure who care about bone and immune support — a common gift for parents.",
+            source="demo",
+        ),
+    },
+    {
+        "id": "demo_natures_omega",
+        "label_zh": "样例 · Nature's Own 鱼油",
+        "label_en": "Sample · Nature's Own Fish Oil",
+        "scan": BottleScan(
+            brand="Nature's Own",
+            product_name="Odourless Fish Oil",
+            main_ingredient="Omega-3",
+            daily_dose=2,
+            total_count=200,
+            form="capsules",
+            dose_note_zh="每日 1–2 粒，随餐服用；可减少鱼腥回味干扰。",
+            dose_note_en="Take 1–2 capsules daily with meals; odourless formulas are easier to stick with.",
+            who_zh="适合关注心血管、大脑与眼睛舒适度的人群；也是朋友/家人长期服用的高性价比选择。",
+            who_en="For heart, brain and eye comfort support — a practical everyday gift with strong value.",
+            source="demo",
+        ),
+    },
+]
+
+
+INGREDIENT_GUIDES: dict[str, dict[str, str]] = {
+    "magnesium": {
+        "who_zh": "适合肌肉紧张、易疲劳或睡眠浅的人；有助于放松与能量代谢。",
+        "who_en": "Helpful for muscle tension, everyday fatigue or light sleep — supports relaxation and energy metabolism.",
+        "dose_zh": "每日 1–2 粒，随餐服用；晚上服用更利于放松。",
+        "dose_en": "Take 1–2 tablets daily with food; evening use often feels more relaxing.",
+    },
+    "vitamin d": {
+        "who_zh": "适合日照不足、关注骨骼与免疫的人群。",
+        "who_en": "Useful when sun exposure is low and bone / immune support matters.",
+        "dose_zh": "每日 1 粒，建议随餐。",
+        "dose_en": "Take 1 capsule daily with food.",
+    },
+    "omega": {
+        "who_zh": "适合关注心脏、大脑与眼睛舒适度的成年人。",
+        "who_en": "Popular for heart, brain and eye comfort in adults.",
+        "dose_zh": "每日 1–2 粒，随餐服用。",
+        "dose_en": "Take 1–2 capsules daily with meals.",
+    },
+    "iron": {
+        "who_zh": "适合经医生评估后需要补铁、易乏力的人群（请勿自行大剂量）。",
+        "who_en": "For people advised to supplement iron — do not megadose without clinician guidance.",
+        "dose_zh": "每日 1 粒，常建议空腹或遵医嘱；可与维生素 C 同服。",
+        "dose_en": "Usually 1 tablet daily as directed; vitamin C can aid absorption.",
+    },
+    "vitamin c": {
+        "who_zh": "适合换季、免疫支持与日常抗氧化需求。",
+        "who_en": "Common for seasonal immune support and everyday antioxidant routines.",
+        "dose_zh": "每日 1–2 粒，随餐服用。",
+        "dose_en": "Take 1–2 tablets daily with food.",
+    },
+    "b12": {
+        "who_zh": "适合素食者或感脑雾、疲劳的人群。",
+        "who_en": "Often relevant for vegetarians or people with brain fog and low energy.",
+        "dose_zh": "每日 1 粒，可随餐。",
+        "dose_en": "Take 1 tablet daily with or without food.",
+    },
+    "default": {
+        "who_zh": "适合日常营养支持；具体是否适合请结合自身情况与医嘱。",
+        "who_en": "A general wellness support option — confirm suitability with a clinician if unsure.",
+        "dose_zh": "每日 1–2 粒，随餐服用（以瓶身说明为准）。",
+        "dose_en": "Take 1–2 serves daily with food (follow the label).",
+    },
+}
+
+
+def _guide_for(ingredient: str) -> dict[str, str]:
+    blob = (ingredient or "").lower()
+    for key, row in INGREDIENT_GUIDES.items():
+        if key != "default" and key in blob:
+            return row
+    return INGREDIENT_GUIDES["default"]
+
+
+def months_label(days: float, lang: str) -> str:
+    months = days / 30.0
+    if lang == LANG_ZH:
+        if months < 1.2:
+            return "不到 1 个月"
+        if months < 1.8:
+            return "约 1 个半月"
+        return f"约 {months:.0f} 个月"
+    if months < 1.2:
+        return "under 1 month"
+    if months < 1.8:
+        return "~1.5 months"
+    return f"~{months:.0f} months"
+
+
+def build_guide_card(scan: BottleScan, lang: str) -> dict[str, str]:
+    daily = max(float(scan.daily_dose or 1), 0.5)
+    total = max(int(scan.total_count or 0), 0)
+    days = (total / daily) if total else 0
+    form_zh = {"tablets": "粒", "capsules": "粒", "softgels": "粒"}.get(scan.form, "份")
+    form_en = scan.form or "serves"
+
+    month_bit = months_label(days, lang) if days else ""
+    if lang == LANG_ZH:
+        duration = (
+            f"共 {total} {form_zh} · 可吃 {days:.0f} 天（{month_bit}）"
+            if total
+            else "请以瓶身标注的总粒数为准"
+        )
+        gift = (
+            f"每瓶可用 {month_bit}。"
+            "送朋友建议带 2–3 瓶（约 4–6 个月装），性价比更高，也更显心意。"
+            if days
+            else "送礼可先买 2 瓶：一瓶自用试吃、一瓶备用或转送。"
+        )
+        dose = scan.dose_note_zh or f"每日 {daily:g} {form_zh}，随餐服用"
+        who = scan.who_zh
+    else:
+        duration = (
+            f"{total} {form_en} total · lasts {month_bit}"
+            if total
+            else "Check the pack for total count"
+        )
+        gift = (
+            f"One bottle lasts {month_bit}. "
+            "For friends/family, 2–3 bottles (~4–6 months) usually feels thoughtful and better value."
+            if days
+            else "A practical gift start is 2 bottles — one to try, one as backup."
+        )
+        dose = scan.dose_note_en or f"Take {daily:g} {form_en} daily with food"
+        who = scan.who_en
+
+    return {
+        "who": who,
+        "dose": dose,
+        "duration": duration,
+        "gift": gift,
+        "days": f"{days:.0f}",
+        "months": f"{(days / 30.0):.1f}" if days else "0",
+    }
+
+
+def _env_key(*names: str) -> str | None:
+    for name in names:
+        value = (os.getenv(name) or "").strip()
+        if value:
+            return value
+    return None
+
+
+def _parse_json_blob(text: str) -> dict[str, Any]:
+    text = (text or "").strip()
+    if text.startswith("```"):
+        text = re.sub(r"^```(?:json)?\s*", "", text)
+        text = re.sub(r"\s*```$", "", text)
+    try:
+        data = json.loads(text)
+        return data if isinstance(data, dict) else {}
+    except json.JSONDecodeError:
+        match = re.search(r"\{[\s\S]*\}", text)
+        if not match:
+            return {}
+        try:
+            data = json.loads(match.group(0))
+            return data if isinstance(data, dict) else {}
+        except json.JSONDecodeError:
+            return {}
+
+
+def _scan_from_dict(data: dict[str, Any], source: str) -> BottleScan:
+    ingredient = str(data.get("main_ingredient") or data.get("ingredient") or "Supplement")
+    guide = _guide_for(ingredient)
+    daily = data.get("daily_dose") or data.get("servings_per_day") or 1
+    try:
+        daily_f = float(daily)
+    except (TypeError, ValueError):
+        daily_f = 1.0
+    total = data.get("total_count") or data.get("capsule_count") or 60
+    try:
+        total_i = int(float(total))
+    except (TypeError, ValueError):
+        total_i = 60
+    return BottleScan(
+        brand=str(data.get("brand") or "Unknown").strip() or "Unknown",
+        product_name=str(data.get("product_name") or data.get("name") or "Supplement").strip(),
+        main_ingredient=ingredient.strip(),
+        daily_dose=max(daily_f, 0.5),
+        total_count=max(total_i, 1),
+        form=str(data.get("form") or "capsules").lower(),
+        dose_note_zh=str(data.get("dose_note_zh") or guide["dose_zh"]),
+        dose_note_en=str(data.get("dose_note_en") or guide["dose_en"]),
+        who_zh=str(data.get("who_zh") or guide["who_zh"]),
+        who_en=str(data.get("who_en") or guide["who_en"]),
+        source=source,
+    )
+
+
+VISION_PROMPT = (
+    "You are reading an Australian supplement bottle label photo. "
+    "Return ONLY compact JSON with keys: brand, product_name, main_ingredient, "
+    "daily_dose (number of tablets/capsules per day), total_count (integer), "
+    "form (tablets|capsules|softgels). If unsure, make a best estimate."
+)
+
+
+def analyze_with_openai(image_bytes: bytes, mime: str = "image/jpeg") -> BottleScan | None:
+    api_key = _env_key("OPENAI_API_KEY")
+    if not api_key:
+        return None
+    try:
+        from openai import OpenAI
+    except ImportError:
+        return None
+    try:
+        client = OpenAI(api_key=api_key)
+        b64 = base64.b64encode(image_bytes).decode("ascii")
+        resp = client.chat.completions.create(
+            model=os.getenv("OPENAI_VISION_MODEL", "gpt-4o-mini"),
+            messages=[
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": VISION_PROMPT},
+                        {
+                            "type": "image_url",
+                            "image_url": {"url": f"data:{mime};base64,{b64}"},
+                        },
+                    ],
+                }
+            ],
+            max_tokens=400,
+        )
+        text = resp.choices[0].message.content or ""
+        data = _parse_json_blob(text)
+        if not data:
+            return None
+        return _scan_from_dict(data, "vision_openai")
+    except Exception:
+        return None
+
+
+def analyze_with_gemini(image_bytes: bytes, mime: str = "image/jpeg") -> BottleScan | None:
+    api_key = _env_key("GEMINI_API_KEY", "GOOGLE_API_KEY")
+    if not api_key:
+        return None
+    model = os.getenv("GEMINI_VISION_MODEL", "gemini-1.5-flash")
+    url = (
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        f"?key={api_key}"
+    )
+    payload = {
+        "contents": [
+            {
+                "parts": [
+                    {"text": VISION_PROMPT},
+                    {
+                        "inline_data": {
+                            "mime_type": mime,
+                            "data": base64.b64encode(image_bytes).decode("ascii"),
+                        }
+                    },
+                ]
+            }
+        ]
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=45) as resp:
+            body = json.loads(resp.read().decode("utf-8", "ignore"))
+        text = (
+            body.get("candidates", [{}])[0]
+            .get("content", {})
+            .get("parts", [{}])[0]
+            .get("text", "")
+        )
+        data = _parse_json_blob(text)
+        if not data:
+            return None
+        return _scan_from_dict(data, "vision_gemini")
+    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, json.JSONDecodeError, KeyError):
+        return None
+    except Exception:
+        return None
+
+
+def analyze_bottle_image(image_bytes: bytes, mime: str = "image/jpeg") -> BottleScan | None:
+    return analyze_with_gemini(image_bytes, mime) or analyze_with_openai(image_bytes, mime)
+
+
+def sample_by_id(sample_id: str) -> BottleScan | None:
+    for item in SAMPLE_BOTTLES:
+        if item["id"] == sample_id:
+            return item["scan"]
+    return None
+
+
+def search_catalog_scan(query: str) -> BottleScan | None:
+    q = re.sub(r"\s+", " ", (query or "").strip().lower())
+    if len(q) < 2:
+        return None
+    init_db(DB_PATH)
+    with get_connection(DB_PATH) as conn:
+        rows = conn.execute(
+            """
+            SELECT m.brand, m.product_name, m.main_ingredient, m.total_count, m.dose_amount, m.dose_unit,
+                   d.raw_title
+            FROM products_master m
+            JOIN weekly_deals d ON d.product_id = m.product_id
+            WHERE lower(coalesce(m.brand,'')) LIKE ?
+               OR lower(coalesce(m.product_name,'')) LIKE ?
+               OR lower(coalesce(d.raw_title,'')) LIKE ?
+               OR lower(coalesce(m.main_ingredient,'')) LIKE ?
+            ORDER BY d.sale_price ASC
+            LIMIT 1
+            """,
+            (f"%{q}%", f"%{q}%", f"%{q}%", f"%{q}%"),
+        ).fetchall()
+    if not rows:
+        # Soft match against demo bottles
+        for item in SAMPLE_BOTTLES:
+            scan = item["scan"]
+            blob = f"{scan.brand} {scan.product_name} {scan.main_ingredient}".lower()
+            if all(tok in blob for tok in q.split()[:3]):
+                return scan
+        return None
+    row = rows[0]
+    ingredient = row["main_ingredient"] or "Supplement"
+    guide = _guide_for(str(ingredient))
+    total = int(row["total_count"] or 60)
+    return BottleScan(
+        brand=str(row["brand"] or "Unknown"),
+        product_name=str(row["product_name"] or row["raw_title"] or "Supplement"),
+        main_ingredient=str(ingredient),
+        daily_dose=1.0,
+        total_count=max(total, 1),
+        form="capsules",
+        dose_note_zh=guide["dose_zh"],
+        dose_note_en=guide["dose_en"],
+        who_zh=guide["who_zh"],
+        who_en=guide["who_en"],
+        source="search",
+    )
+
+
+def find_matching_deals(scan: BottleScan, limit: int = 3) -> list[Recommendation]:
+    prefer = [scan.main_ingredient, scan.product_name, scan.brand]
+    prefer = [p for p in prefer if p]
+    catalog = load_catalog(DB_PATH)
+    rows = recommend_supplements(
+        prefer_ingredients=prefer,
+        limit=max(limit * 4, 12),
+        catalog=catalog,
+    )
+    # Boost exact brand / name hits
+    q_brand = (scan.brand or "").lower()
+    q_name = (scan.product_name or "").lower()
+    q_ing = (scan.main_ingredient or "").lower()
+
+    def rank_key(r: Recommendation) -> tuple:
+        brand = (r.brand or "").lower()
+        name = f"{r.product_name or ''} {r.raw_title or ''}".lower()
+        ing = (r.main_ingredient or "").lower()
+        score = 0
+        if q_brand and q_brand in brand:
+            score += 5
+        if q_name and any(tok in name for tok in q_name.split()[:3] if len(tok) > 2):
+            score += 4
+        if q_ing and q_ing.split()[0] in ing:
+            score += 3
+        return (-score, r.sale_price)
+
+    rows = sorted(rows, key=rank_key)
+    return rows[:limit]
+
+
+def scan_to_dict(scan: BottleScan) -> dict[str, Any]:
+    return asdict(scan)
+
+
+def scan_from_session(data: dict[str, Any] | None) -> BottleScan | None:
+    if not data:
+        return None
+    try:
+        return BottleScan(**data)
+    except TypeError:
+        return None

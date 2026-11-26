@@ -6,11 +6,14 @@ Week 1 lives in `vitamatch-week1/` (Streamlit + SQLite).
 
 ## Features
 
+- **简体中文 / English** language toggle (default: 简体中文)
 - **Symptoms → Solution → Recommend** flow
+- **拍照识保健品 / Scan Bottle** mode (camera / upload / sample demo)
 - Hero typewriter question and 2-column symptom tiles (5 concerns + Other)
 - Nutrient solution cards from selected symptoms
 - Lowest-price deal ranking with product images
 - Nearest Coles / Woolworths / Chemist Warehouse branch + Google Maps link
+- Optional Vision APIs via `GEMINI_API_KEY` or `OPENAI_API_KEY` (demo works without keys)
 
 ## Run locally
 

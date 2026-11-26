@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""VitaMatch AU — conversational English symptom → solution → deals flow."""
+"""VitaMatch AU — bilingual Symptoms guide + Scan Bottle gift helper."""
 
 from __future__ import annotations
 
 import html
+import os
 import re
 import sqlite3
 import time
@@ -11,10 +12,31 @@ from typing import Any
 from urllib.parse import quote
 
 import streamlit as st
+from dotenv import load_dotenv
 
 from database import DB_PATH, get_connection, init_db
+from i18n import (
+    DEFAULT_LANG,
+    LANG_EN,
+    LANG_ZH,
+    localize_nutrient,
+    localize_symptom,
+    t,
+)
 from recommend import Recommendation, load_catalog, recommend_supplements
+from scan_bottle import (
+    SAMPLE_BOTTLES,
+    analyze_bottle_image,
+    build_guide_card,
+    find_matching_deals,
+    sample_by_id,
+    scan_from_session,
+    scan_to_dict,
+    search_catalog_scan,
+)
 from stores import DEFAULT_ORIGIN_LABEL, NearestStore, find_nearest_store
+
+load_dotenv()
 
 # Ingredient → Ritual/Aesop-inspired bottle palette (body, accent, label, ink).
 BOTTLE_PALETTES: dict[str, tuple[str, str, str, str]] = {
@@ -530,6 +552,116 @@ st.markdown(
     font-weight: 400;
     letter-spacing: -0.01em;
     line-height: 1.5;
+  }
+  .vm-topbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 0.35rem;
+  }
+  .lang-switch, .mode-switch {
+    display: inline-flex;
+    gap: 0.35rem;
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 999px;
+    padding: 0.22rem;
+  }
+  .lang-chip, .mode-chip {
+    border-radius: 999px;
+    padding: 0.32rem 0.75rem;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: #6B7280;
+    white-space: nowrap;
+  }
+  .lang-chip.on, .mode-chip.on {
+    background: #111827;
+    color: #FFFFFF;
+  }
+  .guide-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin: 0.85rem 0 1rem;
+  }
+  @media (max-width: 640px) {
+    .guide-grid { grid-template-columns: 1fr; }
+  }
+  .guide-card {
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 16px;
+    padding: 1rem 1.05rem;
+  }
+  .guide-card h4 {
+    margin: 0 0 0.4rem;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #059669;
+  }
+  .guide-card p {
+    margin: 0;
+    color: #374151;
+    font-size: 0.92rem;
+    line-height: 1.55;
+  }
+  .scan-hero {
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 18px;
+    padding: 1.1rem 1.2rem 1.2rem;
+    margin: 0.5rem 0 1rem;
+  }
+  .scan-hero h2 {
+    margin: 0 0 0.35rem;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: #111827;
+  }
+  .scan-hero p {
+    margin: 0;
+    color: #6B7280;
+    font-size: 0.92rem;
+    line-height: 1.55;
+  }
+  .scan-result-head {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 16px;
+    padding: 1rem;
+    margin: 0.75rem 0;
+  }
+  .scan-result-head img {
+    width: 96px;
+    height: 96px;
+    object-fit: contain;
+    border-radius: 12px;
+    background: #F3FAF6;
+  }
+  .scan-result-head h3 {
+    margin: 0 0 0.25rem;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+  .scan-result-head p {
+    margin: 0;
+    color: #6B7280;
+    font-size: 0.86rem;
   }
 
   .progress {
@@ -1105,6 +1237,10 @@ def init_state() -> None:
         "result_budget": 80,
         "user_location": DEFAULT_ORIGIN_LABEL,
         "location_resolved": DEFAULT_ORIGIN_LABEL,
+        "lang": DEFAULT_LANG,
+        "app_mode": "guide",  # guide | scan
+        "scan_result": None,
+        "scan_query": "",
     }
     for key, value in defaults.items():
         if key not in st.session_state:
@@ -1112,6 +1248,21 @@ def init_state() -> None:
     # Ensure typed_keys is a set after Streamlit serialization quirks
     if not isinstance(st.session_state.typed_keys, set):
         st.session_state.typed_keys = set(st.session_state.typed_keys or [])
+    if st.session_state.lang not in (LANG_ZH, LANG_EN):
+        st.session_state.lang = DEFAULT_LANG
+
+
+def current_lang() -> str:
+    return st.session_state.get("lang") or DEFAULT_LANG
+
+
+def set_lang(lang: str) -> None:
+    if lang == st.session_state.get("lang"):
+        return
+    st.session_state.lang = lang
+    # Re-run typewriter in the new language.
+    typed = set(st.session_state.get("typed_keys") or [])
+    st.session_state.typed_keys = {k for k in typed if not str(k).startswith("step")}
 
 
 def db_ready() -> bool:
@@ -1127,7 +1278,9 @@ def db_ready() -> bool:
 
 
 def render_brand_header() -> None:
+    lang = current_lang()
     header = (
+        '<div class="vm-topbar">'
         '<div class="vm-header">'
         '<div class="vm-brand-row">'
         f"{CAPSULE_LOGO_SVG}"
@@ -1135,14 +1288,59 @@ def render_brand_header() -> None:
         '<h1 class="vm-name">VitaMatch</h1>'
         '<span class="vm-au">AU</span>'
         "</div></div>"
-        '<p class="vm-tagline">Smart supplement guide &amp; lowest AU prices</p>'
-        "</div>"
+        f'<p class="vm-tagline">{esc(t("tagline", lang))}</p>'
+        "</div></div>"
     )
     st.markdown(header, unsafe_allow_html=True)
 
+    # Language toggle (default 简体中文)
+    c1, c2 = st.columns([1.2, 1])
+    with c1:
+        bzh, ben = st.columns(2)
+        with bzh:
+            if st.button(
+                t("lang_zh", lang),
+                key="lang_zh_btn",
+                use_container_width=True,
+                type="primary" if lang == LANG_ZH else "secondary",
+            ):
+                set_lang(LANG_ZH)
+                st.rerun()
+        with ben:
+            if st.button(
+                t("lang_en", lang),
+                key="lang_en_btn",
+                use_container_width=True,
+                type="primary" if lang == LANG_EN else "secondary",
+            ):
+                set_lang(LANG_EN)
+                st.rerun()
+    with c2:
+        mode = st.session_state.app_mode
+        m1, m2 = st.columns(2)
+        with m1:
+            if st.button(
+                t("mode_guide", lang),
+                key="mode_guide_btn",
+                use_container_width=True,
+                type="primary" if mode == "guide" else "secondary",
+            ):
+                st.session_state.app_mode = "guide"
+                st.rerun()
+        with m2:
+            if st.button(
+                t("mode_scan", lang),
+                key="mode_scan_btn",
+                use_container_width=True,
+                type="primary" if mode == "scan" else "secondary",
+            ):
+                st.session_state.app_mode = "scan"
+                st.rerun()
+
 
 def render_progress(step: int) -> None:
-    labels = ["1. Symptoms", "2. Solution", "3. Recommend"]
+    lang = current_lang()
+    labels = [t("step_symptoms", lang), t("step_solution", lang), t("step_recommend", lang)]
     pills = []
     for i, label in enumerate(labels, start=1):
         cls = "step-pill"
@@ -1290,16 +1488,24 @@ def gather_goals(selected_ids: list[str], other_text: str = "") -> list[str]:
     return out
 
 
-def selection_labels(selected_ids: list[str], other_text: str) -> list[str]:
+def selection_labels(
+    selected_ids: list[str],
+    other_text: str,
+    *,
+    lang: str | None = None,
+) -> list[str]:
+    lang = lang or current_lang()
     labels: list[str] = []
     for sid in selected_ids:
         if sid == OTHER_ID:
             custom = other_text.strip()
-            labels.append(f"Other · {custom}" if custom else "Other")
+            other = t("other_title", lang)
+            labels.append(f"{other} · {custom}" if custom else other)
             continue
         symptom = symptom_by_id(sid)
         if symptom:
-            labels.append(str(symptom["title"]))
+            local = localize_symptom(symptom, lang)
+            labels.append(str(local["title"]))
     return labels
 
 
@@ -1347,10 +1553,17 @@ def toggle_symptom(symptom_id: str) -> None:
 
 def render_choice_grid() -> None:
     """2×3 symptom grid: visual card + transparent whole-card hit target (no Select)."""
-    options = list(SYMPTOMS) + [
-        {"id": OTHER_ID, "icon": ICON_OTHER, "tag": "Custom", "title": "Other"},
+    lang = current_lang()
+    options = [localize_symptom(s, lang) for s in SYMPTOMS] + [
+        {
+            "id": OTHER_ID,
+            "icon": ICON_OTHER,
+            "tag": t("other_tag", lang),
+            "title": t("other_title", lang),
+        },
     ]
     selected = set(st.session_state.selected_symptoms)
+    selected_label = t("selected", lang)
     # Three rows of st.columns(2). CSS forces grid-template-columns: repeat(2, 1fr)
     # even on narrow webviews so cards never stack into a single column.
     for row_start in range(0, len(options), 2):
@@ -1364,7 +1577,7 @@ def render_choice_grid() -> None:
                         f'<div class="sym-tile-top">{item["icon"]}'
                         f'<span class="choice-tag">{esc(item["tag"])}</span></div>'
                         f'<p class="sym-tile-title">{esc(item["title"])}</p>'
-                        f'<p class="sym-tile-check">Selected</p>'
+                        f'<p class="sym-tile-check">{esc(selected_label)}</p>'
                         "</div>"
                     ),
                     unsafe_allow_html=True,
@@ -1380,17 +1593,18 @@ def render_choice_grid() -> None:
 
 
 def render_symptom_step() -> None:
-    type_hero_message("step1_hero", STEP1_QUESTION)
+    lang = current_lang()
+    type_hero_message(f"step1_hero_{lang}", t("step1_question", lang))
     st.markdown(
-        '<p class="choice-hint">Tap any card to select — multi-select stays on.</p>',
+        f'<p class="choice-hint">{esc(t("choice_hint", lang))}</p>',
         unsafe_allow_html=True,
     )
     render_choice_grid()
 
     if OTHER_ID in st.session_state.selected_symptoms:
         st.text_input(
-            "Describe your symptoms",
-            placeholder="Describe your symptoms… e.g. dry eyes, bloating, hair thinning",
+            t("other_title", lang),
+            placeholder=t("other_placeholder", lang),
             label_visibility="collapsed",
             key="other_text",
         )
@@ -1398,6 +1612,7 @@ def render_symptom_step() -> None:
     labels = selection_labels(
         st.session_state.selected_symptoms,
         st.session_state.other_text,
+        lang=lang,
     )
     chips = "".join(f'<span class="sel-chip">{esc(label)}</span>' for label in labels)
     st.markdown(
@@ -1415,7 +1630,7 @@ def render_symptom_step() -> None:
 
     st.markdown('<div class="cta-row"></div>', unsafe_allow_html=True)
     if st.button(
-        "Continue to Solution →",
+        t("continue_solution", lang),
         type="primary",
         use_container_width=True,
         disabled=not can_continue,
@@ -1429,17 +1644,20 @@ def render_symptom_step() -> None:
         st.rerun()
 
     if not can_continue:
-        st.caption("Select at least one concern. If you choose Other, add a short note.")
+        st.caption(t("need_selection", lang))
 
 
 def render_solution_step() -> None:
-    type_bot_message("step2_intro", STEP2_INTRO)
+    lang = current_lang()
+    type_bot_message(f"step2_intro_{lang}", t("step2_intro", lang))
 
     selected_ids = list(st.session_state.selected_symptoms)
     other_text = st.session_state.other_text
-    nutrients = gather_nutrients(selected_ids, other_text)
+    nutrients = [
+        localize_nutrient(n, lang) for n in gather_nutrients(selected_ids, other_text)
+    ]
 
-    labels = selection_labels(selected_ids, other_text)
+    labels = selection_labels(selected_ids, other_text, lang=lang)
     if labels:
         st.markdown(
             '<div class="selected-bar">'
@@ -1450,7 +1668,7 @@ def render_solution_step() -> None:
 
     if not nutrients:
         st.markdown(
-            '<div class="empty">No nutrient suggestions found. Go back and pick symptoms again.</div>',
+            f'<div class="empty">{esc(t("empty_deals", lang))}</div>',
             unsafe_allow_html=True,
         )
     else:
@@ -1468,7 +1686,7 @@ def render_solution_step() -> None:
                     st.markdown(
                         (
                             '<div class="solution-card">'
-                            '<p class="sol-kicker">Nutrient</p>'
+                            f'<p class="sol-kicker">{esc(t("nutrient_kicker", lang))}</p>'
                             f'<h3>{esc(nutrient["name"])}</h3>'
                             f"<p>{impact}</p><p>{action}</p></div>"
                         ),
@@ -1486,13 +1704,13 @@ def render_solution_step() -> None:
 
     c1, c2 = st.columns(2)
     with c1:
-        if st.button("← Back", key="sol_back", use_container_width=True):
+        if st.button(t("back", lang), key="sol_back", use_container_width=True):
             st.session_state.flow_step = 1
             st.rerun()
     with c2:
         can_next = len(st.session_state.selected_nutrients) >= 1
         if st.button(
-            "Show Cheapest Stores →",
+            t("show_deals", lang),
             key="sol_to_deals",
             type="primary",
             use_container_width=True,
@@ -1550,27 +1768,42 @@ def img_src_attr(url: str) -> str:
 
 
 def nearest_store_html(nearest: NearestStore | None, retailer: str) -> str:
+    lang = current_lang()
     if nearest is None:
+        meta = (
+            f"暂无映射到附近的 {esc(retailer)} 门店。可试 Docklands VIC 3008 或 Melbourne VIC 3000。"
+            if lang == LANG_ZH
+            else (
+                f"No mapped {esc(retailer)} branch near this suburb yet. "
+                "Try Docklands VIC 3008 or Melbourne VIC 3000."
+            )
+        )
         return (
             '<div class="nearest-box">'
-            '<p class="nearest-label">Nearby</p>'
-            f'<p class="nearest-meta">No mapped {esc(retailer)} branch near this suburb yet. '
-            "Try Docklands VIC 3008 or Melbourne VIC 3000.</p>"
+            f'<p class="nearest-label">{esc(t("nearby", lang))}</p>'
+            f'<p class="nearest-meta">{meta}</p>'
             "</div>"
         )
-    dist = (
-        f"{nearest.distance_km:.1f} km · ~{nearest.walk_minutes} min walk"
-        if nearest.distance_km >= 0.1
-        else f"Under 100 m · ~{nearest.walk_minutes} min walk"
-    )
+    if lang == LANG_ZH:
+        dist = (
+            f"{nearest.distance_km:.1f} 公里 · 步行约 {nearest.walk_minutes} 分钟"
+            if nearest.distance_km >= 0.1
+            else f"不到 100 米 · 步行约 {nearest.walk_minutes} 分钟"
+        )
+    else:
+        dist = (
+            f"{nearest.distance_km:.1f} km · ~{nearest.walk_minutes} min walk"
+            if nearest.distance_km >= 0.1
+            else f"Under 100 m · ~{nearest.walk_minutes} min walk"
+        )
     return (
         '<div class="nearest-box">'
-        '<p class="nearest-label">Nearby</p>'
+        f'<p class="nearest-label">{esc(t("nearby", lang))}</p>'
         f'<p class="nearest-name">{esc(nearest.name)}</p>'
         f'<p class="nearest-meta">{esc(nearest.address)}</p>'
         f'<p class="nearest-meta">{esc(dist)}</p>'
         f'<a class="deal-cta maps" href="{esc(nearest.maps_url)}" '
-        'target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>'
+        f'target="_blank" rel="noopener noreferrer">{esc(t("maps_cta", lang))}</a>'
         "</div>"
     )
 
@@ -1606,12 +1839,21 @@ def render_deal_card(
     if len(why) > 140:
         why = why[:137] + "…"
     rank_cls = "rank best" if rank == 1 else "rank"
-    rank_label = "Lowest price" if rank == 1 else f"#{rank} by price"
+    lang = current_lang()
+    if rank == 1:
+        rank_label = t("lowest_price", lang)
+    else:
+        rank_label = (
+            f"{t('by_price', lang)}{rank}"
+            if lang == LANG_EN
+            else f"第 {rank} 低价"
+        )
     href = esc(row.product_url) if row.product_url else ""
     cta = (
-        f'<a class="deal-cta" href="{href}" target="_blank" rel="noopener noreferrer">View Deal ↗</a>'
+        f'<a class="deal-cta" href="{href}" target="_blank" rel="noopener noreferrer">'
+        f'{esc(t("view_deal", lang))}</a>'
         if href
-        else '<span class="deal-cta" style="opacity:.5">Link unavailable</span>'
+        else f'<span class="deal-cta" style="opacity:.5">{"暂无链接" if lang == LANG_ZH else "Link unavailable"}</span>'
     )
     nearest_block = nearest_store_html(nearest, store)
     # CSS layered backgrounds: real photo on top, branded bottle underneath.
@@ -1644,59 +1886,61 @@ def render_deal_card(
     )
 
 
-def render_location_panel() -> str:
+def render_location_panel(*, key_prefix: str = "rec") -> str:
+    lang = current_lang()
     st.markdown(
         '<div class="location-panel">'
-        "<h3>Nearest Store &amp; Google Maps Directions</h3>"
-        "<p>Enter your suburb or postcode (browser geolocation is optional). "
-        "We match Coles, Woolworths, and Chemist Warehouse branches near Melbourne "
-        "using built-in locations — no API key required.</p>"
+        f"<h3>{esc(t('nearest_title', lang))}</h3>"
+        f"<p>{esc(t('nearest_blurb', lang))}</p>"
         "</div>",
         unsafe_allow_html=True,
     )
     c1, c2 = st.columns([2.4, 1])
     with c1:
         st.text_input(
-            "Your suburb / postcode",
+            t("location_label", lang),
             key="user_location",
-            placeholder="e.g. Docklands VIC 3008 or Melbourne VIC 3000",
+            placeholder=t("location_placeholder", lang),
         )
     with c2:
         st.write("")
         st.write("")
-        find = st.button("Find Nearest Store", key="find_nearest", use_container_width=True)
+        find = st.button(
+            t("find_nearest", lang),
+            key=f"{key_prefix}_find_nearest",
+            use_container_width=True,
+        )
 
     typed = (st.session_state.get("user_location") or "").strip()
     if find or not st.session_state.get("location_resolved"):
         st.session_state.location_resolved = typed or DEFAULT_ORIGIN_LABEL
-    # Keep cards in sync when the text field already has a value on first load.
     origin = (st.session_state.get("location_resolved") or typed or DEFAULT_ORIGIN_LABEL).strip()
     if find:
         st.rerun()
-    st.caption(f"Directions origin: {origin}")
+    st.caption(f"{t('directions_origin', lang)}: {origin}")
     return origin
 
 
 def render_recommend_step() -> None:
-    type_bot_message("step3_intro", STEP3_INTRO)
+    lang = current_lang()
+    type_bot_message(f"step3_intro_{lang}", t("step3_intro", lang))
 
     if not db_ready():
         st.markdown(
-            '<div class="empty">No deal data found yet. Run the scrapers and '
-            "<code>normalize_products.py</code> first, then refresh this page.</div>",
+            f'<div class="empty">{esc(t("empty_db", lang))}</div>',
             unsafe_allow_html=True,
         )
-        if st.button("← Back to Solution"):
+        if st.button(t("back_solution", lang)):
             st.session_state.flow_step = 2
             st.rerun()
         return
 
-    origin = render_location_panel()
+    origin = render_location_panel(key_prefix="rec")
 
     f1, f2, f3 = st.columns([1.1, 1.1, 1])
     with f1:
         retailer = st.selectbox(
-            "Retailer filter",
+            t("retailer_filter", lang),
             options=["All", "Chemist Warehouse", "Coles", "Woolworths"],
             index=["All", "Chemist Warehouse", "Coles", "Woolworths"].index(
                 st.session_state.result_retailer
@@ -1708,7 +1952,7 @@ def render_recommend_step() -> None:
         st.session_state.result_retailer = retailer
     with f2:
         budget = st.slider(
-            "Max budget (AUD)",
+            t("max_budget", lang),
             min_value=5,
             max_value=120,
             value=int(st.session_state.result_budget),
@@ -1716,7 +1960,7 @@ def render_recommend_step() -> None:
         )
         st.session_state.result_budget = budget
     with f3:
-        limit = st.selectbox("Show top", options=[6, 9, 12, 15], index=1)
+        limit = st.selectbox(t("show_top", lang), options=[6, 9, 12, 15], index=1)
 
     goals = gather_goals(st.session_state.selected_symptoms, st.session_state.other_text)
     prefer = nutrient_queries(st.session_state.selected_nutrients)
@@ -1735,7 +1979,6 @@ def render_recommend_step() -> None:
         st.error(f"Could not load recommendations: {exc}")
         rows = []
 
-    # Prefer real product photos when price (and score) are otherwise comparable.
     rows = sorted(
         rows,
         key=lambda r: (
@@ -1748,13 +1991,11 @@ def render_recommend_step() -> None:
     )
     rows = rows[: int(limit)]
 
-    # Cache nearest store per retailer for this origin.
     nearest_by_retailer: dict[str, NearestStore | None] = {}
 
     if not rows:
         st.markdown(
-            '<div class="empty">No matching deals for this combination. '
-            "Try raising your budget, clearing the retailer filter, or adjusting symptoms.</div>",
+            f'<div class="empty">{esc(t("empty_deals", lang))}</div>',
             unsafe_allow_html=True,
         )
     else:
@@ -1784,11 +2025,11 @@ def render_recommend_step() -> None:
     st.write("")
     c1, c2 = st.columns(2)
     with c1:
-        if st.button("← Back", key="rec_back", use_container_width=True):
+        if st.button(t("back", lang), key="rec_back", use_container_width=True):
             st.session_state.flow_step = 2
             st.rerun()
     with c2:
-        if st.button("Start Over", key="rec_restart", use_container_width=True):
+        if st.button(t("start_over", lang), key="rec_restart", use_container_width=True):
             st.session_state.flow_step = 1
             st.session_state.selected_symptoms = []
             st.session_state.other_text = ""
@@ -1801,22 +2042,156 @@ def render_recommend_step() -> None:
             st.rerun()
 
 
+def _persist_scan(scan) -> None:
+    st.session_state.scan_result = scan_to_dict(scan)
+
+
+def render_scan_result(scan) -> None:
+    lang = current_lang()
+    guide = build_guide_card(scan, lang)
+    bottle = bottle_placeholder_data_uri(
+        scan.brand,
+        scan.main_ingredient,
+        form_label=f"{scan.total_count} {scan.form}",
+    )
+    st.markdown(
+        (
+            '<div class="scan-result-head">'
+            f'<img src="{img_src_attr(bottle)}" alt="{esc(scan.product_name)}" />'
+            "<div>"
+            f"<h3>{esc(scan.brand)} · {esc(scan.product_name)}</h3>"
+            f"<p>{esc(scan.main_ingredient)} · "
+            f"{'每日' if lang == LANG_ZH else 'Daily'} {scan.daily_dose:g} · "
+            f"{scan.total_count} {esc(scan.form)}"
+            f" · {esc(scan.source)}</p>"
+            "</div></div>"
+        ),
+        unsafe_allow_html=True,
+    )
+    cards = [
+        (t("scan_who", lang), guide["who"]),
+        (t("scan_dose", lang), guide["dose"]),
+        (t("scan_duration", lang), guide["duration"]),
+        (t("scan_gift", lang), guide["gift"]),
+    ]
+    st.markdown(
+        '<div class="guide-grid">'
+        + "".join(
+            f'<div class="guide-card"><h4>{esc(title)}</h4><p>{esc(body)}</p></div>'
+            for title, body in cards
+        )
+        + "</div>",
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(f"### {t('scan_deal', lang)}")
+    origin = render_location_panel(key_prefix="scan")
+    deals = find_matching_deals(scan, limit=2)
+    if not deals:
+        st.info(t("scan_no_deal", lang))
+        return
+    cols = st.columns(2, gap="medium")
+    for col, row, rank in zip(cols, deals, range(1, len(deals) + 1)):
+        nearest = find_nearest_store(row.best_retailer or "Store", origin)
+        with col:
+            st.markdown(
+                render_deal_card(rank, row, nearest=nearest),
+                unsafe_allow_html=True,
+            )
+
+
+def render_scan_mode() -> None:
+    lang = current_lang()
+    st.markdown(
+        (
+            '<div class="scan-hero">'
+            f"<h2>{esc(t('scan_title', lang))}</h2>"
+            f"<p>{esc(t('scan_blurb', lang))}</p>"
+            f"<p style='margin-top:0.55rem;font-size:0.8rem;'>{esc(t('scan_api_note', lang))}</p>"
+            "</div>"
+        ),
+        unsafe_allow_html=True,
+    )
+
+    has_key = bool(
+        (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or os.getenv("OPENAI_API_KEY") or "").strip()
+    )
+    cam_col, up_col = st.columns(2)
+    with cam_col:
+        photo = st.camera_input(t("scan_camera", lang), key="scan_camera")
+    with up_col:
+        uploaded = st.file_uploader(
+            t("scan_upload", lang),
+            type=["jpg", "jpeg", "png", "webp"],
+            key="scan_upload",
+        )
+
+    image_file = photo or uploaded
+    if image_file is not None:
+        raw = image_file.getvalue()
+        mime = getattr(image_file, "type", None) or "image/jpeg"
+        with st.spinner(t("scan_analyzing", lang)):
+            scan = analyze_bottle_image(raw, mime=mime) if has_key else None
+        if scan is None:
+            # Offline / no-key / failed vision → closest demo
+            scan = SAMPLE_BOTTLES[0]["scan"]
+            if lang == LANG_ZH:
+                st.caption("未检测到可用 Vision API，已使用演示样例结果。")
+            else:
+                st.caption("No Vision API available — showing a demo bottle result.")
+        _persist_scan(scan)
+
+    st.markdown(f"**{t('scan_search', lang)}**")
+    q1, q2 = st.columns([3, 1])
+    with q1:
+        query = st.text_input(
+            t("scan_search", lang),
+            key="scan_query",
+            placeholder=t("scan_search_ph", lang),
+            label_visibility="collapsed",
+        )
+    with q2:
+        if st.button(t("scan_search_btn", lang), use_container_width=True, key="scan_search_go"):
+            found = search_catalog_scan(query)
+            if found:
+                _persist_scan(found)
+            else:
+                st.warning("未找到匹配产品" if lang == LANG_ZH else "No matching product found")
+
+    st.caption(t("scan_demo_hint", lang))
+    demo_cols = st.columns(len(SAMPLE_BOTTLES))
+    for col, sample in zip(demo_cols, SAMPLE_BOTTLES):
+        label = sample["label_zh"] if lang == LANG_ZH else sample["label_en"]
+        with col:
+            if st.button(label, key=f"demo_{sample['id']}", use_container_width=True):
+                demo = sample_by_id(sample["id"])
+                if demo:
+                    _persist_scan(demo)
+                    st.rerun()
+
+    scan = scan_from_session(st.session_state.get("scan_result"))
+    if scan:
+        render_scan_result(scan)
+
+
 def main() -> None:
     init_state()
     render_brand_header()
-    step = int(st.session_state.flow_step)
-    render_progress(step)
 
-    if step <= 1:
-        render_symptom_step()
-    elif step == 2:
-        render_solution_step()
+    if st.session_state.app_mode == "scan":
+        render_scan_mode()
     else:
-        render_recommend_step()
+        step = int(st.session_state.flow_step)
+        render_progress(step)
+        if step <= 1:
+            render_symptom_step()
+        elif step == 2:
+            render_solution_step()
+        else:
+            render_recommend_step()
 
     st.markdown(
-        '<p class="disclaimer">Not medical advice. Speak with a qualified clinician before starting supplements, '
-        "especially if you are pregnant, taking medication, or managing a condition.</p>",
+        f'<p class="disclaimer">{esc(t("disclaimer", current_lang()))}</p>',
         unsafe_allow_html=True,
     )
 
