@@ -616,14 +616,14 @@ st.markdown(
   .deal-title {
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
     font-weight: 750;
-    font-size: 0.95rem;
+    font-size: 0.92rem;
     line-height: 1.35;
     margin: 0;
     min-height: 2.5em;
     letter-spacing: -0.02em;
     overflow-wrap: break-word;
     word-break: normal;
-    hyphens: manual;
+    hyphens: none;
   }
   .deal-price {
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
@@ -659,34 +659,38 @@ st.markdown(
     color: #059669 !important;
     border: 1px solid #A7F3D0;
     margin-top: 0.45rem;
+    padding: 0.5rem 0.65rem;
+    font-size: 0.8rem;
+    white-space: nowrap;
   }
   .nearest-box {
     margin-top: 0.55rem;
-    padding: 0.65rem 0.7rem;
+    padding: 0.6rem 0.65rem;
     background: #F8FAFC;
     border: 1px solid #E2E8F0;
     border-radius: 14px;
   }
   .nearest-label {
-    font-size: 0.7rem;
+    font-size: 0.68rem;
     font-weight: 800;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.03em;
     text-transform: uppercase;
     color: #059669;
-    margin: 0 0 0.25rem;
+    margin: 0 0 0.2rem;
+    white-space: nowrap;
   }
   .nearest-name {
-    font-size: 0.86rem;
+    font-size: 0.82rem;
     font-weight: 700;
     color: #0F172A;
-    margin: 0 0 0.15rem;
+    margin: 0 0 0.12rem;
     line-height: 1.3;
   }
   .nearest-meta {
-    font-size: 0.76rem;
+    font-size: 0.72rem;
     color: #64748B;
     margin: 0;
-    line-height: 1.4;
+    line-height: 1.35;
   }
   .location-panel {
     background: #FFFFFF;
@@ -1192,7 +1196,7 @@ def nearest_store_html(nearest: NearestStore | None, retailer: str) -> str:
         f'<p class="nearest-meta">{esc(nearest.address)}</p>'
         f'<p class="nearest-meta">{esc(dist)}</p>'
         f'<a class="deal-cta maps" href="{esc(nearest.maps_url)}" '
-        'target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>'
+        'target="_blank" rel="noopener noreferrer">Directions ↗</a>'
         "</div>"
     )
 
