@@ -271,9 +271,24 @@ def score_product(
         target = canonical or goal
         if target in tags or any(goal in t for t in tags):
             goal_hits.append(canonical or goal)
+    goal_label = {
+        "피로": "energy",
+        "면역": "immunity",
+        "뼈건강": "bone health",
+        "혈행": "circulation",
+        "수면": "sleep",
+        "관절": "joints",
+        "피부": "skin",
+        "두뇌": "focus",
+        "임신": "pregnancy",
+        "장건강": "gut health",
+        "여성건강": "women's health",
+        "남성건강": "men's health",
+    }
     if goal_hits:
         score += 40 + 8 * (len(set(goal_hits)) - 1)
-        reasons.append("Matches your goals: " + ", ".join(sorted(set(goal_hits))))
+        pretty = sorted({goal_label.get(g, g) for g in goal_hits})
+        reasons.append("Matches your goals: " + ", ".join(pretty))
     elif goals:
         # soft text match
         blob = normalize_token(
