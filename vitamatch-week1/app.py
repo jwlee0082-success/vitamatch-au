@@ -308,33 +308,35 @@ st.markdown(
 
   .vm-header {
     display: flex;
-    align-items: flex-start;
-    gap: 0.8rem;
+    flex-direction: column;
+    gap: 0.18rem;
     margin-bottom: 0.35rem;
+  }
+  .vm-brand-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
   }
   .vm-logo {
     flex-shrink: 0;
-    margin-top: 0.1rem;
+    display: block;
     filter: drop-shadow(0 6px 14px rgba(16,185,129,0.18));
-  }
-  .vm-wordmark {
-    display: flex;
-    flex-direction: column;
-    gap: 0.12rem;
   }
   .vm-title-row {
     display: flex;
     align-items: center;
     gap: 0.45rem;
+    min-height: 44px;
   }
   .vm-name {
-    margin: 0;
+    margin: 0 !important;
+    padding: 0 !important;
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
     font-size: 1.55rem;
     font-weight: 800;
     letter-spacing: -0.04em;
     color: #0F172A;
-    line-height: 1.1;
+    line-height: 1 !important;
   }
   .vm-au {
     display: inline-flex;
@@ -352,6 +354,7 @@ st.markdown(
   }
   .vm-tagline {
     margin: 0;
+    padding-left: calc(44px + 0.75rem);
     color: var(--muted);
     font-family: 'Inter', sans-serif;
     font-size: 0.9rem;
@@ -616,14 +619,14 @@ def render_brand_header() -> None:
     # does not treat indented markup as a fenced code block.
     header = (
         '<div class="vm-header">'
+        '<div class="vm-brand-row">'
         f"{CAPSULE_LOGO_SVG}"
-        '<div class="vm-wordmark">'
         '<div class="vm-title-row">'
         '<h1 class="vm-name">VitaMatch</h1>'
         '<span class="vm-au">AU</span>'
-        "</div>"
-        '<p class="vm-tagline">Smart supplement guide &amp; lowest AU prices</p>'
         "</div></div>"
+        '<p class="vm-tagline">Smart supplement guide &amp; lowest AU prices</p>'
+        "</div>"
     )
     st.markdown(header, unsafe_allow_html=True)
 
