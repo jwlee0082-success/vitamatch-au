@@ -48,8 +48,25 @@ UI: dict[str, dict[str, str]] = {
     "back": {"zh": "← 返回", "en": "← Back"},
     "show_deals": {"zh": "查看最低价门店 →", "en": "Show Cheapest Stores →"},
     "step3_intro": {
-        "zh": "以下是匹配你推荐营养素的澳洲最低价优惠，按现价从低到高排序。",
-        "en": "Here are the lowest-priced AU deals matching your recommended nutrients, sorted from cheapest sale price up.",
+        "zh": "以下是匹配你推荐营养素的澳洲最低价优惠：先看每种营养素的最低价，再浏览全部比价列表。",
+        "en": "Lowest-priced AU deals for your selected nutrients — best price per nutrient first, then the full cheapest-first list.",
+    },
+    "best_per_nutrient": {
+        "zh": "各营养素最低价（Best Price per Selected Nutrient）",
+        "en": "Best Price per Selected Nutrient",
+    },
+    "best_per_nutrient_blurb": {
+        "zh": "你选中的每一种营养素至少对应一条当前最低价优惠，便于横向对比。",
+        "en": "At least one current best-price deal for each nutrient you selected — easy side-by-side comparison.",
+    },
+    "all_deals_title": {
+        "zh": "全部匹配优惠（按价格从低到高）",
+        "en": "All matching deals (lowest price first)",
+    },
+    "nutrient_tag": {"zh": "营养素", "en": "Nutrient"},
+    "no_deal_for_nutrient": {
+        "zh": "目录中暂无该营养素的在售优惠",
+        "en": "No in-stock deal for this nutrient in the catalog yet",
     },
     "nearest_title": {
         "zh": "附近门店 & Google 地图导航",

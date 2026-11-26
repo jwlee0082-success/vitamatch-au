@@ -32,20 +32,156 @@ GOAL_ALIASES: dict[str, set[str]] = {
     "남성건강": {"남성건강", "men", "mens", "male"},
 }
 
+# Canonical nutrient → product-name / ingredient synonyms used on AU retail labels.
 INGREDIENT_ALIASES: dict[str, set[str]] = {
-    "vitamin d": {"vitamin d", "vitamin d3", "d3", "비타민d", "비타민 d"},
-    "vitamin c": {"vitamin c", "bio c", "비타민c", "비타민 c"},
-    "vitamin b12": {"vitamin b12", "b12", "비타민b12"},
-    "multivitamin": {"multivitamin", "multi", "종합비타민"},
-    "magnesium": {"magnesium", "마그네슘"},
-    "omega-3": {"omega-3", "omega 3", "fish oil", "krill", "오메가"},
-    "iron": {"iron", "철분"},
-    "calcium": {"calcium", "칼슘"},
-    "probiotic": {"probiotic", "프로바이오틱"},
-    "collagen": {"collagen", "콜라겐"},
-    "coq10": {"coq10", "coenzyme q10", "코엔자임"},
-    "glucosamine": {"glucosamine", "글루코사민"},
-    "zinc": {"zinc", "아연"},
+    "vitamin d": {
+        "vitamin d",
+        "vitamin d3",
+        "vit d",
+        "vit d3",
+        "d3",
+        "cholecalciferol",
+        "비타민d",
+        "비타민 d",
+    },
+    "vitamin c": {
+        "vitamin c",
+        "vit c",
+        "bio c",
+        "ascorbic",
+        "ascorbate",
+        "비타민c",
+        "비타민 c",
+    },
+    "vitamin b12": {
+        "vitamin b12",
+        "vitamin b-12",
+        "vit b12",
+        "b12",
+        "b-12",
+        "methylcobalamin",
+        "cyanocobalamin",
+        "cobalamin",
+        "비타민b12",
+        "비타민 b12",
+    },
+    "vitamin a": {"vitamin a", "vit a", "retinol", "beta carotene", "비타민a"},
+    "multivitamin": {
+        "multivitamin",
+        "multi vitamin",
+        "multi-vitamin",
+        "multi vitamins",
+        "mens multi",
+        "womens multi",
+        "women's multi",
+        "종합비타민",
+    },
+    "b-complex": {
+        "b-complex",
+        "b complex",
+        "bcomplex",
+        "vitamin b complex",
+        "vit b complex",
+        "b group",
+        "b-group",
+        "vitamin b group",
+    },
+    "magnesium": {
+        "magnesium",
+        "magnesium glycinate",
+        "magnesium citrate",
+        "magnesium oxide",
+        "mg glycinate",
+        "마그네슘",
+    },
+    "omega-3": {
+        "omega-3",
+        "omega 3",
+        "omega3",
+        "fish oil",
+        "fishoil",
+        "krill",
+        "epa",
+        "dha",
+        "오메가",
+        "오메가3",
+    },
+    "iron": {
+        "iron",
+        "ferrous",
+        "ferrous sulfate",
+        "ferrous sulphate",
+        "ferrous fumarate",
+        "iron bisglycinate",
+        "bisglycinate",
+        "iron melts",
+        "ferrograd",
+        "ferro-grad",
+        "철분",
+    },
+    "calcium": {
+        "calcium",
+        "calcium carbonate",
+        "calcium citrate",
+        "caltrate",
+        "칼슘",
+    },
+    "probiotic": {
+        "probiotic",
+        "probiotics",
+        "lactobacillus",
+        "bifidobacterium",
+        "bifido",
+        "acidophilus",
+        "sacchromyces",
+        "saccharomyces",
+        "프로바이오틱",
+        "益生菌",
+    },
+    "collagen": {"collagen", "콜라겐", "胶原"},
+    "coq10": {
+        "coq10",
+        "co-q10",
+        "co q10",
+        "coq 10",
+        "coenzyme q10",
+        "co enzyme q10",
+        "co-enzyme q10",
+        "ubiquinol",
+        "ubiquinone",
+        "코엔자임",
+        "코큐텐",
+    },
+    "glucosamine": {
+        "glucosamine",
+        "glucosamine sulfate",
+        "glucosamine sulphate",
+        "gsm",
+        "글루코사민",
+    },
+    "zinc": {"zinc", "zinc picolinate", "zinc citrate", "아연"},
+}
+
+# Display / UI nutrient labels → one or more canonical INGREDIENT_ALIASES keys.
+NUTRIENT_QUERY_MAP: dict[str, tuple[str, ...]] = {
+    "vitamin b12": ("vitamin b12",),
+    "iron": ("iron",),
+    "coq10": ("coq10",),
+    "vitamin c": ("vitamin c",),
+    "vitamin d": ("vitamin d",),
+    "zinc": ("zinc",),
+    "calcium": ("calcium",),
+    "magnesium": ("magnesium",),
+    "glucosamine": ("glucosamine",),
+    "omega-3": ("omega-3",),
+    "omega-3 / fish oil": ("omega-3",),
+    "probiotic": ("probiotic",),
+    "probiotics": ("probiotic",),
+    "collagen": ("collagen",),
+    "vitamin a": ("vitamin a",),
+    "multivitamin": ("multivitamin", "b-complex"),
+    "b-complex": ("b-complex", "multivitamin"),
+    "b-complex / multivitamin": ("b-complex", "multivitamin"),
 }
 
 
@@ -91,6 +227,63 @@ def normalize_token(text: str) -> str:
     return clean(text).lower()
 
 
+def normalize_match_blob(text: str | None) -> str:
+    """Lowercase alphanumeric blob for synonym matching (keeps spaces)."""
+    return re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).strip()
+
+
+def alias_in_blob(alias: str, blob: str) -> bool:
+    """Match nutrient aliases with word boundaries for short tokens (b12, d3, iron)."""
+    a = normalize_match_blob(alias)
+    if not a or not blob:
+        return False
+    # Short / code-like aliases need boundaries to avoid false positives.
+    if len(a) <= 4 or a in {"iron", "zinc", "epa", "dha", "gsm", "multi"}:
+        return bool(re.search(rf"(?<![a-z0-9]){re.escape(a)}(?![a-z0-9])", blob))
+    return a in blob
+
+
+def canonical_nutrients_for_query(query: str) -> tuple[str, ...]:
+    token = normalize_token(query)
+    if not token:
+        return ()
+    mapped = NUTRIENT_QUERY_MAP.get(token)
+    if mapped:
+        return mapped
+    # Fuzzy: map known alias back to its canonical key(s).
+    hits: list[str] = []
+    for canonical, aliases in INGREDIENT_ALIASES.items():
+        if token == canonical or token in {normalize_token(a) for a in aliases}:
+            hits.append(canonical)
+    if hits:
+        return tuple(hits)
+    return (token,)
+
+
+def aliases_for_query(query: str) -> set[str]:
+    aliases: set[str] = set()
+    for key in canonical_nutrients_for_query(query):
+        aliases.add(normalize_token(key))
+        aliases |= {normalize_token(a) for a in INGREDIENT_ALIASES.get(key, {key})}
+    if not aliases:
+        aliases.add(normalize_token(query))
+    return {a for a in aliases if a}
+
+
+def product_match_blob(product: dict[str, Any]) -> str:
+    return normalize_match_blob(
+        " ".join(
+            str(product.get(field) or "")
+            for field in ("main_ingredient", "product_name", "raw_title", "health_tags")
+        )
+    )
+
+
+def product_matches_query(product: dict[str, Any], query: str) -> bool:
+    blob = product_match_blob(product)
+    return any(alias_in_blob(alias, blob) for alias in aliases_for_query(query))
+
+
 def expand_goals(goals: Sequence[str] | str | None) -> set[str]:
     if goals is None:
         return set()
@@ -123,13 +316,7 @@ def expand_ingredients(items: Sequence[str] | str | None) -> set[str]:
         token = normalize_token(part)
         if not token:
             continue
-        expanded.add(token)
-        for canonical, aliases in INGREDIENT_ALIASES.items():
-            if token == canonical or token in aliases or any(
-                token in a or a in token for a in aliases
-            ):
-                expanded.add(canonical)
-                expanded |= {normalize_token(a) for a in aliases}
+        expanded |= aliases_for_query(token)
     return expanded
 
 
@@ -249,18 +436,36 @@ def _tags_of(product: dict[str, Any]) -> set[str]:
 
 def _ingredient_tokens(product: dict[str, Any]) -> set[str]:
     tokens = set()
-    for field in ("main_ingredient", "product_name", "raw_title"):
-        value = normalize_token(str(product.get(field) or ""))
-        if value:
-            tokens.add(value)
-            tokens |= set(value.split())
-    # expand known aliases present in product text
-    blob = " ".join(tokens)
+    blob = product_match_blob(product)
+    if blob:
+        tokens.add(blob)
+        tokens |= set(blob.split())
     for canonical, aliases in INGREDIENT_ALIASES.items():
-        if any(a in blob for a in aliases):
+        if any(alias_in_blob(a, blob) for a in aliases):
             tokens.add(canonical)
             tokens |= {normalize_token(a) for a in aliases}
     return tokens
+
+
+def _to_recommendation(product: dict[str, Any], score: float, reasons: list[str]) -> Recommendation:
+    return Recommendation(
+        product_id=product["product_id"],
+        brand=product["brand"],
+        product_name=product["product_name"],
+        main_ingredient=product.get("main_ingredient"),
+        health_tags=product.get("health_tags"),
+        best_retailer=product["best_retailer"],
+        sale_price=product["sale_price"],
+        regular_price=product.get("regular_price"),
+        discount_pct=product.get("discount_pct"),
+        unit_price=product.get("unit_price"),
+        product_url=product.get("product_url"),
+        image_url=product.get("image_url"),
+        score=score,
+        reason="; ".join(reasons) if reasons else "Matched selected nutrient + current AU deal",
+        raw_title=product.get("raw_title"),
+        affiliate_url=product.get("affiliate_url"),
+    )
 
 
 def score_product(
@@ -268,6 +473,7 @@ def score_product(
     *,
     goals: set[str],
     prefer_ingredients: set[str],
+    prefer_queries: Sequence[str] | None = None,
     max_price: float | None,
     prefer_retailer: str | None,
     min_discount_pct: float | None,
@@ -276,7 +482,7 @@ def score_product(
     score = 0.0
 
     tags = _tags_of(product)
-    ingredients = _ingredient_tokens(product)
+    blob = product_match_blob(product)
 
     # Goal match
     goal_hits = []
@@ -308,37 +514,28 @@ def score_product(
         pretty = sorted({goal_label.get(g, g) for g in goal_hits})
         reasons.append("Matches your goals: " + ", ".join(pretty))
     elif goals:
-        # soft text match
-        blob = normalize_token(
-            f"{product.get('product_name')} {product.get('main_ingredient')} {product.get('health_tags')}"
-        )
         soft = [g for g in goals if g in blob]
         if soft:
             score += 18
             reasons.append("Product name/ingredient matches your concern keywords")
 
-    # Preferred ingredients
-    pref_hits = []
-    for pref in prefer_ingredients:
-        if pref in ingredients or any(pref in t for t in ingredients):
-            pref_hits.append(pref)
-    if pref_hits:
-        score += 25
-        # Prefer canonical English ingredient labels in user-facing reasons
-        shown: list[str] = []
-        for canonical in INGREDIENT_ALIASES:
-            aliases = INGREDIENT_ALIASES[canonical]
-            if any(
-                pref == canonical or pref in aliases or canonical in pref
-                for pref in pref_hits
+    # Preferred ingredients — match via synonym-aware query list when available
+    shown: list[str] = []
+    if prefer_queries:
+        for query in prefer_queries:
+            if product_matches_query(product, query):
+                for key in canonical_nutrients_for_query(query):
+                    if key not in shown:
+                        shown.append(key)
+    elif prefer_ingredients:
+        for canonical, aliases in INGREDIENT_ALIASES.items():
+            if any(alias_in_blob(a, blob) for a in aliases) and (
+                canonical in prefer_ingredients
+                or any(normalize_token(a) in prefer_ingredients for a in aliases)
             ):
                 shown.append(canonical)
-        if not shown:
-            shown = [
-                p
-                for p in sorted(set(pref_hits))
-                if all(ord(ch) < 128 for ch in p)
-            ][:3]
+    if shown:
+        score += 45 + 6 * (len(shown) - 1)
         reasons.append("Contains preferred nutrients: " + ", ".join(shown[:4]))
 
     sale = product["sale_price"]
@@ -347,8 +544,7 @@ def score_product(
     # Budget fitness
     if max_price is not None:
         if sale <= max_price:
-            # closer to mid-budget still ok; cheaper gets a bump
-            score += 15 + max(0.0, (max_price - sale) / max_price * 10)
+            score += 12 + max(0.0, (max_price - sale) / max_price * 8)
             reasons.append(f"Within budget (A${sale:.2f} ≤ A${max_price:.2f})")
         else:
             return -1.0, []
@@ -387,13 +583,10 @@ def score_product(
             score += 3
 
     # Light AU-Asian profile hints (non-medical)
-    blob = normalize_token(
-        f"{product.get('main_ingredient')} {product.get('product_name')} {product.get('health_tags')}"
-    )
     if "vitamin d" in blob or "뼈건강" in tags:
         score += 3
         reasons.append("Vitamin D / bone support — commonly useful for indoor city lifestyles")
-    if "iron" in blob or "여성건강" in tags:
+    if alias_in_blob("iron", blob) or "여성건강" in tags:
         score += 2
     if "omega" in blob or "혈행" in tags:
         score += 2
@@ -414,81 +607,54 @@ def recommend_supplements(
     limit: int = 10,
     db_path: Path = DB_PATH,
     catalog: list[dict[str, Any]] | None = None,
+    require_ingredient_match: bool = True,
 ) -> list[Recommendation]:
     """
     Filter and rank supplements for an AU-based Asian shopper profile.
 
-    Parameters
-    ----------
-    health_goal:
-        Goals/tags such as 피로, 면역, 뼈건강, 혈행, sleep, immune, ...
-    prefer_ingredients / exclude_ingredients:
-        Ingredient preferences (English or Korean aliases).
-    max_price:
-        Maximum sale price in AUD.
-    retailer:
-        Preferred retailer name (Chemist Warehouse / Coles / Woolworths).
-    min_discount_pct:
-        Require at least this discount percentage.
+    When prefer_ingredients is set and require_ingredient_match is True, only
+    products that synonym-match at least one preferred nutrient are returned.
     """
     goals = expand_goals(health_goal)
-    prefer = expand_ingredients(prefer_ingredients)
+    if isinstance(prefer_ingredients, str):
+        prefer_queries = [p for p in re.split(r"[,|/·;]+", prefer_ingredients) if clean(p)]
+    elif prefer_ingredients is None:
+        prefer_queries = []
+    else:
+        prefer_queries = [clean(p) for p in prefer_ingredients if clean(p)]
+    prefer = expand_ingredients(prefer_queries)
     exclude = expand_ingredients(exclude_ingredients)
     products = catalog if catalog is not None else load_catalog(db_path)
 
     ranked: list[Recommendation] = []
     for product in products:
-        ingredients = _ingredient_tokens(product)
-        if exclude and any(
-            ex in ingredients or any(ex in t for t in ingredients) for ex in exclude
-        ):
+        if exclude and any(alias_in_blob(ex, product_match_blob(product)) for ex in exclude):
             continue
 
-        if retailer:
-            # Soft prefer via scoring, but hard-filter only when exact match requested
-            # through trailing '!' — keep soft by default.
-            pass
+        if prefer_queries and require_ingredient_match:
+            if not any(product_matches_query(product, q) for q in prefer_queries):
+                continue
 
         score, reasons = score_product(
             product,
             goals=goals,
             prefer_ingredients=prefer,
+            prefer_queries=prefer_queries,
             max_price=max_price,
             prefer_retailer=retailer,
             min_discount_pct=min_discount_pct,
         )
         if score < 0:
             continue
-        # Require some relevance when goals/preferences provided
         if (goals or prefer) and score < 15:
             continue
 
-        ranked.append(
-            Recommendation(
-                product_id=product["product_id"],
-                brand=product["brand"],
-                product_name=product["product_name"],
-                main_ingredient=product.get("main_ingredient"),
-                health_tags=product.get("health_tags"),
-                best_retailer=product["best_retailer"],
-                sale_price=product["sale_price"],
-                regular_price=product.get("regular_price"),
-                discount_pct=product.get("discount_pct"),
-                unit_price=product.get("unit_price"),
-                product_url=product.get("product_url"),
-                image_url=product.get("image_url"),
-                score=score,
-                reason="; ".join(reasons),
-                raw_title=product.get("raw_title"),
-                affiliate_url=product.get("affiliate_url"),
-            )
-        )
+        ranked.append(_to_recommendation(product, score, reasons))
 
     def _has_photo(rec: Recommendation) -> bool:
         url = (rec.image_url or "").strip()
         return bool(url) and "static.example" not in url and url.startswith(("http://", "https://"))
 
-    # Prefer real photos when score and price are otherwise equal.
     ranked.sort(
         key=lambda r: (
             -r.score,
@@ -499,6 +665,128 @@ def recommend_supplements(
         )
     )
     return ranked[: max(1, limit)]
+
+
+def best_deal_for_nutrient(
+    query: str,
+    *,
+    max_price: float | None = None,
+    retailer: str | None = None,
+    catalog: list[dict[str, Any]] | None = None,
+    db_path: Path = DB_PATH,
+) -> Recommendation | None:
+    """Cheapest in-budget deal that synonym-matches a single nutrient query."""
+    products = catalog if catalog is not None else load_catalog(db_path)
+    retailer_n = normalize_token(retailer) if retailer else None
+    candidates: list[dict[str, Any]] = []
+    for product in products:
+        sale = to_float(product.get("sale_price"))
+        if sale is None:
+            continue
+        if max_price is not None and sale > max_price:
+            continue
+        if retailer_n and normalize_token(product.get("best_retailer")) != retailer_n:
+            continue
+        if product_matches_query(product, query):
+            candidates.append(product)
+    if not candidates:
+        return None
+
+    def _photo_rank(p: dict[str, Any]) -> int:
+        url = (p.get("image_url") or "").strip()
+        return 0 if url.startswith(("http://", "https://")) and "static.example" not in url else 1
+
+    candidates.sort(
+        key=lambda p: (
+            float(p["sale_price"]),
+            _photo_rank(p),
+            normalize_token(p.get("brand")),
+            normalize_token(p.get("product_name")),
+        )
+    )
+    best = candidates[0]
+    return _to_recommendation(
+        best,
+        score=90.0,
+        reasons=[f"Best price for {clean(query)} (A${float(best['sale_price']):.2f})"],
+    )
+
+
+def recommend_for_selected_nutrients(
+    nutrient_queries: Sequence[str],
+    nutrient_labels: Sequence[str] | None = None,
+    *,
+    max_price: float | None = None,
+    retailer: str | None = None,
+    limit: int = 12,
+    catalog: list[dict[str, Any]] | None = None,
+    db_path: Path = DB_PATH,
+) -> tuple[list[tuple[str, Recommendation]], list[Recommendation]]:
+    """
+    Guarantee ≥1 cheapest deal per selected nutrient (when catalog coverage exists),
+    then fill remaining slots with other matching deals sorted by sale price.
+    """
+    products = catalog if catalog is not None else load_catalog(db_path)
+    queries = [clean(q) for q in nutrient_queries if clean(q)]
+    labels = list(nutrient_labels or [])
+    while len(labels) < len(queries):
+        labels.append(queries[len(labels)])
+
+    per_nutrient: list[tuple[str, Recommendation]] = []
+    seen_ids: set[str] = set()
+    for label, query in zip(labels, queries):
+        best = best_deal_for_nutrient(
+            query,
+            max_price=max_price,
+            retailer=retailer,
+            catalog=products,
+            db_path=db_path,
+        )
+        if best is None:
+            continue
+        per_nutrient.append((label, best))
+        seen_ids.add(best.product_id)
+
+    # Additional matching deals (any selected nutrient), cheapest first.
+    extras = recommend_supplements(
+        prefer_ingredients=queries,
+        max_price=max_price,
+        retailer=retailer,
+        limit=max(limit * 4, 40),
+        catalog=products,
+        db_path=db_path,
+        require_ingredient_match=True,
+    )
+    extras_sorted = sorted(
+        extras,
+        key=lambda r: (
+            r.sale_price,
+            0
+            if (r.image_url or "").startswith(("http://", "https://"))
+            and "static.example" not in (r.image_url or "")
+            else 1,
+            -(r.discount_pct or 0),
+            -float(r.score or 0),
+            r.brand or "",
+        ),
+    )
+
+    combined: list[Recommendation] = []
+    for _, rec in per_nutrient:
+        if rec.product_id not in {c.product_id for c in combined}:
+            combined.append(rec)
+    for rec in extras_sorted:
+        if rec.product_id in seen_ids or rec.product_id in {c.product_id for c in combined}:
+            continue
+        combined.append(rec)
+        if len(combined) >= max(limit, len(per_nutrient)):
+            break
+
+    # Ensure per-nutrient winners always appear even if limit is small.
+    if len(combined) < len(per_nutrient):
+        combined = [rec for _, rec in per_nutrient]
+
+    return per_nutrient, combined[: max(limit, len(per_nutrient))]
 
 
 def recommendations_to_dicts(rows: Iterable[Recommendation]) -> list[dict[str, Any]]:

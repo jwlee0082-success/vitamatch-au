@@ -29,7 +29,7 @@ from i18n import (
     localize_symptom,
     t,
 )
-from recommend import Recommendation, load_catalog, recommend_supplements
+from recommend import Recommendation, load_catalog, recommend_for_selected_nutrients
 from scan_bottle import (
     SAMPLE_BOTTLES,
     VisionLimitError,
@@ -295,7 +295,7 @@ SYMPTOMS: list[dict[str, Any]] = [
             },
             {
                 "name": "B-Complex / Multivitamin",
-                "query": "multivitamin",
+                "query": "b-complex / multivitamin",
                 "impact": "If B-vitamin intake is low, stress resilience and daily energy balance may feel off.",
                 "action": "To help improve your symptoms, a **B-Complex / Multivitamin** can be a great choice.",
             },
@@ -367,7 +367,7 @@ OTHER_KEYWORD_NUTRIENTS: list[tuple[tuple[str, ...], list[dict[str, Any]]]] = [
             },
             {
                 "name": "B-Complex / Multivitamin",
-                "query": "multivitamin",
+                "query": "b-complex / multivitamin",
                 "impact": "If micronutrient intake is uneven, a broad multivitamin can help cover everyday gaps.",
                 "action": "To help improve your symptoms, a **B-Complex / Multivitamin** can be a great choice.",
             },
@@ -407,7 +407,7 @@ DEFAULT_OTHER_NUTRIENTS: list[dict[str, Any]] = [
     },
     {
         "name": "B-Complex / Multivitamin",
-        "query": "multivitamin",
+        "query": "b-complex / multivitamin",
         "impact": "If daily micronutrient intake is uneven, a broad multivitamin can help cover common gaps.",
         "action": "To help improve your symptoms, a **B-Complex / Multivitamin** can be a great choice.",
     },
@@ -1040,6 +1040,37 @@ st.markdown(
     font-size: 0.76rem;
     font-weight: 650;
     letter-spacing: -0.01em;
+  }
+  .nutrient-section {
+    margin: 0.85rem 0 0.35rem;
+  }
+  .nutrient-section h3 {
+    margin: 0 0 0.25rem;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-size: 1.02rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: #111827;
+  }
+  .nutrient-section p {
+    margin: 0 0 0.65rem;
+    color: #6B7280;
+    font-size: 0.84rem;
+    line-height: 1.5;
+  }
+  .nutrient-deal-tag {
+    display: inline-flex;
+    align-items: center;
+    margin: 0 0 0.4rem;
+    background: #111827;
+    color: #FFFFFF;
+    border-radius: 999px;
+    padding: 0.22rem 0.65rem;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
   }
 
   .deal-card {
@@ -2137,47 +2168,43 @@ def render_recommend_step() -> None:
     with f3:
         limit = st.selectbox(t("show_top", lang), options=[6, 9, 12, 15], index=1)
 
-    goals = gather_goals(st.session_state.selected_symptoms, st.session_state.other_text)
-    prefer = nutrient_queries(st.session_state.selected_nutrients)
+    selected_names = list(st.session_state.selected_nutrients)
+    prefer = nutrient_queries(selected_names)
+    retailer_filter = None if retailer == "All" else retailer
 
+    per_nutrient: list[tuple[str, Recommendation]] = []
+    rows: list[Recommendation] = []
     try:
         catalog = load_catalog(DB_PATH)
-        rows = recommend_supplements(
-            health_goal=goals or None,
-            prefer_ingredients=prefer or None,
+        per_nutrient, rows = recommend_for_selected_nutrients(
+            prefer or selected_names,
+            nutrient_labels=selected_names,
             max_price=float(budget),
-            retailer=None if retailer == "All" else retailer,
-            limit=max(limit * 3, 30),
+            retailer=retailer_filter,
+            limit=int(limit),
             catalog=catalog,
         )
     except Exception as exc:  # noqa: BLE001
         st.error(f"Could not load recommendations: {exc}")
-        rows = []
-
-    rows = sorted(
-        rows,
-        key=lambda r: (
-            r.sale_price,
-            0 if has_real_product_image(r.image_url) else 1,
-            -(r.discount_pct or 0),
-            -float(r.score or 0),
-            r.brand or "",
-        ),
-    )
-    rows = rows[: int(limit)]
 
     nearest_by_retailer: dict[str, NearestStore | None] = {}
 
-    if not rows:
-        st.markdown(
-            f'<div class="empty">{esc(t("empty_deals", lang))}</div>',
-            unsafe_allow_html=True,
-        )
-    else:
-        for i in range(0, len(rows), 2):
+    def _render_deal_grid(
+        deal_rows: list[Recommendation],
+        *,
+        key_prefix: str,
+        nutrient_labels: list[str] | None = None,
+    ) -> None:
+        for i in range(0, len(deal_rows), 2):
             cols = st.columns(2, gap="medium")
-            chunk = rows[i : i + 2]
-            for col, row, rank in zip(cols, chunk, range(i + 1, i + 1 + len(chunk))):
+            chunk = deal_rows[i : i + 2]
+            label_chunk = (nutrient_labels or [""] * len(deal_rows))[i : i + 2]
+            for col, row, rank, nlabel in zip(
+                cols,
+                chunk,
+                range(i + 1, i + 1 + len(chunk)),
+                label_chunk + [""] * 2,
+            ):
                 retailer_key = row.best_retailer or "Store"
                 if retailer_key not in nearest_by_retailer:
                     nearest_by_retailer[retailer_key] = find_nearest_store(
@@ -2186,6 +2213,12 @@ def render_recommend_step() -> None:
                     )
                 with col:
                     try:
+                        if nlabel:
+                            st.markdown(
+                                f'<div class="nutrient-deal-tag">{esc(t("nutrient_tag", lang))}'
+                                f" · {esc(nlabel)}</div>",
+                                unsafe_allow_html=True,
+                            )
                         st.markdown(
                             render_deal_card(
                                 rank,
@@ -2197,10 +2230,49 @@ def render_recommend_step() -> None:
                         render_tracked_deal_button(
                             row,
                             flow_type="guide",
-                            key=f"guide_deal_{rank}_{row.product_id}",
+                            key=f"{key_prefix}_{rank}_{row.product_id}",
                         )
                     except Exception:
                         st.info(f"{row.brand} · {row.product_name} · A${row.sale_price:.2f}")
+
+    if not rows and not per_nutrient:
+        st.markdown(
+            f'<div class="empty">{esc(t("empty_deals", lang))}</div>',
+            unsafe_allow_html=True,
+        )
+    else:
+        if selected_names:
+            st.markdown(
+                f'<div class="nutrient-section">'
+                f"<h3>{esc(t('best_per_nutrient', lang))}</h3>"
+                f"<p>{esc(t('best_per_nutrient_blurb', lang))}</p>"
+                f"</div>",
+                unsafe_allow_html=True,
+            )
+            covered = {label for label, _ in per_nutrient}
+            if per_nutrient:
+                _render_deal_grid(
+                    [rec for _, rec in per_nutrient],
+                    key_prefix="guide_best",
+                    nutrient_labels=[label for label, _ in per_nutrient],
+                )
+            missing = [name for name in selected_names if name not in covered]
+            for name in missing:
+                st.caption(f"{name}: {t('no_deal_for_nutrient', lang)}")
+
+        st.markdown(
+            f'<div class="nutrient-section">'
+            f"<h3>{esc(t('all_deals_title', lang))}</h3>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+        if rows:
+            _render_deal_grid(rows, key_prefix="guide_deal")
+        else:
+            st.markdown(
+                f'<div class="empty">{esc(t("empty_deals", lang))}</div>',
+                unsafe_allow_html=True,
+            )
 
     st.write("")
     c1, c2 = st.columns(2)
