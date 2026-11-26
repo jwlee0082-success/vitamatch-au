@@ -595,11 +595,13 @@ st.markdown(
   .sym-tile-title {
     margin: 0;
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-size: 0.98rem;
+    font-size: clamp(0.82rem, 2.8vw, 0.98rem);
     font-weight: 700;
     letter-spacing: -0.03em;
     line-height: 1.35;
     color: #111827;
+    overflow-wrap: break-word;
+    word-break: normal;
   }
   .sym-tile.on .sym-tile-title { color: #064E3B; }
   .sym-tile-check {
@@ -613,10 +615,32 @@ st.markdown(
   }
   .sym-tile.on .sym-tile-check { display: block; }
 
+  /*
+    Force 2-up grid at EVERY width (Streamlit otherwise stacks columns
+    below ~640px / narrow Cursor webviews → looks like a 1-col list).
+  */
+  div[data-testid="stHorizontalBlock"]:has(.sym-tile),
+  div[data-testid="stHorizontalBlock"]:has(.solution-card),
+  div[data-testid="stHorizontalBlock"]:has(.deal-card) {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.75rem !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
+  }
+  div[data-testid="stHorizontalBlock"]:has(.sym-tile) > div[data-testid="stColumn"],
+  div[data-testid="stHorizontalBlock"]:has(.solution-card) > div[data-testid="stColumn"],
+  div[data-testid="stHorizontalBlock"]:has(.deal-card) > div[data-testid="stColumn"] {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    flex: none !important;
+  }
+
   /* Streamlit 1.67+: data-testid is stColumn / stElementContainer */
   div[data-testid="stColumn"]:has(.sym-tile) {
     position: relative !important;
-    margin-bottom: 0.75rem !important;
+    margin-bottom: 0 !important;
   }
   div[data-testid="stColumn"] div[data-testid="stElementContainer"]:has(.sym-tile) {
     margin-bottom: 0 !important;
@@ -1216,14 +1240,16 @@ def toggle_symptom(symptom_id: str) -> None:
 
 
 def render_choice_grid() -> None:
-    """Strict 2-col visual cards; transparent button is the whole-card hit target."""
+    """2×3 symptom grid: visual card + transparent whole-card hit target (no Select)."""
     options = list(SYMPTOMS) + [
         {"id": OTHER_ID, "icon": ICON_OTHER, "tag": "Custom", "title": "Other"},
     ]
     selected = set(st.session_state.selected_symptoms)
+    # Three rows of st.columns(2). CSS forces grid-template-columns: repeat(2, 1fr)
+    # even on narrow webviews so cards never stack into a single column.
     for row_start in range(0, len(options), 2):
-        cols = st.columns(2, gap="medium")
-        for col, item in zip(cols, options[row_start : row_start + 2]):
+        left, right = st.columns(2, gap="small")
+        for col, item in zip((left, right), options[row_start : row_start + 2]):
             is_on = item["id"] in selected
             with col:
                 st.markdown(
