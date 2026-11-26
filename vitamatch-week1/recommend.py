@@ -66,6 +66,7 @@ class Recommendation:
     score: float
     reason: str
     raw_title: str | None = None
+    affiliate_url: str | None = None
 
 
 def clean(text: str | None) -> str:
@@ -168,7 +169,8 @@ def load_catalog(db_path: Path = DB_PATH) -> list[dict[str, Any]]:
                 d.discount_pct,
                 d.product_url,
                 d.image_url,
-                d.raw_title
+                d.raw_title,
+                d.affiliate_url
             FROM products_master m
             JOIN weekly_deals d ON d.product_id = m.product_id
             WHERE d.sale_price IS NOT NULL
@@ -221,6 +223,11 @@ def load_catalog(db_path: Path = DB_PATH) -> list[dict[str, Any]]:
                 "product_url": row["product_url"],
                 "image_url": image_url,
                 "raw_title": row["raw_title"],
+                "affiliate_url": (
+                    (clean(row["affiliate_url"]) or None)
+                    if "affiliate_url" in row.keys()
+                    else None
+                ),
             }
     return list(best.values())
 
@@ -473,6 +480,7 @@ def recommend_supplements(
                 score=score,
                 reason="; ".join(reasons),
                 raw_title=product.get("raw_title"),
+                affiliate_url=product.get("affiliate_url"),
             )
         )
 

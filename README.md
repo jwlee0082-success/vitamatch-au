@@ -14,6 +14,8 @@ Week 1 lives in `vitamatch-week1/` (Streamlit + SQLite).
 - Lowest-price deal ranking with product images
 - Nearest Coles / Woolworths / Chemist Warehouse branch + Google Maps link
 - Optional Vision APIs via `GEMINI_API_KEY` or `OPENAI_API_KEY` (demo works without keys)
+- Affiliate links (`AFFILIATE_TAG`, default `vitamatch_au`) + `click_logs`
+- Vision cost controls: 4MB gate, 1024px/JPEG80 compress, SHA-256 `scan_cache`, session/daily limits, `gemini-2.5-flash` / `gpt-4o-mini`
 
 ## Run locally
 

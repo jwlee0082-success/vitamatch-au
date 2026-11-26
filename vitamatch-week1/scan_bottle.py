@@ -3,17 +3,28 @@
 from __future__ import annotations
 
 import base64
+import hashlib
+import io
 import json
 import os
 import re
 import urllib.error
 import urllib.request
 from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
 from typing import Any
 
 from database import DB_PATH, get_connection, init_db
 from i18n import LANG_EN, LANG_ZH
 from recommend import Recommendation, load_catalog, recommend_supplements
+
+MAX_UPLOAD_BYTES = 4 * 1024 * 1024
+VISION_MAX_EDGE = 1024
+VISION_JPEG_QUALITY = 80
+DEFAULT_SESSION_SCAN_LIMIT = 5
+DEFAULT_DAILY_SCAN_LIMIT = 100
+GEMINI_MODEL = "gemini-2.5-flash"
+OPENAI_MODEL = "gpt-4o-mini"
 
 
 @dataclass
@@ -268,6 +279,145 @@ VISION_PROMPT = (
 )
 
 
+class VisionLimitError(Exception):
+    """Raised when upload size or rate limits block a Vision call."""
+
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+def session_scan_limit() -> int:
+    try:
+        return max(1, int(os.getenv("SESSION_SCAN_LIMIT", DEFAULT_SESSION_SCAN_LIMIT)))
+    except ValueError:
+        return DEFAULT_SESSION_SCAN_LIMIT
+
+
+def daily_scan_limit() -> int:
+    try:
+        return max(1, int(os.getenv("DAILY_SCAN_LIMIT", DEFAULT_DAILY_SCAN_LIMIT)))
+    except ValueError:
+        return DEFAULT_DAILY_SCAN_LIMIT
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def prepare_vision_image(image_bytes: bytes) -> tuple[bytes, str]:
+    """Reject >4MB uploads; resize/compress to ≤1024px JPEG q=80 for Vision."""
+    if len(image_bytes) > MAX_UPLOAD_BYTES:
+        raise VisionLimitError(
+            "file_too_large",
+            f"Image exceeds 4MB ({len(image_bytes) / (1024 * 1024):.1f}MB). Please upload a smaller photo.",
+        )
+    try:
+        from PIL import Image
+    except ImportError as exc:
+        raise VisionLimitError("pillow_missing", "Pillow is required to compress scan photos.") from exc
+
+    with Image.open(io.BytesIO(image_bytes)) as img:
+        img = img.convert("RGB")
+        w, h = img.size
+        scale = min(1.0, VISION_MAX_EDGE / float(max(w, h, 1)))
+        if scale < 1.0:
+            img = img.resize((max(1, int(w * scale)), max(1, int(h * scale))), Image.Resampling.LANCZOS)
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=VISION_JPEG_QUALITY, optimize=True)
+        return buf.getvalue(), "image/jpeg"
+
+
+def cache_get(image_sha: str) -> BottleScan | None:
+    init_db(DB_PATH)
+    with get_connection(DB_PATH) as conn:
+        row = conn.execute(
+            "SELECT result_json FROM scan_cache WHERE image_sha256 = ?",
+            (image_sha,),
+        ).fetchone()
+        if not row:
+            return None
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        conn.execute(
+            """
+            UPDATE scan_cache
+            SET hit_count = COALESCE(hit_count, 0) + 1, last_hit_at = ?
+            WHERE image_sha256 = ?
+            """,
+            (now, image_sha),
+        )
+        conn.commit()
+        data = json.loads(row["result_json"])
+        scan = _scan_from_dict(data, str(data.get("source") or "cache"))
+        scan.source = "cache"
+        return scan
+
+
+def cache_put(image_sha: str, scan: BottleScan) -> None:
+    init_db(DB_PATH)
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    payload = scan_to_dict(scan)
+    with get_connection(DB_PATH) as conn:
+        conn.execute(
+            """
+            INSERT INTO scan_cache (image_sha256, result_json, created_at, hit_count, last_hit_at)
+            VALUES (?, ?, ?, 0, ?)
+            ON CONFLICT(image_sha256) DO UPDATE SET
+                result_json = excluded.result_json,
+                last_hit_at = excluded.last_hit_at
+            """,
+            (image_sha, json.dumps(payload, ensure_ascii=False), now, now),
+        )
+        conn.commit()
+
+
+def _today_key() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
+def daily_vision_count() -> int:
+    init_db(DB_PATH)
+    with get_connection(DB_PATH) as conn:
+        row = conn.execute(
+            "SELECT call_count FROM scan_usage WHERE day_key = ?",
+            (_today_key(),),
+        ).fetchone()
+        return int(row["call_count"] if row else 0)
+
+
+def bump_daily_vision_count() -> int:
+    init_db(DB_PATH)
+    day = _today_key()
+    with get_connection(DB_PATH) as conn:
+        conn.execute(
+            """
+            INSERT INTO scan_usage (day_key, call_count) VALUES (?, 1)
+            ON CONFLICT(day_key) DO UPDATE SET call_count = call_count + 1
+            """,
+            (day,),
+        )
+        conn.commit()
+        row = conn.execute(
+            "SELECT call_count FROM scan_usage WHERE day_key = ?",
+            (day,),
+        ).fetchone()
+        return int(row["call_count"] if row else 1)
+
+
+def assert_vision_budget(session_calls: int) -> None:
+    if session_calls >= session_scan_limit():
+        raise VisionLimitError(
+            "session_limit",
+            f"Session Vision limit reached ({session_scan_limit()}). Use a sample scan or text search.",
+        )
+    if daily_vision_count() >= daily_scan_limit():
+        raise VisionLimitError(
+            "daily_limit",
+            f"Daily Vision limit reached ({daily_scan_limit()}). Use a sample scan or text search.",
+        )
+
+
 def analyze_with_openai(image_bytes: bytes, mime: str = "image/jpeg") -> BottleScan | None:
     api_key = _env_key("OPENAI_API_KEY")
     if not api_key:
@@ -280,7 +430,7 @@ def analyze_with_openai(image_bytes: bytes, mime: str = "image/jpeg") -> BottleS
         client = OpenAI(api_key=api_key)
         b64 = base64.b64encode(image_bytes).decode("ascii")
         resp = client.chat.completions.create(
-            model=os.getenv("OPENAI_VISION_MODEL", "gpt-4o-mini"),
+            model=OPENAI_MODEL,
             messages=[
                 {
                     "role": "user",
@@ -308,7 +458,7 @@ def analyze_with_gemini(image_bytes: bytes, mime: str = "image/jpeg") -> BottleS
     api_key = _env_key("GEMINI_API_KEY", "GOOGLE_API_KEY")
     if not api_key:
         return None
-    model = os.getenv("GEMINI_VISION_MODEL", "gemini-1.5-flash")
+    model = GEMINI_MODEL
     url = (
         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         f"?key={api_key}"
@@ -353,8 +503,32 @@ def analyze_with_gemini(image_bytes: bytes, mime: str = "image/jpeg") -> BottleS
         return None
 
 
-def analyze_bottle_image(image_bytes: bytes, mime: str = "image/jpeg") -> BottleScan | None:
-    return analyze_with_gemini(image_bytes, mime) or analyze_with_openai(image_bytes, mime)
+def analyze_bottle_image(
+    image_bytes: bytes,
+    mime: str = "image/jpeg",
+    *,
+    session_calls: int = 0,
+) -> BottleScan | None:
+    """
+    Cost-controlled Vision path:
+    1) size gate + resize/compress
+    2) SHA-256 cache hit → no API
+    3) session/daily rate limits
+    4) gemini-2.5-flash / gpt-4o-mini only
+    """
+    prepared, prep_mime = prepare_vision_image(image_bytes)
+    digest = sha256_bytes(prepared)
+    cached = cache_get(digest)
+    if cached is not None:
+        return cached
+
+    assert_vision_budget(session_calls)
+    scan = analyze_with_gemini(prepared, prep_mime) or analyze_with_openai(prepared, prep_mime)
+    if scan is None:
+        return None
+    bump_daily_vision_count()
+    cache_put(digest, scan)
+    return scan
 
 
 def sample_by_id(sample_id: str) -> BottleScan | None:

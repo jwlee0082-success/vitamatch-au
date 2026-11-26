@@ -72,6 +72,29 @@ UI: dict[str, dict[str, str]] = {
     "lowest_price": {"zh": "最低价", "en": "Lowest price"},
     "by_price": {"zh": "按价格 #", "en": "# by price"},
     "view_deal": {"zh": "查看优惠 ↗", "en": "View Deal ↗"},
+    "affiliate_note": {
+        "zh": "联盟合作链接 · 价格已核对",
+        "en": "Affiliate partner link · Price verified",
+    },
+    "gift_buy_2": {"zh": "按建议买 2 瓶（联盟价）↗", "en": "Buy 2 bottles (affiliate) ↗"},
+    "gift_buy_3": {"zh": "按建议买 3 瓶（联盟价）↗", "en": "Buy 3 bottles (affiliate) ↗"},
+    "open_tracked": {"zh": "打开联盟优惠", "en": "Open affiliate deal"},
+    "vision_too_large": {
+        "zh": "图片超过 4MB，请压缩后再上传。",
+        "en": "Image exceeds 4MB. Please compress and try again.",
+    },
+    "vision_session_limit": {
+        "zh": "本会话 Vision 识别次数已达上限，请改用样例扫描或产品名搜索。",
+        "en": "Session Vision limit reached — use a sample scan or product-name search.",
+    },
+    "vision_daily_limit": {
+        "zh": "今日 Vision 识别次数已达上限，请改用样例扫描或产品名搜索。",
+        "en": "Daily Vision limit reached — use a sample scan or product-name search.",
+    },
+    "vision_cache_hit": {
+        "zh": "已命中本地扫描缓存（未调用 Vision API）。",
+        "en": "Served from local scan cache (no Vision API call).",
+    },
     "maps_cta": {"zh": "打开 Google 地图 ↗", "en": "Open in Google Maps ↗"},
     "nearby": {"zh": "附近", "en": "Nearby"},
     "start_over": {"zh": "重新开始", "en": "Start Over"},

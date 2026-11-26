@@ -14,6 +14,7 @@ from urllib.parse import quote
 import streamlit as st
 from dotenv import load_dotenv
 
+from affiliate import deal_link_meta, log_click, resolve_deal_url
 from database import DB_PATH, get_connection, init_db
 from i18n import (
     DEFAULT_LANG,
@@ -26,6 +27,7 @@ from i18n import (
 from recommend import Recommendation, load_catalog, recommend_supplements
 from scan_bottle import (
     SAMPLE_BOTTLES,
+    VisionLimitError,
     analyze_bottle_image,
     build_guide_card,
     find_matching_deals,
@@ -37,6 +39,7 @@ from scan_bottle import (
 from stores import DEFAULT_ORIGIN_LABEL, NearestStore, find_nearest_store
 
 load_dotenv()
+init_db(DB_PATH)
 
 # Ingredient → Ritual/Aesop-inspired bottle palette (body, accent, label, ink).
 BOTTLE_PALETTES: dict[str, tuple[str, str, str, str]] = {
@@ -1102,6 +1105,20 @@ st.markdown(
     font-size: 0.78rem;
     white-space: nowrap;
   }
+  .aff-note {
+    margin: 0.35rem 0 0;
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: #6B7280;
+    text-align: center;
+  }
+  .gift-buy-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+    margin: 0.35rem 0 0.85rem;
+  }
   .nearest-box {
     margin-top: 0.55rem;
     padding: 0.6rem 0.65rem;
@@ -1241,6 +1258,8 @@ def init_state() -> None:
         "app_mode": "guide",  # guide | scan
         "scan_result": None,
         "scan_query": "",
+        "vision_session_calls": 0,
+        "deal_flow_type": "guide",
     }
     for key, value in defaults.items():
         if key not in st.session_state:
@@ -1848,10 +1867,15 @@ def render_deal_card(
             if lang == LANG_EN
             else f"第 {rank} 低价"
         )
-    href = esc(row.product_url) if row.product_url else ""
+    aff_url = resolve_deal_url(
+        getattr(row, "product_url", None),
+        getattr(row, "affiliate_url", None),
+    )
+    href = esc(aff_url) if aff_url else ""
     cta = (
         f'<a class="deal-cta" href="{href}" target="_blank" rel="noopener noreferrer">'
         f'{esc(t("view_deal", lang))}</a>'
+        f'<p class="aff-note">{esc(t("affiliate_note", lang))}</p>'
         if href
         else f'<span class="deal-cta" style="opacity:.5">{"暂无链接" if lang == LANG_ZH else "Link unavailable"}</span>'
     )
@@ -1921,8 +1945,42 @@ def render_location_panel(*, key_prefix: str = "rec") -> str:
     return origin
 
 
+def render_tracked_deal_button(
+    row: Recommendation,
+    *,
+    flow_type: str,
+    key: str,
+    label: str | None = None,
+) -> None:
+    """Streamlit CTA that writes click_logs then exposes the affiliate URL."""
+    lang = current_lang()
+    meta = deal_link_meta(row)
+    url = resolve_deal_url(meta.get("product_url"), meta.get("affiliate_url"))
+    if not url:
+        st.caption("暂无链接" if lang == LANG_ZH else "Link unavailable")
+        return
+    btn_label = label or t("view_deal", lang)
+    if st.button(btn_label, key=key, use_container_width=True, type="primary"):
+        log_click(
+            product_name=str(meta["product_name"]),
+            retailer=meta.get("retailer"),
+            sale_price=meta.get("sale_price"),
+            flow_type=flow_type,
+        )
+        st.session_state[f"aff_open_{key}"] = url
+    open_url = st.session_state.get(f"aff_open_{key}")
+    if open_url:
+        st.markdown(
+            f'<a class="deal-cta" href="{esc(open_url)}" target="_blank" rel="noopener noreferrer">'
+            f'{esc(t("open_tracked", lang))}</a>'
+            f'<p class="aff-note">{esc(t("affiliate_note", lang))}</p>',
+            unsafe_allow_html=True,
+        )
+
+
 def render_recommend_step() -> None:
     lang = current_lang()
+    st.session_state.deal_flow_type = "guide"
     type_bot_message(f"step3_intro_{lang}", t("step3_intro", lang))
 
     if not db_ready():
@@ -2019,6 +2077,11 @@ def render_recommend_step() -> None:
                             ),
                             unsafe_allow_html=True,
                         )
+                        render_tracked_deal_button(
+                            row,
+                            flow_type="guide",
+                            key=f"guide_deal_{rank}_{row.product_id}",
+                        )
                     except Exception:
                         st.info(f"{row.brand} · {row.product_name} · A${row.sale_price:.2f}")
 
@@ -2048,6 +2111,7 @@ def _persist_scan(scan) -> None:
 
 def render_scan_result(scan) -> None:
     lang = current_lang()
+    st.session_state.deal_flow_type = "scan"
     guide = build_guide_card(scan, lang)
     bottle = bottle_placeholder_data_uri(
         scan.brand,
@@ -2090,6 +2154,25 @@ def render_scan_result(scan) -> None:
     if not deals:
         st.info(t("scan_no_deal", lang))
         return
+
+    best = deals[0]
+    g1, g2 = st.columns(2)
+    with g1:
+        render_tracked_deal_button(
+            best,
+            flow_type="scan_gift_2",
+            key=f"scan_gift2_{best.product_id}",
+            label=t("gift_buy_2", lang),
+        )
+    with g2:
+        render_tracked_deal_button(
+            best,
+            flow_type="scan_gift_3",
+            key=f"scan_gift3_{best.product_id}",
+            label=t("gift_buy_3", lang),
+        )
+    st.caption(t("affiliate_note", lang))
+
     cols = st.columns(2, gap="medium")
     for col, row, rank in zip(cols, deals, range(1, len(deals) + 1)):
         nearest = find_nearest_store(row.best_retailer or "Store", origin)
@@ -2097,6 +2180,11 @@ def render_scan_result(scan) -> None:
             st.markdown(
                 render_deal_card(rank, row, nearest=nearest),
                 unsafe_allow_html=True,
+            )
+            render_tracked_deal_button(
+                row,
+                flow_type="scan",
+                key=f"scan_deal_{rank}_{row.product_id}",
             )
 
 
@@ -2130,15 +2218,40 @@ def render_scan_mode() -> None:
     if image_file is not None:
         raw = image_file.getvalue()
         mime = getattr(image_file, "type", None) or "image/jpeg"
-        with st.spinner(t("scan_analyzing", lang)):
-            scan = analyze_bottle_image(raw, mime=mime) if has_key else None
+        scan = None
+        if len(raw) > 4 * 1024 * 1024:
+            st.warning(t("vision_too_large", lang))
+        elif has_key:
+            try:
+                with st.spinner(t("scan_analyzing", lang)):
+                    session_calls = int(st.session_state.get("vision_session_calls") or 0)
+                    scan = analyze_bottle_image(
+                        raw,
+                        mime=mime,
+                        session_calls=session_calls,
+                    )
+                if scan is not None:
+                    if scan.source == "cache":
+                        st.caption(t("vision_cache_hit", lang))
+                    else:
+                        st.session_state.vision_session_calls = session_calls + 1
+            except VisionLimitError as err:
+                if err.code == "file_too_large":
+                    st.warning(t("vision_too_large", lang))
+                elif err.code == "session_limit":
+                    st.warning(t("vision_session_limit", lang))
+                elif err.code == "daily_limit":
+                    st.warning(t("vision_daily_limit", lang))
+                else:
+                    st.warning(err.message)
+                scan = None
         if scan is None:
-            # Offline / no-key / failed vision → closest demo
+            # Offline / no-key / failed / limited Vision → demo fallback
             scan = SAMPLE_BOTTLES[0]["scan"]
             if lang == LANG_ZH:
-                st.caption("未检测到可用 Vision API，已使用演示样例结果。")
+                st.caption("已切换到免费样例 / 文本搜索路径（未计费调用 Vision）。")
             else:
-                st.caption("No Vision API available — showing a demo bottle result.")
+                st.caption("Fell back to free sample / text search (no billable Vision call).")
         _persist_scan(scan)
 
     st.markdown(f"**{t('scan_search', lang)}**")

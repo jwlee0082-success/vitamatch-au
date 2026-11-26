@@ -38,7 +38,36 @@ CREATE TABLE IF NOT EXISTS weekly_deals (
     discount_pct  REAL,
     image_url     TEXT,
     product_url   TEXT,
+    affiliate_url TEXT,
     scraped_at    TEXT
+);
+"""
+
+CLICK_LOGS_DDL = """
+CREATE TABLE IF NOT EXISTS click_logs (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    clicked_at    TEXT,
+    product_name  TEXT,
+    retailer      TEXT,
+    sale_price    REAL,
+    flow_type     TEXT
+);
+"""
+
+SCAN_CACHE_DDL = """
+CREATE TABLE IF NOT EXISTS scan_cache (
+    image_sha256  TEXT PRIMARY KEY,
+    result_json   TEXT NOT NULL,
+    created_at    TEXT,
+    hit_count     INTEGER DEFAULT 0,
+    last_hit_at   TEXT
+);
+"""
+
+SCAN_USAGE_DDL = """
+CREATE TABLE IF NOT EXISTS scan_usage (
+    day_key       TEXT PRIMARY KEY,
+    call_count    INTEGER DEFAULT 0
 );
 """
 
@@ -65,7 +94,23 @@ TABLE_COLUMNS: dict[str, list[str]] = {
         "discount_pct",
         "image_url",
         "product_url",
+        "affiliate_url",
         "scraped_at",
+    ],
+    "click_logs": [
+        "id",
+        "clicked_at",
+        "product_name",
+        "retailer",
+        "sale_price",
+        "flow_type",
+    ],
+    "scan_cache": [
+        "image_sha256",
+        "result_json",
+        "created_at",
+        "hit_count",
+        "last_hit_at",
     ],
 }
 
@@ -76,12 +121,22 @@ def get_connection(db_path: Path = DB_PATH) -> sqlite3.Connection:
     return conn
 
 
+def _ensure_column(conn: sqlite3.Connection, table: str, column: str, ddl_type: str) -> None:
+    cols = {row[1] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    if column not in cols:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl_type}")
+
+
 def init_db(db_path: Path = DB_PATH) -> Path:
-    """Create empty products_master and weekly_deals tables if missing."""
+    """Create/migrate products_master, weekly_deals, click_logs, scan_cache."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
     with get_connection(db_path) as conn:
         conn.execute(PRODUCTS_MASTER_DDL)
         conn.execute(WEEKLY_DEALS_DDL)
+        conn.execute(CLICK_LOGS_DDL)
+        conn.execute(SCAN_CACHE_DDL)
+        conn.execute(SCAN_USAGE_DDL)
+        _ensure_column(conn, "weekly_deals", "affiliate_url", "TEXT")
         conn.commit()
     return db_path
 
@@ -208,9 +263,11 @@ def main() -> None:
     args = parser.parse_args()
 
     path = init_db(args.db)
-    print(f"Success: created empty tables in {path}")
+    print(f"Success: created/migrated tables in {path}")
     print("  - products_master")
-    print("  - weekly_deals")
+    print("  - weekly_deals (+ affiliate_url)")
+    print("  - click_logs")
+    print("  - scan_cache")
 
     if args.export_csv:
         exported = export_all_to_csv(db_path=args.db)
