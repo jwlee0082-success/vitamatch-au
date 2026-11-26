@@ -13,6 +13,7 @@ import re
 import sqlite3
 import time
 import uuid
+from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
@@ -35,14 +36,18 @@ from scan_bottle import (
     analyze_upload_or_fallback,
     build_guide_card,
     find_matching_deals,
+    load_vision_env,
     sample_by_id,
     scan_from_session,
     scan_to_dict,
     search_catalog_scan,
+    vision_keys_present,
 )
 from stores import DEFAULT_ORIGIN_LABEL, NearestStore, find_nearest_store
 
-load_dotenv()
+_ENV_FILE = Path(__file__).resolve().parent / ".env"
+load_dotenv(_ENV_FILE, override=True)
+load_vision_env(env_path=_ENV_FILE)
 init_db(DB_PATH)
 
 # Ingredient → Ritual/Aesop-inspired bottle palette (body, accent, label, ink).
@@ -1406,6 +1411,8 @@ def init_state() -> None:
         "scan_query": "",
         "scan_inline_result": False,
         "scan_status_note": "",
+        "scan_status_kind": "",
+        "scan_demo_reason": "",
         "deal_flow_type": "guide",
     }
     for key, value in defaults.items():
@@ -2308,6 +2315,7 @@ def render_scan_result(scan) -> None:
         scan.main_ingredient,
         form_label=f"{scan.total_count} {scan.form}",
     )
+    source_label = scan.source or "unknown"
     st.markdown(
         (
             '<div class="scan-result-head">'
@@ -2317,11 +2325,22 @@ def render_scan_result(scan) -> None:
             f"<p>{esc(scan.main_ingredient)} · "
             f"{'每日' if lang == LANG_ZH else 'Daily'} {scan.daily_dose:g} · "
             f"{scan.total_count} {esc(scan.form)}"
-            f" · {esc(scan.source)}</p>"
+            f" · <b>{esc(source_label)}</b></p>"
             "</div></div>"
         ),
         unsafe_allow_html=True,
     )
+    # One-line explanation whenever a demo badge/result is shown.
+    if str(source_label).startswith("demo") or source_label == "demo":
+        reason = (st.session_state.get("scan_demo_reason") or "").strip()
+        if not reason:
+            reason = (
+                "Vision 未返回可用结果，因此使用演示瓶"
+                if lang == LANG_ZH
+                else "Vision did not return a usable result, so a demo bottle is shown"
+            )
+        st.info(t("scan_demo_why", lang).format(reason=reason))
+        st.caption(t("scan_pick_replace", lang))
     cards = [
         (t("scan_who", lang), guide["who"]),
         (t("scan_dose", lang), guide["dose"]),
@@ -2380,6 +2399,8 @@ def render_scan_result(scan) -> None:
 
 def render_scan_mode() -> None:
     lang = current_lang()
+    env_info = load_vision_env(env_path=_ENV_FILE)
+    has_key = vision_keys_present()
     st.markdown(
         (
             '<div class="scan-hero">'
@@ -2390,10 +2411,14 @@ def render_scan_mode() -> None:
         ),
         unsafe_allow_html=True,
     )
-
-    has_key = bool(
-        (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or os.getenv("OPENAI_API_KEY") or "").strip()
+    key_state = (
+        f"GEMINI={'✓' if env_info.get('GEMINI_API_KEY') == 'set' or env_info.get('GOOGLE_API_KEY') == 'set' else '✗'} · "
+        f"OPENAI={'✓' if env_info.get('OPENAI_API_KEY') == 'set' else '✗'}"
     )
+    st.caption(
+        ("Vision Key 状态： " if lang == LANG_ZH else "Vision key status: ") + key_state
+    )
+
     cam_col, up_col = st.columns(2)
     with cam_col:
         photo = st.camera_input(t("scan_camera", lang), key="scan_camera")
@@ -2406,13 +2431,14 @@ def render_scan_mode() -> None:
 
     image_file = photo or uploaded
     # New upload/camera input clears prior inline result until Analyze is pressed again.
-    image_token = None
     if image_file is not None:
         image_token = f"{getattr(image_file, 'name', 'cam')}:{len(image_file.getvalue())}"
         if st.session_state.get("scan_image_token") != image_token:
             st.session_state.scan_image_token = image_token
             st.session_state.scan_inline_result = False
             st.session_state.scan_status_note = ""
+            st.session_state.scan_status_kind = ""
+            st.session_state.scan_demo_reason = ""
 
     if image_file is not None:
         st.caption(t("scan_analyze_hint", lang))
@@ -2424,37 +2450,50 @@ def render_scan_mode() -> None:
         ):
             raw = image_file.getvalue()
             mime = getattr(image_file, "type", None) or "image/jpeg"
+            filename_hint = str(getattr(image_file, "name", "") or "")
             with st.spinner(t("scan_analyzing", lang)):
-                scan, status = analyze_upload_or_fallback(
+                result = analyze_upload_or_fallback(
                     raw,
                     mime=mime,
                     session_id=ensure_anon_session_id(),
                     use_vision=has_key,
+                    filename_hint=filename_hint,
                 )
-            _persist_scan(scan)
+            _persist_scan(result.scan)
             st.session_state.scan_inline_result = True
-            if status == "cache":
-                st.session_state.scan_status_note = t("vision_cache_hit", lang)
-            elif status == "too_large":
-                st.session_state.scan_status_note = t("vision_too_large", lang)
-            elif status == "session_limit":
-                st.session_state.scan_status_note = t("vision_session_limit", lang)
-            elif status == "daily_limit":
-                st.session_state.scan_status_note = t("vision_daily_limit", lang)
-            elif status in {"fallback", "error"} or not has_key:
-                st.session_state.scan_status_note = t("scan_fallback_note", lang)
+            st.session_state.scan_status_kind = result.status
+            st.session_state.scan_status_note = result.message(lang)
+            if result.scan.source == "demo" or result.status not in {"vision", "cache"}:
+                st.session_state.scan_demo_reason = result.message(lang)
             else:
-                st.session_state.scan_status_note = ""
+                st.session_state.scan_demo_reason = ""
             st.rerun()
 
         # Show analysis card immediately under Analyze Bottle (incl. free-sample fallback).
         if st.session_state.get("scan_inline_result"):
             note = (st.session_state.get("scan_status_note") or "").strip()
+            kind = (st.session_state.get("scan_status_kind") or "").strip()
             if note:
-                if "limit" in note.lower() or "超过" in note or "上限" in note or "4MB" in note:
+                if kind in {"vision", "cache"}:
+                    st.success(note)
+                elif kind in {
+                    "too_large",
+                    "session_limit",
+                    "daily_limit",
+                    "auth_error",
+                    "quota_error",
+                    "http_error",
+                    "network_error",
+                    "sdk_error",
+                    "error",
+                    "no_key",
+                    "fallback",
+                    "timeout",
+                    "parse_error",
+                }:
                     st.warning(note)
                 else:
-                    st.caption(note)
+                    st.info(note)
             scan = scan_from_session(st.session_state.get("scan_result"))
             if scan:
                 render_scan_result(scan)
@@ -2473,20 +2512,27 @@ def render_scan_mode() -> None:
             found = search_catalog_scan(query)
             if found:
                 st.session_state.scan_inline_result = False
+                st.session_state.scan_demo_reason = ""
                 _persist_scan(found)
                 st.rerun()
             else:
                 st.warning("未找到匹配产品" if lang == LANG_ZH else "No matching product found")
 
     st.caption(t("scan_demo_hint", lang))
-    demo_cols = st.columns(len(SAMPLE_BOTTLES))
-    for col, sample in zip(demo_cols, SAMPLE_BOTTLES):
+    # Keep sample picker usable even after a fallback so users can replace the result.
+    demo_cols = st.columns(min(4, len(SAMPLE_BOTTLES)))
+    for idx, sample in enumerate(SAMPLE_BOTTLES):
         label = sample["label_zh"] if lang == LANG_ZH else sample["label_en"]
-        with col:
+        with demo_cols[idx % len(demo_cols)]:
             if st.button(label, key=f"demo_{sample['id']}", use_container_width=True):
                 demo = sample_by_id(sample["id"])
                 if demo:
                     st.session_state.scan_inline_result = False
+                    st.session_state.scan_demo_reason = (
+                        "你手动选择了演示样例"
+                        if lang == LANG_ZH
+                        else "You manually selected a demo sample"
+                    )
                     _persist_scan(demo)
                     st.rerun()
 

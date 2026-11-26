@@ -16,9 +16,10 @@ import urllib.error
 import urllib.request
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
-from database import DB_PATH, get_connection, init_db
+from database import BASE_DIR, DB_PATH, get_connection, init_db
 from i18n import LANG_EN, LANG_ZH
 from recommend import Recommendation, load_catalog, recommend_supplements
 
@@ -28,7 +29,27 @@ VISION_JPEG_QUALITY = 80
 DEFAULT_SESSION_SCAN_LIMIT = 5
 DEFAULT_DAILY_SCAN_LIMIT = 100
 GEMINI_MODEL = "gemini-2.5-flash"
+# Prefer 2.5-flash; fall back when the key cannot call that exact model (HTTP 404).
+GEMINI_MODEL_FALLBACKS = (
+    "gemini-2.5-flash",
+    "gemini-flash-latest",
+    "gemini-2.5-flash-lite",
+    "gemini-3.5-flash",
+)
 OPENAI_MODEL = "gpt-4o-mini"
+ENV_PATH = BASE_DIR / ".env"
+
+# Filename / text hint → sample id (never force Magnesium when another hint is present).
+HINT_TO_SAMPLE: list[tuple[tuple[str, ...], str]] = [
+    (("probiotic", "probiotics", "lactobacillus", "bifido", "益生菌"), "demo_inner_health_probiotic"),
+    (("coq10", "co-q10", "coenzyme", "ubiquinol", "코큐텐"), "demo_blackmores_coq10"),
+    (("b12", "b-12", "cobalamin", "methylcobalamin", "维生素b12", "维生素 b12"), "demo_blackmores_b12"),
+    (("iron", "ferrous", "ferrograd", "철분", "铁"), "demo_swisse_iron"),
+    (("omega", "fish oil", "鱼油", "오메가"), "demo_natures_omega"),
+    (("vitamin d", "vit d", "d3", "维生素d", "维生素 d"), "demo_blackmores_d"),
+    (("magnesium", "镁", "마그네슘"), "demo_swisse_mag"),
+    (("blackmores", "澳佳宝"), "demo_blackmores_d"),
+]
 
 
 @dataclass
@@ -51,6 +72,7 @@ SAMPLE_BOTTLES: list[dict[str, Any]] = [
         "id": "demo_swisse_mag",
         "label_zh": "样例 · Swisse 镁",
         "label_en": "Sample · Swisse Magnesium",
+        "keywords": ("magnesium", "swisse", "镁"),
         "scan": BottleScan(
             brand="Swisse",
             product_name="Ultiboost Magnesium",
@@ -69,6 +91,7 @@ SAMPLE_BOTTLES: list[dict[str, Any]] = [
         "id": "demo_blackmores_d",
         "label_zh": "样例 · 澳佳宝 维生素 D",
         "label_en": "Sample · Blackmores Vitamin D3",
+        "keywords": ("vitamin d", "d3", "blackmores", "澳佳宝"),
         "scan": BottleScan(
             brand="Blackmores",
             product_name="Vitamin D3",
@@ -87,6 +110,7 @@ SAMPLE_BOTTLES: list[dict[str, Any]] = [
         "id": "demo_natures_omega",
         "label_zh": "样例 · Nature's Own 鱼油",
         "label_en": "Sample · Nature's Own Fish Oil",
+        "keywords": ("omega", "fish oil", "鱼油"),
         "scan": BottleScan(
             brand="Nature's Own",
             product_name="Odourless Fish Oil",
@@ -101,7 +125,100 @@ SAMPLE_BOTTLES: list[dict[str, Any]] = [
             source="demo",
         ),
     },
+    {
+        "id": "demo_swisse_iron",
+        "label_zh": "样例 · Swisse 铁",
+        "label_en": "Sample · Swisse Iron",
+        "keywords": ("iron", "ferrous", "铁", "철분"),
+        "scan": BottleScan(
+            brand="Swisse",
+            product_name="Ultiboost Iron",
+            main_ingredient="Iron",
+            daily_dose=1,
+            total_count=30,
+            form="tablets",
+            dose_note_zh="每日 1 粒，常建议遵医嘱；可与维生素 C 同服。",
+            dose_note_en="Take 1 tablet daily as directed; vitamin C can aid absorption.",
+            who_zh="适合经评估后需要补铁、易乏力的人群（请勿自行大剂量）。",
+            who_en="For people advised to supplement iron — avoid megadosing without clinician guidance.",
+            source="demo",
+        ),
+    },
+    {
+        "id": "demo_blackmores_b12",
+        "label_zh": "样例 · 澳佳宝 维生素 B12",
+        "label_en": "Sample · Blackmores Vitamin B12",
+        "keywords": ("b12", "b-12", "cobalamin", "blackmores"),
+        "scan": BottleScan(
+            brand="Blackmores",
+            product_name="Vitamin B12",
+            main_ingredient="Vitamin B12",
+            daily_dose=1,
+            total_count=75,
+            form="tablets",
+            dose_note_zh="每日 1 粒，可随餐。",
+            dose_note_en="Take 1 tablet daily with or without food.",
+            who_zh="适合素食者或感脑雾、疲劳的人群。",
+            who_en="Often relevant for vegetarians or people with brain fog and low energy.",
+            source="demo",
+        ),
+    },
+    {
+        "id": "demo_blackmores_coq10",
+        "label_zh": "样例 · 澳佳宝 CoQ10",
+        "label_en": "Sample · Blackmores CoQ10",
+        "keywords": ("coq10", "coenzyme", "ubiquinol"),
+        "scan": BottleScan(
+            brand="Blackmores",
+            product_name="CoQ10 Heart Health",
+            main_ingredient="CoQ10",
+            daily_dose=1,
+            total_count=30,
+            form="capsules",
+            dose_note_zh="每日 1 粒，建议随餐。",
+            dose_note_en="Take 1 capsule daily with food.",
+            who_zh="适合关注细胞能量与心脏健康支持的成年人。",
+            who_en="For adults focused on cellular energy and heart-health support.",
+            source="demo",
+        ),
+    },
+    {
+        "id": "demo_inner_health_probiotic",
+        "label_zh": "样例 · Inner Health 益生菌",
+        "label_en": "Sample · Inner Health Probiotic",
+        "keywords": ("probiotic", "lactobacillus", "bifido", "益生菌"),
+        "scan": BottleScan(
+            brand="Inner Health",
+            product_name="Plus Daily Probiotic",
+            main_ingredient="Probiotic",
+            daily_dose=1,
+            total_count=90,
+            form="capsules",
+            dose_note_zh="每日 1 粒，可随餐或空腹（以瓶身说明为准）。",
+            dose_note_en="Take 1 capsule daily with or without food (follow the label).",
+            who_zh="适合关注肠道舒适与日常菌群平衡的人群。",
+            who_en="For everyday gut comfort and microbiome balance support.",
+            source="demo",
+        ),
+    },
 ]
+
+
+@dataclass
+class AnalyzeResult:
+    """Structured Scan Bottle outcome for UI status + demo reason lines."""
+
+    scan: BottleScan
+    status: str
+    detail: str = ""
+    detail_zh: str = ""
+    matched_hint: str | None = None
+    provider: str | None = None
+
+    def message(self, lang: str = LANG_EN) -> str:
+        if lang == LANG_ZH and self.detail_zh:
+            return self.detail_zh
+        return self.detail or self.detail_zh or self.status
 
 
 INGREDIENT_GUIDES: dict[str, dict[str, str]] = {
@@ -220,12 +337,115 @@ def build_guide_card(scan: BottleScan, lang: str) -> dict[str, str]:
     }
 
 
+def _parse_env_file(path: Path) -> dict[str, str]:
+    """Minimal .env parser backup when python-dotenv is missing or skipped a key."""
+    out: dict[str, str] = {}
+    if not path.is_file():
+        return out
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return out
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip("'").strip('"')
+        if key:
+            out[key] = value
+    return out
+
+
+def load_vision_env(*, env_path: Path | None = None) -> dict[str, str]:
+    """Load GEMINI/OPENAI keys with load_dotenv(override=True) + direct .env parse backup."""
+    path = env_path or ENV_PATH
+    loaded: dict[str, str] = {}
+    try:
+        from dotenv import load_dotenv
+
+        load_dotenv(path, override=True)
+        loaded["dotenv"] = "ok"
+    except Exception as exc:  # noqa: BLE001
+        loaded["dotenv"] = f"skip:{exc.__class__.__name__}"
+
+    parsed = _parse_env_file(path)
+    for key in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY"):
+        file_val = (parsed.get(key) or "").strip()
+        env_val = (os.getenv(key) or "").strip()
+        # Prefer non-empty values; file backup fills gaps or restores emptied shells.
+        if file_val and (not env_val or env_val != file_val):
+            if not env_val:
+                os.environ[key] = file_val
+            elif key == "GEMINI_API_KEY" and len(file_val) >= 20:
+                # Force-refresh Gemini from project .env when present.
+                os.environ[key] = file_val
+        loaded[key] = "set" if (os.getenv(key) or "").strip() else "missing"
+    loaded["env_path"] = str(path)
+    return loaded
+
+
 def _env_key(*names: str) -> str | None:
+    load_vision_env()
     for name in names:
         value = (os.getenv(name) or "").strip()
         if value:
             return value
     return None
+
+
+def gemini_key_present() -> bool:
+    return bool(_env_key("GEMINI_API_KEY", "GOOGLE_API_KEY"))
+
+
+def openai_key_present() -> bool:
+    return bool(_env_key("OPENAI_API_KEY"))
+
+
+def vision_keys_present() -> bool:
+    return gemini_key_present() or openai_key_present()
+
+
+def clone_scan(scan: BottleScan, *, source: str | None = None) -> BottleScan:
+    data = asdict(scan)
+    if source:
+        data["source"] = source
+    return BottleScan(**data)
+
+
+def match_sample_from_hint(hint: str | None) -> tuple[BottleScan | None, str | None]:
+    """Pick a demo bottle from filename / text hints — never default Magnesium blindly."""
+    blob = re.sub(r"[^a-z0-9\u4e00-\u9fff]+", " ", (hint or "").lower()).strip()
+    if not blob:
+        return None, None
+    for keywords, sample_id in HINT_TO_SAMPLE:
+        if any(k.lower() in blob for k in keywords):
+            sample = sample_by_id(sample_id)
+            if sample:
+                return clone_scan(sample, source="demo"), keywords[0]
+    # Soft pass over sample keyword lists
+    for item in SAMPLE_BOTTLES:
+        keys = item.get("keywords") or ()
+        if any(str(k).lower() in blob for k in keys):
+            return clone_scan(item["scan"], source="demo"), str(keys[0])
+    return None, None
+
+
+def fallback_scan_from_hint(hint: str | None = None) -> tuple[BottleScan, str | None]:
+    """Hint-aware demo fallback; catalog search next; last resort is first sample with note."""
+    matched, key = match_sample_from_hint(hint)
+    if matched is not None:
+        return matched, key
+    # Try catalog text search on the raw hint tokens.
+    q = re.sub(r"[_\-.]+", " ", hint or "").strip()
+    if len(q) >= 3:
+        found = search_catalog_scan(q)
+        if found is not None:
+            found.source = "demo"
+            return found, q.split()[0]
+    # No keyword — return Magnesium only as a placeholder the user can replace.
+    return clone_scan(SAMPLE_BOTTLES[0]["scan"], source="demo"), None
 
 
 def _parse_json_blob(text: str) -> dict[str, Any]:
@@ -464,14 +684,65 @@ def assert_vision_budget(session_id: str) -> None:
         )
 
 
-def analyze_with_openai(image_bytes: bytes, mime: str = "image/jpeg") -> BottleScan | None:
+def _classify_http_error(exc: BaseException) -> tuple[str, str, str]:
+    """Return (status, detail_en, detail_zh) for Vision transport failures."""
+    if isinstance(exc, urllib.error.HTTPError):
+        code = int(getattr(exc, "code", 0) or 0)
+        body = ""
+        try:
+            body = exc.read().decode("utf-8", "ignore")[:240]
+        except Exception:  # noqa: BLE001
+            body = str(exc)
+        if code in {401, 403}:
+            return (
+                "auth_error",
+                f"Gemini auth/permission error HTTP {code}. Check GEMINI_API_KEY. {body}".strip(),
+                f"Gemini 认证/权限错误 HTTP {code}。请检查 GEMINI_API_KEY。",
+            )
+        if code == 429:
+            return (
+                "quota_error",
+                f"Gemini quota/rate limit HTTP 429. {body}".strip(),
+                "Gemini 配额/限流（HTTP 429）。请稍后重试或改用样例/搜索。",
+            )
+        return (
+            "http_error",
+            f"Gemini HTTP {code}: {body or exc}".strip(),
+            f"Gemini HTTP 错误 {code}。已改用提示词/样例回退。",
+        )
+    if isinstance(exc, TimeoutError):
+        return (
+            "timeout",
+            "Gemini request timed out.",
+            "Gemini 请求超时。已改用提示词/样例回退。",
+        )
+    if isinstance(exc, urllib.error.URLError):
+        return (
+            "network_error",
+            f"Gemini network error: {exc.reason if hasattr(exc, 'reason') else exc}",
+            "Gemini 网络错误。已改用提示词/样例回退。",
+        )
+    return (
+        "sdk_error",
+        f"Vision SDK/runtime error: {exc.__class__.__name__}: {exc}",
+        f"Vision SDK/运行时错误（{exc.__class__.__name__}）。已改用提示词/样例回退。",
+    )
+
+
+def analyze_with_openai(image_bytes: bytes, mime: str = "image/jpeg") -> tuple[BottleScan | None, str, str, str]:
+    """Returns (scan, status, detail_en, detail_zh)."""
     api_key = _env_key("OPENAI_API_KEY")
     if not api_key:
-        return None
+        return None, "no_openai_key", "OPENAI_API_KEY not set.", "未配置 OPENAI_API_KEY。"
     try:
         from openai import OpenAI
     except ImportError:
-        return None
+        return (
+            None,
+            "sdk_missing",
+            "OpenAI SDK not installed.",
+            "未安装 OpenAI SDK。",
+        )
     try:
         client = OpenAI(api_key=api_key)
         b64 = base64.b64encode(image_bytes).decode("ascii")
@@ -494,96 +765,113 @@ def analyze_with_openai(image_bytes: bytes, mime: str = "image/jpeg") -> BottleS
         text = resp.choices[0].message.content or ""
         data = _parse_json_blob(text)
         if not data:
-            return None
-        return _scan_from_dict(data, "vision_openai")
-    except Exception:
-        return None
+            return (
+                None,
+                "parse_error",
+                "OpenAI returned text that was not valid JSON.",
+                "OpenAI 返回内容无法解析为 JSON。",
+            )
+        return _scan_from_dict(data, "vision_openai"), "vision", "OpenAI Vision OK (gpt-4o-mini).", "OpenAI Vision 识别成功（gpt-4o-mini）。"
+    except Exception as exc:  # noqa: BLE001
+        status, en, zh = _classify_http_error(exc)
+        # OpenAI uses its own exception types — keep message.
+        msg = str(exc)
+        low = msg.lower()
+        if "auth" in low or "401" in low or "incorrect api key" in low:
+            return None, "auth_error", f"OpenAI auth error: {msg}", "OpenAI 认证失败，请检查 OPENAI_API_KEY。"
+        if "429" in low or "quota" in low or "rate" in low:
+            return None, "quota_error", f"OpenAI quota/rate limit: {msg}", "OpenAI 配额/限流，请稍后重试。"
+        return None, status if status != "sdk_error" else "sdk_error", f"OpenAI error: {msg}", f"OpenAI 调用失败：{exc.__class__.__name__}"
 
 
-def analyze_with_gemini(image_bytes: bytes, mime: str = "image/jpeg") -> BottleScan | None:
+def analyze_with_gemini(image_bytes: bytes, mime: str = "image/jpeg") -> tuple[BottleScan | None, str, str, str]:
+    """Returns (scan, status, detail_en, detail_zh). Tries GEMINI_MODEL then fallbacks."""
     api_key = _env_key("GEMINI_API_KEY", "GOOGLE_API_KEY")
     if not api_key:
-        return None
-    model = GEMINI_MODEL
-    url = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        f"?key={api_key}"
-    )
-    payload = {
-        "contents": [
-            {
-                "parts": [
-                    {"text": VISION_PROMPT},
-                    {
-                        "inline_data": {
-                            "mime_type": mime,
-                            "data": base64.b64encode(image_bytes).decode("ascii"),
-                        }
-                    },
-                ]
-            }
-        ]
-    }
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=45) as resp:
-            body = json.loads(resp.read().decode("utf-8", "ignore"))
-        text = (
-            body.get("candidates", [{}])[0]
-            .get("content", {})
-            .get("parts", [{}])[0]
-            .get("text", "")
+        return (
+            None,
+            "no_gemini_key",
+            "GEMINI_API_KEY not recognized (missing after .env load).",
+            "未识别到 GEMINI_API_KEY（.env 加载后仍为空）。",
         )
-        data = _parse_json_blob(text)
-        if not data:
-            return None
-        return _scan_from_dict(data, "vision_gemini")
-    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, json.JSONDecodeError, KeyError):
-        return None
-    except Exception:
-        return None
 
+    models: list[str] = []
+    for name in (GEMINI_MODEL, *GEMINI_MODEL_FALLBACKS):
+        if name and name not in models:
+            models.append(name)
 
-def analyze_upload_or_fallback(
-    image_bytes: bytes,
-    mime: str = "image/jpeg",
-    *,
-    session_id: str = "",
-    use_vision: bool = True,
-) -> tuple[BottleScan, str]:
-    """Run Vision when possible; always return a usable BottleScan for the UI.
-
-    Returns (scan, status) where status is one of:
-    vision | cache | fallback | too_large | session_limit | daily_limit | error
-    """
-    if len(image_bytes) > MAX_UPLOAD_BYTES:
-        return SAMPLE_BOTTLES[0]["scan"], "too_large"
-
-    if use_vision:
+    last_status, last_en, last_zh = "http_error", "Gemini call failed.", "Gemini 调用失败。"
+    for model in models:
+        url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+            f"?key={api_key}"
+        )
+        payload = {
+            "contents": [
+                {
+                    "parts": [
+                        {"text": VISION_PROMPT},
+                        {
+                            "inline_data": {
+                                "mime_type": mime,
+                                "data": base64.b64encode(image_bytes).decode("ascii"),
+                            }
+                        },
+                    ]
+                }
+            ]
+        }
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
         try:
-            scan = analyze_bottle_image(
-                image_bytes,
-                mime=mime,
-                session_id=session_id,
+            with urllib.request.urlopen(req, timeout=45) as resp:
+                body = json.loads(resp.read().decode("utf-8", "ignore"))
+            if body.get("error"):
+                err = body["error"]
+                msg = err.get("message") if isinstance(err, dict) else str(err)
+                low = (msg or "").lower()
+                if "api key" in low or "permission" in low or "unauth" in low:
+                    return None, "auth_error", f"Gemini API error: {msg}", f"Gemini 认证/权限错误：{msg}"
+                if "quota" in low or "rate" in low:
+                    return None, "quota_error", f"Gemini quota error: {msg}", f"Gemini 配额错误：{msg}"
+                last_status, last_en, last_zh = (
+                    "http_error",
+                    f"Gemini API error ({model}): {msg}",
+                    f"Gemini API 错误（{model}）：{msg}",
+                )
+                continue
+            text = (
+                body.get("candidates", [{}])[0]
+                .get("content", {})
+                .get("parts", [{}])[0]
+                .get("text", "")
             )
-            if scan is not None:
-                status = "cache" if scan.source == "cache" else "vision"
-                return scan, status
-        except VisionLimitError as err:
-            code = err.code if err.code in {"too_large", "file_too_large", "session_limit", "daily_limit"} else "error"
-            if code == "file_too_large":
-                code = "too_large"
-            return SAMPLE_BOTTLES[0]["scan"], code
-        except Exception:
-            return SAMPLE_BOTTLES[0]["scan"], "error"
-
-    # No API key, Vision miss, or explicit offline path → free sample fallback.
-    return SAMPLE_BOTTLES[0]["scan"], "fallback"
+            data = _parse_json_blob(text)
+            if not data:
+                last_status, last_en, last_zh = (
+                    "parse_error",
+                    f"Gemini ({model}) returned text that was not valid JSON.",
+                    f"Gemini（{model}）返回内容无法解析为 JSON。",
+                )
+                continue
+            return (
+                _scan_from_dict(data, "vision_gemini"),
+                "vision",
+                f"Gemini Vision OK ({model}).",
+                f"Gemini Vision 识别成功（{model}）。",
+            )
+        except Exception as exc:  # noqa: BLE001
+            status, en, zh = _classify_http_error(exc)
+            last_status, last_en, last_zh = status, f"{en} (model={model})", f"{zh}（模型 {model}）"
+            # Auth errors won't recover on another model.
+            if status == "auth_error":
+                return None, status, last_en, last_zh
+            continue
+    return None, last_status, last_en, last_zh
 
 
 def analyze_bottle_image(
@@ -592,22 +880,22 @@ def analyze_bottle_image(
     *,
     session_id: str = "",
     session_calls: int | None = None,
-) -> BottleScan | None:
+) -> tuple[BottleScan | None, str, str, str, str | None]:
     """
-    Cost-controlled Vision path:
-    1) size gate + resize/compress
-    2) SHA-256 cache hit → no API
-    3) anonymous session_id + daily rate limits
-    4) gemini-2.5-flash / gpt-4o-mini only
-
-    session_calls is accepted only for backward compatibility; limits are
-    enforced via anonymous session_id counters when provided.
+    Cost-controlled Vision path.
+    Returns (scan, status, detail_en, detail_zh, provider).
     """
     prepared, prep_mime = prepare_vision_image(image_bytes)
     digest = sha256_bytes(prepared)
     cached = cache_get(digest)
     if cached is not None:
-        return cached
+        return (
+            cached,
+            "cache",
+            "Served from local SHA-256 scan cache (no Vision API call).",
+            "已命中本地扫描缓存（未调用 Vision API）。",
+            "cache",
+        )
 
     anon = (session_id or "").strip()
     if anon:
@@ -623,14 +911,180 @@ def analyze_bottle_image(
             f"Daily Vision limit reached ({daily_scan_limit()}). Use a sample scan or text search.",
         )
 
-    scan = analyze_with_gemini(prepared, prep_mime) or analyze_with_openai(prepared, prep_mime)
-    if scan is None:
-        return None
-    bump_daily_vision_count()
-    if anon:
-        bump_session_vision_count(anon)
-    cache_put(digest, scan)
-    return scan
+    notes_en: list[str] = []
+    notes_zh: list[str] = []
+    gemini_scan, g_status, g_en, g_zh = analyze_with_gemini(prepared, prep_mime)
+    if gemini_scan is not None:
+        bump_daily_vision_count()
+        if anon:
+            bump_session_vision_count(anon)
+        cache_put(digest, gemini_scan)
+        return gemini_scan, "vision", g_en, g_zh, "gemini"
+    notes_en.append(g_en)
+    notes_zh.append(g_zh)
+
+    openai_scan, o_status, o_en, o_zh = analyze_with_openai(prepared, prep_mime)
+    if openai_scan is not None:
+        bump_daily_vision_count()
+        if anon:
+            bump_session_vision_count(anon)
+        cache_put(digest, openai_scan)
+        return openai_scan, "vision", o_en, o_zh, "openai"
+    notes_en.append(o_en)
+    notes_zh.append(o_zh)
+
+    detail_en = " · ".join(n for n in notes_en if n)
+    detail_zh = " · ".join(n for n in notes_zh if n)
+    # Prefer the more specific gemini failure status when both fail.
+    status = g_status if g_status not in {"no_gemini_key"} or o_status == "no_openai_key" else o_status
+    if g_status == "no_gemini_key" and o_status == "no_openai_key":
+        status = "no_key"
+    elif g_status != "vision" and o_status != "vision":
+        status = g_status if g_status not in {"no_gemini_key", "no_openai_key"} else o_status
+    return None, status, detail_en, detail_zh, None
+
+
+def analyze_upload_or_fallback(
+    image_bytes: bytes,
+    mime: str = "image/jpeg",
+    *,
+    session_id: str = "",
+    use_vision: bool | None = None,
+    filename_hint: str | None = None,
+) -> AnalyzeResult:
+    """Run Vision when possible; hint-aware demo fallback (not always Magnesium)."""
+    load_vision_env()
+    if use_vision is None:
+        use_vision = vision_keys_present()
+
+    if len(image_bytes) > MAX_UPLOAD_BYTES:
+        scan, hint = fallback_scan_from_hint(filename_hint)
+        return AnalyzeResult(
+            scan=scan,
+            status="too_large",
+            detail=(
+                f"Image exceeds 4MB — demo fallback"
+                + (f" matched “{hint}”." if hint else " (no filename keyword; pick a sample or search).")
+            ),
+            detail_zh=(
+                "图片超过 4MB，已使用演示回退"
+                + (f"（按文件名匹配到 “{hint}”）。" if hint else "（未识别文件名关键词，请改选样例或搜索）。")
+            ),
+            matched_hint=hint,
+        )
+
+    if use_vision:
+        try:
+            scan, status, en, zh, provider = analyze_bottle_image(
+                image_bytes,
+                mime=mime,
+                session_id=session_id,
+            )
+            if scan is not None:
+                brand_l = (scan.brand or "").strip().lower()
+                name_l = (scan.product_name or "").strip().lower()
+                weak = brand_l in {"", "unknown"} and name_l in {"", "unknown", "supplement"}
+                if weak and filename_hint:
+                    fb, hint = fallback_scan_from_hint(filename_hint)
+                    if hint:
+                        return AnalyzeResult(
+                            scan=fb,
+                            status="fallback",
+                            detail=(
+                                f"{en} Label was unreadable, so demo matched filename hint “{hint}”."
+                            ),
+                            detail_zh=(
+                                f"{zh} 但瓶身无法辨认，已按文件名提示匹配 “{hint}” 的演示结果。"
+                            ),
+                            matched_hint=hint,
+                            provider=provider,
+                        )
+                return AnalyzeResult(
+                    scan=scan,
+                    status=status,
+                    detail=en,
+                    detail_zh=zh,
+                    provider=provider,
+                )
+            # Vision attempted but failed → hint-aware demo
+            fb, hint = fallback_scan_from_hint(filename_hint)
+            why = en or status
+            why_zh = zh or status
+            return AnalyzeResult(
+                scan=fb,
+                status="fallback",
+                detail=(
+                    f"Vision failed ({why}). Showing demo"
+                    + (f" matched from “{hint}”." if hint else " placeholder — choose a sample or search below.")
+                ),
+                detail_zh=(
+                    f"Vision 失败（{why_zh}）。已显示演示结果"
+                    + (f"，按提示匹配 “{hint}”。" if hint else "，请在下方选择样例或搜索替换。")
+                ),
+                matched_hint=hint,
+                provider=provider,
+            )
+        except VisionLimitError as err:
+            code = "too_large" if err.code == "file_too_large" else err.code
+            fb, hint = fallback_scan_from_hint(filename_hint)
+            return AnalyzeResult(
+                scan=fb,
+                status=code if code in {"too_large", "session_limit", "daily_limit"} else "fallback",
+                detail=(
+                    f"{err.message} Demo"
+                    + (f" matched “{hint}”." if hint else " — pick a sample or search to change.")
+                ),
+                detail_zh=(
+                    f"{err.message} 已使用演示回退"
+                    + (f"（匹配 “{hint}”）。" if hint else "，可改选样例或搜索。")
+                ),
+                matched_hint=hint,
+            )
+        except Exception as exc:  # noqa: BLE001
+            fb, hint = fallback_scan_from_hint(filename_hint)
+            return AnalyzeResult(
+                scan=fb,
+                status="error",
+                detail=(
+                    f"Unexpected Vision error ({exc.__class__.__name__}: {exc}). Demo"
+                    + (f" matched “{hint}”." if hint else " — pick a sample or search.")
+                ),
+                detail_zh=(
+                    f"Vision 异常（{exc.__class__.__name__}）。已回退演示"
+                    + (f"（匹配 “{hint}”）。" if hint else "，请改选样例或搜索。")
+                ),
+                matched_hint=hint,
+            )
+
+    # Vision skipped or no key — still hint-match instead of hardcoding Magnesium.
+    fb, hint = fallback_scan_from_hint(filename_hint)
+    if vision_keys_present():
+        return AnalyzeResult(
+            scan=fb,
+            status="fallback",
+            detail=(
+                "Vision call skipped. Demo"
+                + (f" matched “{hint}” from filename/text." if hint else " placeholder — choose a sample or search below.")
+            ),
+            detail_zh=(
+                "已跳过 Vision 调用。演示回退"
+                + (f"按文件名/文本匹配 “{hint}”。" if hint else "占位结果，请在下方选择样例或搜索替换。")
+            ),
+            matched_hint=hint,
+        )
+    return AnalyzeResult(
+        scan=fb,
+        status="no_key",
+        detail=(
+            "No Vision API key recognized after loading .env. Demo"
+            + (f" matched “{hint}” from filename/text." if hint else " placeholder — choose a sample or search below.")
+        ),
+        detail_zh=(
+            "加载 .env 后仍未识别到 Vision API Key。已使用演示回退"
+            + (f"（按文件名/文本匹配 “{hint}”）。" if hint else "，请在下方选择样例或搜索替换。")
+        ),
+        matched_hint=hint,
+    )
 
 
 def sample_by_id(sample_id: str) -> BottleScan | None:

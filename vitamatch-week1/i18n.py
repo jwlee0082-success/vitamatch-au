@@ -177,6 +177,18 @@ UI: dict[str, dict[str, str]] = {
         "zh": "已切换到免费样例 / 文本搜索路径（未计费调用 Vision）。",
         "en": "Fell back to free sample / text search (no billable Vision call).",
     },
+    "scan_vision_ok": {
+        "zh": "Vision 识别成功",
+        "en": "Vision analysis succeeded",
+    },
+    "scan_demo_why": {
+        "zh": "demo 说明：当前显示演示结果 — {reason}。可用下方样例或产品名搜索立即替换。",
+        "en": "demo note: showing a demo result — {reason}. Use a sample or product search below to replace it.",
+    },
+    "scan_pick_replace": {
+        "zh": "不满意？选择样例或搜索产品名即可替换当前结果。",
+        "en": "Not right? Pick a sample or search a product name to replace this result.",
+    },
     "scan_search": {"zh": "或按产品名搜索", "en": "Or search by product name"},
     "scan_search_ph": {
         "zh": "例如：Swisse Magnesium / 澳佳宝 维生素D",
