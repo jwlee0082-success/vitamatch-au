@@ -4,9 +4,9 @@
 from __future__ import annotations
 
 import html
+import re
 import sqlite3
 import time
-from pathlib import Path
 from typing import Any
 
 import streamlit as st
@@ -558,12 +558,17 @@ st.markdown(
     display: grid;
     place-items: center;
     overflow: hidden;
+    position: relative;
   }
   .deal-img-wrap img {
     width: 100%;
+    max-width: 100%;
     height: 100%;
+    max-height: 100%;
     object-fit: contain;
+    object-position: center;
     background: #fff;
+    display: block;
   }
   .deal-body {
     padding: 0.85rem 0.9rem 1rem;
@@ -671,6 +676,14 @@ st.markdown(
   div.stButton > button[kind="primary"] {
     background: #0F172A !important;
     border-color: #0F172A !important;
+    color: #fff !important;
+  }
+  div.stButton > button:disabled,
+  div.stButton > button[disabled] {
+    background: #E2E8F0 !important;
+    border-color: #E2E8F0 !important;
+    color: #64748B !important;
+    opacity: 1 !important;
   }
   /* Chip-style option buttons in the choice grid */
   div[data-testid="stHorizontalBlock"] div.stButton > button {
@@ -682,6 +695,22 @@ st.markdown(
     justify-content: flex-start !important;
     padding-left: 0.9rem !important;
     padding-right: 0.9rem !important;
+  }
+  div[data-testid="stHorizontalBlock"] {
+    align-items: stretch !important;
+  }
+  div[data-testid="column"] {
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  div[data-testid="column"] > div {
+    height: 100%;
+  }
+  /* Emerald focus ring instead of Streamlit red */
+  .stTextInput input:focus,
+  .stTextInput input:focus-visible {
+    border-color: #10B981 !important;
+    box-shadow: 0 0 0 2px rgba(16,185,129,0.25) !important;
   }
 </style>
 """,
@@ -1002,13 +1031,10 @@ def render_solution_step() -> None:
                 f"<b>{esc(nutrient['name'])}</b>",
             )
             st.markdown(
-                f"""
-                <div class="solution-card">
-                  <h3>{esc(nutrient['name'])}</h3>
-                  <p>{impact}</p>
-                  <p>{action}</p>
-                </div>
-                """,
+                (
+                    f'<div class="solution-card"><h3>{esc(nutrient["name"])}</h3>'
+                    f"<p>{impact}</p><p>{action}</p></div>"
+                ),
                 unsafe_allow_html=True,
             )
 
@@ -1023,13 +1049,14 @@ def render_solution_step() -> None:
 
     c1, c2 = st.columns(2)
     with c1:
-        if st.button("← Back", use_container_width=True):
+        if st.button("← Back", key="sol_back", use_container_width=True):
             st.session_state.flow_step = 1
             st.rerun()
     with c2:
         can_next = len(st.session_state.selected_nutrients) >= 1
         if st.button(
             "Show Cheapest Stores →",
+            key="sol_to_deals",
             type="primary",
             use_container_width=True,
             disabled=not can_next,
@@ -1051,8 +1078,16 @@ def nutrient_queries(selected_names: list[str]) -> list[str]:
     return [mapping.get(name, name) for name in selected_names]
 
 
+def clean_product_name(name: str | None) -> str:
+    cleaned = re.sub(r"^[\s&|,/-]+", "", (name or "").strip())
+    cleaned = re.sub(r"\s+", " ", cleaned)
+    return cleaned or "Supplement deal"
+
+
 def render_deal_card(rank: int, row: Recommendation) -> str:
+    # Flat one-line HTML: Streamlit markdown treats indented blocks as code.
     img = safe_image_url(row.image_url)
+    title = clean_product_name(row.product_name)
     store = row.best_retailer or "Store"
     off = (
         f'<span class="off">{int(round(row.discount_pct))}% OFF</span>'
@@ -1070,38 +1105,33 @@ def render_deal_card(rank: int, row: Recommendation) -> str:
         else "Unit price n/a"
     )
     why = (row.reason or "Matched to your recommended nutrients and current AU deals.").split(";")[0].strip()
+    why = re.sub(r"\s+", " ", why)
     if len(why) > 140:
         why = why[:137] + "…"
     rank_cls = "rank best" if rank == 1 else "rank"
     rank_label = "Lowest price" if rank == 1 else f"#{rank} by price"
+    href = esc(row.product_url) if row.product_url else ""
     cta = (
-        f'<a class="deal-cta" href="{esc(row.product_url)}" target="_blank" rel="noopener noreferrer">View Deal ↗</a>'
-        if row.product_url
+        f'<a class="deal-cta" href="{href}" target="_blank" rel="noopener noreferrer">View Deal ↗</a>'
+        if href
         else '<span class="deal-cta" style="opacity:.5">Link unavailable</span>'
     )
-    return f"""
-    <article class="deal-card">
-      <div class="deal-img-wrap">
-        <img src="{esc(img)}" alt="{esc(row.product_name)}" loading="lazy"
-             onerror="this.onerror=null;this.src='{PLACEHOLDER_SVG}';" />
-      </div>
-      <div class="deal-body">
-        <div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;">
-          <span class="{rank_cls}">{rank_label}</span>
-          <span class="store">{esc(store)}</span>
-          {off}
-        </div>
-        <div class="deal-brand">{esc(row.brand)}</div>
-        <h3 class="deal-title">{esc(row.product_name)}</h3>
-        <div class="deal-unit">{esc(row.main_ingredient or 'Supplement')} · {esc(unit)}</div>
-        <div>
-          <span class="deal-price">A${row.sale_price:.2f}</span>{was}
-        </div>
-        <div class="deal-why">{esc(why)}</div>
-        {cta}
-      </div>
-    </article>
-    """
+    # Prefer placeholder when remote URL is missing; avoid onerror JS (Streamlit strips it).
+    return (
+        '<article class="deal-card">'
+        f'<div class="deal-img-wrap"><img src="{esc(img)}" alt="{esc(title)}" loading="lazy" /></div>'
+        '<div class="deal-body">'
+        f'<div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;">'
+        f'<span class="{rank_cls}">{rank_label}</span>'
+        f'<span class="store">{esc(store)}</span>{off}</div>'
+        f'<div class="deal-brand">{esc(row.brand)}</div>'
+        f'<h3 class="deal-title">{esc(title)}</h3>'
+        f'<div class="deal-unit">{esc(row.main_ingredient or "Supplement")} · {esc(unit)}</div>'
+        f'<div><span class="deal-price">A${row.sale_price:.2f}</span>{was}</div>'
+        f'<div class="deal-why">{esc(why)}</div>'
+        f"{cta}"
+        "</div></article>"
+    )
 
 
 def render_recommend_step() -> None:
@@ -1183,11 +1213,11 @@ def render_recommend_step() -> None:
     st.write("")
     c1, c2 = st.columns(2)
     with c1:
-        if st.button("← Back", use_container_width=True):
+        if st.button("← Back", key="rec_back", use_container_width=True):
             st.session_state.flow_step = 2
             st.rerun()
     with c2:
-        if st.button("Start Over", use_container_width=True):
+        if st.button("Start Over", key="rec_restart", use_container_width=True):
             st.session_state.flow_step = 1
             st.session_state.selected_symptoms = []
             st.session_state.other_text = ""
