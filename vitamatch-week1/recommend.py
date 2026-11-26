@@ -62,6 +62,7 @@ class Recommendation:
     discount_pct: float | None
     unit_price: float | None
     product_url: str | None
+    image_url: str | None
     score: float
     reason: str
 
@@ -165,6 +166,7 @@ def load_catalog(db_path: Path = DB_PATH) -> list[dict[str, Any]]:
                 d.regular_price,
                 d.discount_pct,
                 d.product_url,
+                d.image_url,
                 d.raw_title
             FROM products_master m
             JOIN weekly_deals d ON d.product_id = m.product_id
@@ -187,6 +189,9 @@ def load_catalog(db_path: Path = DB_PATH) -> list[dict[str, Any]]:
                 discount = round((1 - sale / regular) * 100, 2)
             total_count = to_int(row["total_count"])
             dose_amount = to_float(row["dose_amount"])
+            image_url = clean(row["image_url"]) or None
+            if image_url and "static.example" in image_url:
+                image_url = None
             best[pid] = {
                 "product_id": pid,
                 "brand": clean(row["brand"]),
@@ -203,6 +208,7 @@ def load_catalog(db_path: Path = DB_PATH) -> list[dict[str, Any]]:
                 "discount_pct": discount,
                 "unit_price": unit_price(sale, total_count, dose_amount),
                 "product_url": row["product_url"],
+                "image_url": image_url,
                 "raw_title": row["raw_title"],
             }
     return list(best.values())
@@ -267,7 +273,7 @@ def score_product(
             goal_hits.append(canonical or goal)
     if goal_hits:
         score += 40 + 8 * (len(set(goal_hits)) - 1)
-        reasons.append("목표 태그 일치: " + ", ".join(sorted(set(goal_hits))))
+        reasons.append("Matches your goals: " + ", ".join(sorted(set(goal_hits))))
     elif goals:
         # soft text match
         blob = normalize_token(
@@ -276,7 +282,7 @@ def score_product(
         soft = [g for g in goals if g in blob]
         if soft:
             score += 18
-            reasons.append("제품명/성분에 목표 키워드 포함")
+            reasons.append("Product name/ingredient matches your concern keywords")
 
     # Preferred ingredients
     pref_hits = []
@@ -289,7 +295,7 @@ def score_product(
         shown = sorted({p for p in pref_hits if " " not in p or p in INGREDIENT_ALIASES})[
             :4
         ] or sorted(pref_hits)[:3]
-        reasons.append("선호 성분 포함: " + ", ".join(shown))
+        reasons.append("Contains preferred nutrients: " + ", ".join(shown))
 
     sale = product["sale_price"]
     discount = product.get("discount_pct") or 0.0
@@ -299,17 +305,17 @@ def score_product(
         if sale <= max_price:
             # closer to mid-budget still ok; cheaper gets a bump
             score += 15 + max(0.0, (max_price - sale) / max_price * 10)
-            reasons.append(f"예산 적합 (A${sale:.2f} ≤ A${max_price:.2f})")
+            reasons.append(f"Within budget (A${sale:.2f} ≤ A${max_price:.2f})")
         else:
             return -1.0, []
 
     # Discount attractiveness
     if discount >= 40:
         score += 20
-        reasons.append(f"고할인 {discount:.0f}%")
+        reasons.append(f"Strong discount {discount:.0f}% OFF")
     elif discount >= 25:
         score += 12
-        reasons.append(f"할인 {discount:.0f}%")
+        reasons.append(f"Good discount {discount:.0f}% OFF")
     elif discount >= 10:
         score += 5
 
@@ -317,13 +323,13 @@ def score_product(
         if discount < min_discount_pct:
             return -1.0, []
         score += 8
-        reasons.append(f"할인율 조건 충족 (≥{min_discount_pct:.0f}%)")
+        reasons.append(f"Meets discount filter (≥{min_discount_pct:.0f}%)")
 
     # Preferred retailer
     if prefer_retailer:
         if normalize_token(product["best_retailer"]) == normalize_token(prefer_retailer):
             score += 10
-            reasons.append(f"선호 판매처 {product['best_retailer']}")
+            reasons.append(f"Preferred retailer: {product['best_retailer']}")
         else:
             score -= 4
 
@@ -332,7 +338,7 @@ def score_product(
     if up is not None and up > 0:
         if up <= 0.08:
             score += 8
-            reasons.append(f"단위당 가성비 양호 (A${up:.4f}/ea)")
+            reasons.append(f"Strong per-unit value (A${up:.4f}/ea)")
         elif up <= 0.15:
             score += 3
 
@@ -342,14 +348,14 @@ def score_product(
     )
     if "vitamin d" in blob or "뼈건강" in tags:
         score += 3
-        reasons.append("호주 실내·도시 생활 시 자주 찾는 Vitamin D/뼈건강 계열")
+        reasons.append("Vitamin D / bone support — commonly useful for indoor city lifestyles")
     if "iron" in blob or "여성건강" in tags:
         score += 2
     if "omega" in blob or "혈행" in tags:
         score += 2
 
     if not reasons:
-        reasons.append("현재 딜 가격 기준으로 후보에 포함")
+        reasons.append("Included based on current deal pricing")
 
     return round(score, 2), reasons
 
@@ -426,6 +432,7 @@ def recommend_supplements(
                 discount_pct=product.get("discount_pct"),
                 unit_price=product.get("unit_price"),
                 product_url=product.get("product_url"),
+                image_url=product.get("image_url"),
                 score=score,
                 reason="; ".join(reasons),
             )
