@@ -549,6 +549,43 @@ def analyze_with_gemini(image_bytes: bytes, mime: str = "image/jpeg") -> BottleS
         return None
 
 
+def analyze_upload_or_fallback(
+    image_bytes: bytes,
+    mime: str = "image/jpeg",
+    *,
+    session_id: str = "",
+    use_vision: bool = True,
+) -> tuple[BottleScan, str]:
+    """Run Vision when possible; always return a usable BottleScan for the UI.
+
+    Returns (scan, status) where status is one of:
+    vision | cache | fallback | too_large | session_limit | daily_limit | error
+    """
+    if len(image_bytes) > MAX_UPLOAD_BYTES:
+        return SAMPLE_BOTTLES[0]["scan"], "too_large"
+
+    if use_vision:
+        try:
+            scan = analyze_bottle_image(
+                image_bytes,
+                mime=mime,
+                session_id=session_id,
+            )
+            if scan is not None:
+                status = "cache" if scan.source == "cache" else "vision"
+                return scan, status
+        except VisionLimitError as err:
+            code = err.code if err.code in {"too_large", "file_too_large", "session_limit", "daily_limit"} else "error"
+            if code == "file_too_large":
+                code = "too_large"
+            return SAMPLE_BOTTLES[0]["scan"], code
+        except Exception:
+            return SAMPLE_BOTTLES[0]["scan"], "error"
+
+    # No API key, Vision miss, or explicit offline path → free sample fallback.
+    return SAMPLE_BOTTLES[0]["scan"], "fallback"
+
+
 def analyze_bottle_image(
     image_bytes: bytes,
     mime: str = "image/jpeg",

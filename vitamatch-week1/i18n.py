@@ -168,6 +168,15 @@ UI: dict[str, dict[str, str]] = {
     },
     "scan_camera": {"zh": "拍照识别", "en": "Take a photo"},
     "scan_upload": {"zh": "上传瓶身照片", "en": "Upload bottle photo"},
+    "scan_analyze_btn": {"zh": "分析瓶身", "en": "Analyze Bottle"},
+    "scan_analyze_hint": {
+        "zh": "上传或拍照后点击下方按钮，立即查看产品名、成分、服用量、送礼瓶数与最低价联盟链接。",
+        "en": "After uploading or taking a photo, tap below to show product name, ingredient, daily dose, gift bottles, and lowest affiliate deals.",
+    },
+    "scan_fallback_note": {
+        "zh": "已切换到免费样例 / 文本搜索路径（未计费调用 Vision）。",
+        "en": "Fell back to free sample / text search (no billable Vision call).",
+    },
     "scan_search": {"zh": "或按产品名搜索", "en": "Or search by product name"},
     "scan_search_ph": {
         "zh": "例如：Swisse Magnesium / 澳佳宝 维生素D",

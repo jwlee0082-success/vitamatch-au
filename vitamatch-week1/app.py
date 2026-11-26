@@ -32,8 +32,7 @@ from i18n import (
 from recommend import Recommendation, load_catalog, recommend_for_selected_nutrients
 from scan_bottle import (
     SAMPLE_BOTTLES,
-    VisionLimitError,
-    analyze_bottle_image,
+    analyze_upload_or_fallback,
     build_guide_card,
     find_matching_deals,
     sample_by_id,
@@ -1405,6 +1404,8 @@ def init_state() -> None:
         "app_mode": "guide",  # guide | scan
         "scan_result": None,
         "scan_query": "",
+        "scan_inline_result": False,
+        "scan_status_note": "",
         "deal_flow_type": "guide",
     }
     for key, value in defaults.items():
@@ -2404,41 +2405,59 @@ def render_scan_mode() -> None:
         )
 
     image_file = photo or uploaded
+    # New upload/camera input clears prior inline result until Analyze is pressed again.
+    image_token = None
     if image_file is not None:
-        raw = image_file.getvalue()
-        mime = getattr(image_file, "type", None) or "image/jpeg"
-        scan = None
-        if len(raw) > 4 * 1024 * 1024:
-            st.warning(t("vision_too_large", lang))
-        elif has_key:
-            try:
-                with st.spinner(t("scan_analyzing", lang)):
-                    # Rate limits keyed by anonymous UUID session_id (no PII).
-                    scan = analyze_bottle_image(
-                        raw,
-                        mime=mime,
-                        session_id=ensure_anon_session_id(),
-                    )
-                if scan is not None and scan.source == "cache":
-                    st.caption(t("vision_cache_hit", lang))
-            except VisionLimitError as err:
-                if err.code == "file_too_large":
-                    st.warning(t("vision_too_large", lang))
-                elif err.code == "session_limit":
-                    st.warning(t("vision_session_limit", lang))
-                elif err.code == "daily_limit":
-                    st.warning(t("vision_daily_limit", lang))
-                else:
-                    st.warning(err.message)
-                scan = None
-        if scan is None:
-            # Offline / no-key / failed / limited Vision → demo fallback
-            scan = SAMPLE_BOTTLES[0]["scan"]
-            if lang == LANG_ZH:
-                st.caption("已切换到免费样例 / 文本搜索路径（未计费调用 Vision）。")
+        image_token = f"{getattr(image_file, 'name', 'cam')}:{len(image_file.getvalue())}"
+        if st.session_state.get("scan_image_token") != image_token:
+            st.session_state.scan_image_token = image_token
+            st.session_state.scan_inline_result = False
+            st.session_state.scan_status_note = ""
+
+    if image_file is not None:
+        st.caption(t("scan_analyze_hint", lang))
+        if st.button(
+            t("scan_analyze_btn", lang),
+            key="scan_analyze_btn",
+            use_container_width=True,
+            type="primary",
+        ):
+            raw = image_file.getvalue()
+            mime = getattr(image_file, "type", None) or "image/jpeg"
+            with st.spinner(t("scan_analyzing", lang)):
+                scan, status = analyze_upload_or_fallback(
+                    raw,
+                    mime=mime,
+                    session_id=ensure_anon_session_id(),
+                    use_vision=has_key,
+                )
+            _persist_scan(scan)
+            st.session_state.scan_inline_result = True
+            if status == "cache":
+                st.session_state.scan_status_note = t("vision_cache_hit", lang)
+            elif status == "too_large":
+                st.session_state.scan_status_note = t("vision_too_large", lang)
+            elif status == "session_limit":
+                st.session_state.scan_status_note = t("vision_session_limit", lang)
+            elif status == "daily_limit":
+                st.session_state.scan_status_note = t("vision_daily_limit", lang)
+            elif status in {"fallback", "error"} or not has_key:
+                st.session_state.scan_status_note = t("scan_fallback_note", lang)
             else:
-                st.caption("Fell back to free sample / text search (no billable Vision call).")
-        _persist_scan(scan)
+                st.session_state.scan_status_note = ""
+            st.rerun()
+
+        # Show analysis card immediately under Analyze Bottle (incl. free-sample fallback).
+        if st.session_state.get("scan_inline_result"):
+            note = (st.session_state.get("scan_status_note") or "").strip()
+            if note:
+                if "limit" in note.lower() or "超过" in note or "上限" in note or "4MB" in note:
+                    st.warning(note)
+                else:
+                    st.caption(note)
+            scan = scan_from_session(st.session_state.get("scan_result"))
+            if scan:
+                render_scan_result(scan)
 
     st.markdown(f"**{t('scan_search', lang)}**")
     q1, q2 = st.columns([3, 1])
@@ -2453,7 +2472,9 @@ def render_scan_mode() -> None:
         if st.button(t("scan_search_btn", lang), use_container_width=True, key="scan_search_go"):
             found = search_catalog_scan(query)
             if found:
+                st.session_state.scan_inline_result = False
                 _persist_scan(found)
+                st.rerun()
             else:
                 st.warning("未找到匹配产品" if lang == LANG_ZH else "No matching product found")
 
@@ -2465,12 +2486,15 @@ def render_scan_mode() -> None:
             if st.button(label, key=f"demo_{sample['id']}", use_container_width=True):
                 demo = sample_by_id(sample["id"])
                 if demo:
+                    st.session_state.scan_inline_result = False
                     _persist_scan(demo)
                     st.rerun()
 
-    scan = scan_from_session(st.session_state.get("scan_result"))
-    if scan:
-        render_scan_result(scan)
+    # Search / demo results render below those controls (upload path renders inline above).
+    if not st.session_state.get("scan_inline_result"):
+        scan = scan_from_session(st.session_state.get("scan_result"))
+        if scan:
+            render_scan_result(scan)
 
 
 def render_privacy_footer() -> None:
