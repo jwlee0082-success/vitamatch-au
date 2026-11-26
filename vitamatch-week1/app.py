@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""VitaMatch AU — English interactive symptom → solution → deals flow."""
+"""VitaMatch AU — conversational English symptom → solution → deals flow."""
 
 from __future__ import annotations
 
 import html
 import sqlite3
+import time
 from pathlib import Path
 from typing import Any
 
@@ -34,91 +35,89 @@ PLACEHOLDER_SVG = (
     )
 )
 
+# Step 1: five representative symptoms only (+ Other handled separately).
 SYMPTOMS: list[dict[str, Any]] = [
     {
         "id": "tiredness",
         "emoji": "😮‍💨",
-        "title": "Tiredness & Low Energy",
-        "blurb": "Afternoon crashes, sluggish mornings, or feeling drained.",
-        "goals": ["피로", "fatigue", "energy"],
+        "title": "Tired & Low Energy",
+        "goals": ["fatigue", "energy"],
         "nutrients": [
             {
                 "name": "Vitamin B12",
                 "query": "vitamin b12",
-                "impact": "Low B12 can contribute to fatigue, weakness, and brain fog.",
-                "action": "Supporting your levels with **Vitamin B12** may help restore steady energy.",
+                "impact": "If you lack Vitamin B12, it can lead to fatigue, weakness, and lingering brain fog.",
+                "action": "To help improve your symptoms, getting more **Vitamin B12** can be a great choice.",
             },
             {
                 "name": "Iron",
                 "query": "iron",
-                "impact": "Insufficient iron can leave you feeling tired because oxygen delivery drops.",
-                "action": "Getting more **Iron** (when appropriate) can be a practical next step.",
+                "impact": "If you lack Iron, oxygen delivery drops and everyday energy can feel drained.",
+                "action": "To help improve your symptoms, getting more **Iron** (when appropriate) can be a practical next step.",
             },
             {
                 "name": "CoQ10",
                 "query": "coq10",
-                "impact": "CoQ10 supports cellular energy pathways that power everyday stamina.",
-                "action": "**CoQ10** is often considered when energy feels persistently low.",
+                "impact": "If you lack CoQ10 support, cellular energy pathways that power stamina may feel less efficient.",
+                "action": "To help improve your symptoms, getting more **CoQ10** can be a great choice.",
             },
         ],
     },
     {
         "id": "immunity",
         "emoji": "🤧",
-        "title": "Frequent Colds & Low Immunity",
-        "blurb": "Catching every office bug or taking longer to bounce back.",
-        "goals": ["면역", "immune", "immunity"],
+        "title": "Low Immunity & Frequent Colds",
+        "goals": ["immune", "immunity"],
         "nutrients": [
             {
                 "name": "Vitamin C",
                 "query": "vitamin c",
-                "impact": "Vitamin C supports normal immune cell function and recovery.",
-                "action": "Prioritising **Vitamin C** can be a simple daily foundation.",
+                "impact": "If you lack Vitamin C, immune cell function and recovery can feel slower.",
+                "action": "To help improve your symptoms, getting more **Vitamin C** can be a great choice.",
             },
             {
                 "name": "Vitamin D",
                 "query": "vitamin d",
-                "impact": "Low Vitamin D is linked with weaker seasonal immune resilience.",
-                "action": "Topping up **Vitamin D** is especially relevant for indoor city lifestyles.",
+                "impact": "If you lack Vitamin D, it can lead to weaker seasonal immune resilience.",
+                "action": "To help improve your symptoms, getting more **Vitamin D** can be a great choice.",
             },
             {
                 "name": "Zinc",
                 "query": "zinc",
-                "impact": "Zinc plays a role in immune signalling and tissue repair.",
-                "action": "A well-dosed **Zinc** product may complement your immunity routine.",
+                "impact": "If you lack Zinc, immune signalling and tissue repair may be less supported.",
+                "action": "To help improve your symptoms, getting more **Zinc** can be a great choice.",
             },
         ],
     },
     {
         "id": "bone_joint",
         "emoji": "🦴",
-        "title": "Bone, Joint & Muscle Aches",
-        "blurb": "Stiff joints, sore muscles, or worries about bone strength.",
-        "goals": ["뼈건강", "관절", "bone", "joint"],
+        "title": "Joint, Bone & Muscle Aches",
+        "goals": ["bone", "joint"],
         "nutrients": [
             {
                 "name": "Vitamin D",
                 "query": "vitamin d",
-                "impact": "If you lack Vitamin D, it can lead to low bone density, muscle weakness, fatigue, and reduced immune support.",
-                "action": "To help improve your symptoms, getting more **Vitamin D** could be a great start.",
+                "impact": "If you lack Vitamin D, it can lead to low bone density, muscle fatigue, and weaker immunity.",
+                "action": "To help improve your symptoms, getting more **Vitamin D** can be a great choice.",
             },
             {
                 "name": "Calcium",
                 "query": "calcium",
-                "impact": "Calcium is a core building block for bone mineralisation.",
-                "action": "Pairing lifestyle habits with **Calcium** support can help long-term bone health.",
-            },
-            {
-                "name": "Glucosamine",
-                "query": "glucosamine",
-                "impact": "Joint comfort routines often focus on cartilage-supportive nutrients.",
-                "action": "**Glucosamine** is a common option people explore for joint aches.",
+                "impact": "If you lack Calcium, bone mineralisation and long-term bone strength can be under-supported.",
+                "action": "To help improve your symptoms, getting more **Calcium** can be a great choice.",
             },
             {
                 "name": "Magnesium",
                 "query": "magnesium",
-                "impact": "Magnesium supports normal muscle function and recovery after activity.",
-                "action": "Adding **Magnesium** may help with muscle tightness and evening wind-down.",
+                "impact": "If you lack Magnesium, muscle tightness and recovery after activity can feel harder.",
+                "action": "To help improve your symptoms, getting more **Magnesium** can be a great choice.",
+            },
+            {
+                "name": "Glucosamine",
+                "query": "glucosamine",
+                "impact": "If joint comfort is a concern, cartilage-supportive nutrients are often discussed.",
+                "action": "To help improve your symptoms, getting more **Glucosamine** can be a great choice.",
             },
         ],
     },
@@ -126,108 +125,145 @@ SYMPTOMS: list[dict[str, Any]] = [
         "id": "sleep_stress",
         "emoji": "😴",
         "title": "Poor Sleep & Stress",
-        "blurb": "Racing thoughts at night or restless, shallow sleep.",
-        "goals": ["수면", "sleep", "stress", "calm"],
+        "goals": ["sleep", "stress", "calm"],
         "nutrients": [
             {
                 "name": "Magnesium",
                 "query": "magnesium",
-                "impact": "Low magnesium intake is often associated with tension and restless sleep.",
-                "action": "**Magnesium** is a popular first nutrient people try for calmer evenings.",
+                "impact": "If you lack Magnesium, tension and restless sleep can feel more common.",
+                "action": "To help improve your symptoms, getting more **Magnesium** can be a great choice.",
             },
             {
-                "name": "Ashwagandha",
-                "query": "ashwagandha",
-                "impact": "Adaptogens are sometimes used when stress feels constantly 'on'.",
-                "action": "Look for products highlighting **Ashwagandha** if stress support is your focus.",
+                "name": "B-Complex / Multivitamin",
+                "query": "multivitamin",
+                "impact": "If B-vitamin intake is low, stress resilience and daily energy balance may feel off.",
+                "action": "To help improve your symptoms, a **B-Complex / Multivitamin** can be a great choice.",
             },
         ],
     },
     {
         "id": "focus",
         "emoji": "🧠",
-        "title": "Brain Fog & Focus",
-        "blurb": "Hard to concentrate through long study or work days.",
-        "goals": ["두뇌", "brain", "focus", "memory"],
+        "title": "Brain Fog & Low Focus",
+        "goals": ["brain", "focus", "memory"],
         "nutrients": [
             {
-                "name": "Omega-3",
+                "name": "Omega-3 / Fish Oil",
                 "query": "omega-3",
-                "impact": "EPA/DHA from fish oil support normal brain and nerve function.",
-                "action": "An **Omega-3 / Fish Oil** option is a classic focus-friendly pick.",
+                "impact": "If you lack Omega-3 (EPA/DHA), normal brain and nerve function may be less supported.",
+                "action": "To help improve your symptoms, getting more **Omega-3 / Fish Oil** can be a great choice.",
             },
             {
                 "name": "Vitamin B12",
                 "query": "vitamin b12",
-                "impact": "B12 helps maintain healthy nerve metabolism tied to mental clarity.",
-                "action": "Checking **Vitamin B12** intake can be useful if fogginess lingers.",
-            },
-        ],
-    },
-    {
-        "id": "circulation",
-        "emoji": "❤️",
-        "title": "Circulation & Heart Health",
-        "blurb": "Want everyday support for heart and blood flow habits.",
-        "goals": ["혈행", "heart", "circulation"],
-        "nutrients": [
-            {
-                "name": "Omega-3",
-                "query": "omega-3",
-                "impact": "Omega-3 fatty acids are widely used in heart-conscious routines.",
-                "action": "Choosing a quality **Omega-3 / Fish Oil** deal is a practical starting point.",
-            },
-            {
-                "name": "CoQ10",
-                "query": "coq10",
-                "impact": "CoQ10 is involved in cellular energy production in high-demand tissues.",
-                "action": "**CoQ10** may complement circulation-focused wellness plans.",
-            },
-        ],
-    },
-    {
-        "id": "eyes",
-        "emoji": "👀",
-        "title": "Eye Strain & Dry Eyes",
-        "blurb": "Screen-heavy days leaving your eyes tired or dry.",
-        "goals": ["피부", "focus", "eye"],
-        "nutrients": [
-            {
-                "name": "Vitamin A / Eye-support blends",
-                "query": "vitamin a",
-                "impact": "Screen fatigue is common; nutrient support is only one piece of eye care.",
-                "action": "Look for eye-support formulas and keep **Vitamin A / lutein-style** blends in mind while resting your eyes.",
-            },
-            {
-                "name": "Omega-3",
-                "query": "omega-3",
-                "impact": "Omega-3s are sometimes included in routines for tear film comfort.",
-                "action": "An **Omega-3** product can be a complementary option for eye comfort habits.",
-            },
-        ],
-    },
-    {
-        "id": "gut",
-        "emoji": "🥗",
-        "title": "Gut & Digestion",
-        "blurb": "Bloating, irregular digestion, or wanting microbiome support.",
-        "goals": ["장건강", "gut", "digest", "probiotic"],
-        "nutrients": [
-            {
-                "name": "Probiotics",
-                "query": "probiotic",
-                "impact": "Gut balance can influence comfort, regularity, and how resilient you feel day to day.",
-                "action": "A targeted **Probiotic** is the most direct supplement angle for digestion goals.",
-            },
-            {
-                "name": "Vitamin C",
-                "query": "vitamin c",
-                "impact": "Overall wellness stacks often include antioxidants alongside gut habits.",
-                "action": "**Vitamin C** can sit alongside diet and probiotic choices.",
+                "impact": "If you lack Vitamin B12, nerve metabolism tied to mental clarity can feel foggy.",
+                "action": "To help improve your symptoms, getting more **Vitamin B12** can be a great choice.",
             },
         ],
     },
 ]
+
+OTHER_ID = "other"
+
+# Free-text keyword → nutrient suggestions for the Other path.
+OTHER_KEYWORD_NUTRIENTS: list[tuple[tuple[str, ...], list[dict[str, Any]]]] = [
+    (
+        ("dry eye", "eye strain", "eyes", "vision"),
+        [
+            {
+                "name": "Omega-3 / Fish Oil",
+                "query": "omega-3",
+                "impact": "If eye comfort is low, Omega-3s are sometimes included in routines for tear film support.",
+                "action": "To help improve your symptoms, getting more **Omega-3 / Fish Oil** can be a great choice.",
+            },
+            {
+                "name": "Vitamin A",
+                "query": "vitamin a",
+                "impact": "If screen fatigue is high, Vitamin A / eye-support blends are often discussed alongside rest habits.",
+                "action": "To help improve your symptoms, getting more **Vitamin A** can be a great choice.",
+            },
+        ],
+    ),
+    (
+        ("bloat", "gut", "digest", "stomach", "ibs"),
+        [
+            {
+                "name": "Probiotics",
+                "query": "probiotic",
+                "impact": "If gut balance is off, comfort and regularity can feel harder day to day.",
+                "action": "To help improve your symptoms, getting more **Probiotics** can be a great choice.",
+            },
+        ],
+    ),
+    (
+        ("hair", "thinning", "nail", "skin"),
+        [
+            {
+                "name": "Collagen",
+                "query": "collagen",
+                "impact": "If hair, skin, or nails feel weaker, collagen-supportive routines are commonly explored.",
+                "action": "To help improve your symptoms, getting more **Collagen** can be a great choice.",
+            },
+            {
+                "name": "B-Complex / Multivitamin",
+                "query": "multivitamin",
+                "impact": "If micronutrient intake is uneven, a broad multivitamin can help cover everyday gaps.",
+                "action": "To help improve your symptoms, a **B-Complex / Multivitamin** can be a great choice.",
+            },
+        ],
+    ),
+    (
+        ("heart", "circulation", "cholesterol"),
+        [
+            {
+                "name": "Omega-3 / Fish Oil",
+                "query": "omega-3",
+                "impact": "If heart-conscious habits are a focus, Omega-3 fatty acids are widely used.",
+                "action": "To help improve your symptoms, getting more **Omega-3 / Fish Oil** can be a great choice.",
+            },
+            {
+                "name": "CoQ10",
+                "query": "coq10",
+                "impact": "If cellular energy in high-demand tissues is a concern, CoQ10 is often discussed.",
+                "action": "To help improve your symptoms, getting more **CoQ10** can be a great choice.",
+            },
+        ],
+    ),
+]
+
+DEFAULT_OTHER_NUTRIENTS: list[dict[str, Any]] = [
+    {
+        "name": "Vitamin D",
+        "query": "vitamin d",
+        "impact": "If you lack Vitamin D, it can lead to low bone density, muscle fatigue, and weaker immunity.",
+        "action": "To help improve your symptoms, getting more **Vitamin D** can be a great choice.",
+    },
+    {
+        "name": "Magnesium",
+        "query": "magnesium",
+        "impact": "If you lack Magnesium, muscle tension, sleep quality, and recovery can feel off.",
+        "action": "To help improve your symptoms, getting more **Magnesium** can be a great choice.",
+    },
+    {
+        "name": "B-Complex / Multivitamin",
+        "query": "multivitamin",
+        "impact": "If daily micronutrient intake is uneven, a broad multivitamin can help cover common gaps.",
+        "action": "To help improve your symptoms, a **B-Complex / Multivitamin** can be a great choice.",
+    },
+]
+
+STEP1_QUESTION = (
+    "We take supplements to maintain and stay healthy. "
+    "What symptoms are you experiencing right now?"
+)
+STEP2_INTRO = (
+    "Based on what you shared, here is how common nutrient gaps can show up — "
+    "and which options are often a smart next step."
+)
+STEP3_INTRO = (
+    "Here are the lowest-priced AU deals matching your recommended nutrients, "
+    "sorted from cheapest sale price up."
+)
 
 st.set_page_config(
     page_title="VitaMatch AU",
@@ -301,7 +337,7 @@ st.markdown(
   #MainMenu, footer, [data-testid="stDeployButton"], [data-testid="stStatusWidget"],
   section[data-testid="stSidebar"] { display: none !important; }
   .block-container {
-    max-width: 980px;
+    max-width: 760px;
     padding-top: 1.15rem !important;
     padding-bottom: 3rem !important;
   }
@@ -366,18 +402,17 @@ st.markdown(
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 0.55rem;
-    margin: 1rem 0 1.35rem;
+    margin: 1rem 0 1.2rem;
   }
   .step-pill {
     background: var(--card);
     border: 1px solid var(--line);
     border-radius: 999px;
-    padding: 0.58rem 0.85rem;
+    padding: 0.55rem 0.75rem;
     text-align: center;
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     font-weight: 700;
-    letter-spacing: -0.01em;
     color: var(--muted);
     box-shadow: 0 1px 2px rgba(15,23,42,0.03);
   }
@@ -392,62 +427,83 @@ st.markdown(
     color: var(--mint-deep);
   }
 
-  .hero-copy h2 {
-    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-size: clamp(1.4rem, 3vw, 1.85rem);
-    font-weight: 800;
-    letter-spacing: -0.035em;
-    margin: 0 0 0.45rem;
-    color: #0F172A;
-  }
-  .hero-copy p {
-    color: var(--muted);
+  .chat-row {
+    display: flex;
+    gap: 0.7rem;
+    align-items: flex-start;
     margin: 0 0 1rem;
-    line-height: 1.6;
-    font-weight: 400;
-    font-size: 0.98rem;
+    animation: chatIn 0.35s ease both;
+  }
+  @keyframes chatIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  .chat-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    background: linear-gradient(145deg, #10B981, #6EE7B7);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-size: 0.95rem;
+    flex-shrink: 0;
+    box-shadow: 0 6px 14px rgba(16,185,129,0.22);
+  }
+  .chat-bubble {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 4px 18px 18px 18px;
+    padding: 0.9rem 1.05rem;
+    box-shadow: 0 8px 24px rgba(15,23,42,0.04);
+    max-width: 100%;
+    flex: 1;
+  }
+  .chat-bubble p {
+    margin: 0;
+    font-size: 1.02rem;
+    line-height: 1.55;
+    font-weight: 500;
+    color: #0F172A;
+    letter-spacing: -0.015em;
+  }
+  .chat-bubble .cursor {
+    display: inline-block;
+    width: 2px;
+    height: 1em;
+    background: #10B981;
+    margin-left: 2px;
+    vertical-align: -2px;
+    animation: blink 0.9s step-end infinite;
+  }
+  @keyframes blink {
+    50% { opacity: 0; }
   }
 
-  .symptom-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem;
+  .choice-hint {
+    color: var(--muted);
+    font-size: 0.86rem;
+    margin: 0 0 0.65rem;
+    font-weight: 500;
   }
-  @media (max-width: 720px) {
-    .symptom-grid { grid-template-columns: 1fr; }
+  .selected-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.85rem 0 0.35rem;
+    min-height: 1.6rem;
   }
-  .symptom-card {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 20px;
-    padding: 1rem 1rem 0.85rem;
-    min-height: 132px;
-    transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease;
-  }
-  .symptom-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 10px 24px rgba(15,23,42,0.05);
-  }
-  .symptom-card.selected {
-    border-color: #10B981;
-    background: linear-gradient(180deg, #ECFDF5 0%, #FFFFFF 68%);
-    box-shadow: 0 0 0 3px rgba(16,185,129,0.12);
-  }
-  .symptom-emoji { font-size: 1.45rem; }
-  .symptom-title {
-    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-weight: 750;
-    font-size: 1.02rem;
-    margin: 0.35rem 0 0.2rem;
-    letter-spacing: -0.02em;
-  }
-  .symptom-blurb { color: var(--muted); font-size: 0.86rem; line-height: 1.45; margin: 0; font-weight: 400; }
-  .selected-dot {
-    display: inline-block;
-    margin-top: 0.55rem;
-    font-size: 0.75rem;
+  .sel-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    background: #ECFDF5;
+    color: #059669;
+    border: 1px solid #A7F3D0;
+    border-radius: 999px;
+    padding: 0.28rem 0.7rem;
+    font-size: 0.78rem;
     font-weight: 700;
-    color: var(--mint);
   }
 
   .solution-card {
@@ -455,16 +511,36 @@ st.markdown(
     border: 1px solid var(--line);
     border-radius: 20px;
     padding: 1rem 1.05rem;
-    margin-bottom: 0.75rem;
+    margin: 0.65rem 0;
   }
   .solution-card h3 {
-    margin: 0 0 0.35rem;
+    margin: 0 0 0.4rem;
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
     font-size: 1.05rem;
     font-weight: 750;
     letter-spacing: -0.02em;
   }
-  .solution-card p { color: var(--muted); margin: 0.25rem 0; line-height: 1.55; font-size: 0.92rem; font-weight: 400; }
+  .solution-card p {
+    color: var(--muted);
+    margin: 0.3rem 0;
+    line-height: 1.55;
+    font-size: 0.94rem;
+    font-weight: 400;
+  }
+  .nutrient-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.5rem 0 0.85rem;
+  }
+  .nutrient-pill {
+    background: #0F172A;
+    color: #fff;
+    border-radius: 999px;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
 
   .deal-card {
     background: var(--card);
@@ -489,7 +565,13 @@ st.markdown(
     object-fit: contain;
     background: #fff;
   }
-  .deal-body { padding: 0.85rem 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.35rem; flex: 1; }
+  .deal-body {
+    padding: 0.85rem 0.9rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    flex: 1;
+  }
   .rank {
     display: inline-flex;
     align-items: center;
@@ -520,7 +602,13 @@ st.markdown(
     background: var(--coral-soft);
     color: var(--coral);
   }
-  .deal-brand { color: var(--muted); font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+  .deal-brand {
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
   .deal-title {
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
     font-weight: 750;
@@ -536,7 +624,12 @@ st.markdown(
     font-weight: 800;
     letter-spacing: -0.03em;
   }
-  .deal-was { color: var(--muted); text-decoration: line-through; font-size: 0.82rem; margin-left: 0.35rem; }
+  .deal-was {
+    color: var(--muted);
+    text-decoration: line-through;
+    font-size: 0.82rem;
+    margin-left: 0.35rem;
+  }
   .deal-unit { color: var(--muted); font-size: 0.78rem; font-weight: 600; }
   .deal-why { color: #4F5F58; font-size: 0.8rem; line-height: 1.4; min-height: 2.4em; }
   .deal-cta {
@@ -579,6 +672,17 @@ st.markdown(
     background: #0F172A !important;
     border-color: #0F172A !important;
   }
+  /* Chip-style option buttons in the choice grid */
+  div[data-testid="stHorizontalBlock"] div.stButton > button {
+    border-radius: 16px !important;
+    min-height: 3.1rem;
+    white-space: normal !important;
+    line-height: 1.25 !important;
+    text-align: left !important;
+    justify-content: flex-start !important;
+    padding-left: 0.9rem !important;
+    padding-right: 0.9rem !important;
+  }
 </style>
 """,
     unsafe_allow_html=True,
@@ -593,13 +697,18 @@ def init_state() -> None:
     defaults = {
         "flow_step": 1,
         "selected_symptoms": [],
+        "other_text": "",
         "selected_nutrients": [],
+        "typed_keys": set(),
         "result_retailer": "All",
         "result_budget": 80,
     }
     for key, value in defaults.items():
         if key not in st.session_state:
             st.session_state[key] = value
+    # Ensure typed_keys is a set after Streamlit serialization quirks
+    if not isinstance(st.session_state.typed_keys, set):
+        st.session_state.typed_keys = set(st.session_state.typed_keys or [])
 
 
 def db_ready() -> bool:
@@ -615,8 +724,6 @@ def db_ready() -> bool:
 
 
 def render_brand_header() -> None:
-    # Keep header HTML on one unindented line so Streamlit markdown
-    # does not treat indented markup as a fenced code block.
     header = (
         '<div class="vm-header">'
         '<div class="vm-brand-row">'
@@ -647,6 +754,35 @@ def render_progress(step: int) -> None:
     )
 
 
+def bubble_html(text: str, show_cursor: bool = False) -> str:
+    body = esc(text).replace("\n", "<br/>")
+    cursor = '<span class="cursor"></span>' if show_cursor else ""
+    return (
+        '<div class="chat-row">'
+        '<div class="chat-avatar">✦</div>'
+        f'<div class="chat-bubble"><p>{body}{cursor}</p></div>'
+        "</div>"
+    )
+
+
+def type_bot_message(key: str, text: str, *, chars_per_tick: int = 4, delay: float = 0.012) -> None:
+    """Typewriter bot message once per key; instant on later reruns."""
+    typed: set = st.session_state.typed_keys
+    slot = st.empty()
+    if key in typed:
+        slot.markdown(bubble_html(text), unsafe_allow_html=True)
+        return
+
+    shown = ""
+    for i in range(0, len(text), chars_per_tick):
+        shown = text[: i + chars_per_tick]
+        slot.markdown(bubble_html(shown, show_cursor=True), unsafe_allow_html=True)
+        time.sleep(delay)
+    slot.markdown(bubble_html(text), unsafe_allow_html=True)
+    typed.add(key)
+    st.session_state.typed_keys = typed
+
+
 def symptom_by_id(symptom_id: str) -> dict[str, Any] | None:
     for item in SYMPTOMS:
         if item["id"] == symptom_id:
@@ -654,11 +790,36 @@ def symptom_by_id(symptom_id: str) -> dict[str, Any] | None:
     return None
 
 
-def gather_nutrients(selected_ids: list[str]) -> list[dict[str, Any]]:
-    """Deduplicate nutrients across selected symptoms, preserving order."""
+def nutrients_from_other_text(text: str) -> list[dict[str, Any]]:
+    lowered = (text or "").lower()
+    matched: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for keywords, nutrients in OTHER_KEYWORD_NUTRIENTS:
+        if any(k in lowered for k in keywords):
+            for nutrient in nutrients:
+                key = nutrient["name"].lower()
+                if key in seen:
+                    continue
+                seen.add(key)
+                row = dict(nutrient)
+                row["from_symptom"] = "Other"
+                matched.append(row)
+    if matched:
+        return matched
+    out = []
+    for nutrient in DEFAULT_OTHER_NUTRIENTS:
+        row = dict(nutrient)
+        row["from_symptom"] = "Other"
+        out.append(row)
+    return out
+
+
+def gather_nutrients(selected_ids: list[str], other_text: str = "") -> list[dict[str, Any]]:
     seen: set[str] = set()
     out: list[dict[str, Any]] = []
     for sid in selected_ids:
+        if sid == OTHER_ID:
+            continue
         symptom = symptom_by_id(sid)
         if not symptom:
             continue
@@ -670,24 +831,51 @@ def gather_nutrients(selected_ids: list[str]) -> list[dict[str, Any]]:
             row = dict(nutrient)
             row["from_symptom"] = symptom["title"]
             out.append(row)
+    if OTHER_ID in selected_ids:
+        for nutrient in nutrients_from_other_text(other_text):
+            key = nutrient["name"].lower()
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(nutrient)
     return out
 
 
-def gather_goals(selected_ids: list[str]) -> list[str]:
+def gather_goals(selected_ids: list[str], other_text: str = "") -> list[str]:
     goals: list[str] = []
     for sid in selected_ids:
+        if sid == OTHER_ID:
+            continue
         symptom = symptom_by_id(sid)
         if not symptom:
             continue
         goals.extend(symptom["goals"])
-    # unique preserve order
+    if OTHER_ID in selected_ids and other_text.strip():
+        # Pass free-text tokens through as soft goals for ranking.
+        for token in other_text.lower().replace(",", " ").split():
+            token = token.strip()
+            if len(token) >= 3:
+                goals.append(token)
     seen: set[str] = set()
-    out = []
+    out: list[str] = []
     for g in goals:
         if g not in seen:
             seen.add(g)
             out.append(g)
     return out
+
+
+def selection_labels(selected_ids: list[str], other_text: str) -> list[str]:
+    labels: list[str] = []
+    for sid in selected_ids:
+        if sid == OTHER_ID:
+            custom = other_text.strip()
+            labels.append(f"Other: {custom}" if custom else "Other")
+            continue
+        symptom = symptom_by_id(sid)
+        if symptom:
+            labels.append(f"{symptom['emoji']} {symptom['title']}")
+    return labels
 
 
 def safe_image_url(url: str | None) -> str:
@@ -698,93 +886,107 @@ def safe_image_url(url: str | None) -> str:
         return PLACEHOLDER_SVG
     if cleaned.startswith("//"):
         return "https:" + cleaned
-    if cleaned.startswith("http://") or cleaned.startswith("https://") or cleaned.startswith("data:"):
+    if cleaned.startswith(("http://", "https://", "data:")):
         return cleaned
     return PLACEHOLDER_SVG
 
 
+def toggle_symptom(symptom_id: str) -> None:
+    selected = list(st.session_state.selected_symptoms)
+    if symptom_id in selected:
+        selected = [s for s in selected if s != symptom_id]
+        if symptom_id == OTHER_ID:
+            st.session_state.other_text = ""
+    else:
+        selected = selected + [symptom_id]
+    st.session_state.selected_symptoms = selected
+
+
 def render_symptom_step() -> None:
+    type_bot_message("step1_q", STEP1_QUESTION)
     st.markdown(
-        """
-        <div class="hero-copy">
-          <h2>What symptoms or health concerns are you experiencing right now?</h2>
-          <p>
-            We take supplements to maintain and improve our health.
-            What symptoms are you feeling right now? Select one or more cards to continue.
-          </p>
-        </div>
-        """,
+        '<p class="choice-hint">Tap one or more options — multi-select is on.</p>',
         unsafe_allow_html=True,
     )
 
-    selected: list[str] = list(st.session_state.selected_symptoms)
-    cols = st.columns(2, gap="medium")
-    for idx, symptom in enumerate(SYMPTOMS):
-        col = cols[idx % 2]
-        is_on = symptom["id"] in selected
-        with col:
-            st.markdown(
-                f"""
-                <div class="symptom-card {'selected' if is_on else ''}">
-                  <div class="symptom-emoji">{symptom['emoji']}</div>
-                  <div class="symptom-title">{esc(symptom['title'])}</div>
-                  <p class="symptom-blurb">{esc(symptom['blurb'])}</p>
-                  <div class="selected-dot">{'✓ Selected' if is_on else '&nbsp;'}</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-            label = "Deselect" if is_on else "Select"
+    options = list(SYMPTOMS) + [
+        {"id": OTHER_ID, "emoji": "✏️", "title": "Other"},
+    ]
+    cols = st.columns(2, gap="small")
+    selected = set(st.session_state.selected_symptoms)
+    for idx, item in enumerate(options):
+        with cols[idx % 2]:
+            is_on = item["id"] in selected
+            label = f"{'✓ ' if is_on else ''}{item['emoji']}  {item['title']}"
             if st.button(
-                f"{label} · {symptom['title']}",
-                key=f"sym_{symptom['id']}",
+                label,
+                key=f"opt_{item['id']}",
+                type="primary" if is_on else "secondary",
                 use_container_width=True,
             ):
-                if is_on:
-                    selected = [s for s in selected if s != symptom["id"]]
-                else:
-                    selected = selected + [symptom["id"]]
-                st.session_state.selected_symptoms = selected
+                toggle_symptom(item["id"])
                 st.rerun()
 
-    st.write("")
-    disabled = len(st.session_state.selected_symptoms) < 1
+    if OTHER_ID in st.session_state.selected_symptoms:
+        st.text_input(
+            "Type your symptoms",
+            placeholder="Type your symptoms, e.g., dry eyes, bloating, hair thinning...",
+            label_visibility="collapsed",
+            key="other_text",
+        )
+
+    labels = selection_labels(
+        st.session_state.selected_symptoms,
+        st.session_state.other_text,
+    )
+    chips = "".join(f'<span class="sel-chip">{esc(label)}</span>' for label in labels)
+    st.markdown(
+        f'<div class="selected-bar">{chips if chips else "&nbsp;"}</div>',
+        unsafe_allow_html=True,
+    )
+
+    can_continue = False
+    if st.session_state.selected_symptoms:
+        if OTHER_ID in st.session_state.selected_symptoms:
+            # Other alone needs text; Other + presets is fine; presets alone fine
+            only_other = set(st.session_state.selected_symptoms) == {OTHER_ID}
+            can_continue = (not only_other) or bool(st.session_state.other_text.strip())
+        else:
+            can_continue = True
+
     if st.button(
-        "Next: See My Solution →",
+        "Continue to Solution →",
         type="primary",
         use_container_width=True,
-        disabled=disabled,
+        disabled=not can_continue,
     ):
-        # Seed nutrient selections from chosen symptoms
-        nutrients = gather_nutrients(st.session_state.selected_symptoms)
+        nutrients = gather_nutrients(
+            st.session_state.selected_symptoms,
+            st.session_state.other_text,
+        )
         st.session_state.selected_nutrients = [n["name"] for n in nutrients]
         st.session_state.flow_step = 2
         st.rerun()
-    if disabled:
-        st.caption("Select at least one symptom to continue.")
+
+    if not can_continue:
+        st.caption("Select at least one symptom — if you choose Other, add a short description.")
 
 
 def render_solution_step() -> None:
-    selected_ids = st.session_state.selected_symptoms
-    nutrients = gather_nutrients(selected_ids)
-    titles = [
-        symptom_by_id(sid)["title"]
-        for sid in selected_ids
-        if symptom_by_id(sid)
-    ]
+    type_bot_message("step2_intro", STEP2_INTRO)
 
-    st.markdown(
-        f"""
-        <div class="hero-copy">
-          <h2>Here is what your body may need</h2>
-          <p>
-            Based on <b>{esc(', '.join(titles))}</b>, these nutrients are commonly discussed
-            as supportive options. This is educational guidance — not medical advice.
-          </p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    selected_ids = list(st.session_state.selected_symptoms)
+    other_text = st.session_state.other_text
+    nutrients = gather_nutrients(selected_ids, other_text)
+
+    labels = selection_labels(selected_ids, other_text)
+    if labels:
+        st.markdown(
+            '<div class="selected-bar">'
+            + "".join(f'<span class="sel-chip">{esc(x)}</span>' for x in labels)
+            + "</div>",
+            unsafe_allow_html=True,
+        )
 
     if not nutrients:
         st.markdown(
@@ -792,20 +994,10 @@ def render_solution_step() -> None:
             unsafe_allow_html=True,
         )
     else:
-        current = set(st.session_state.selected_nutrients)
-        updated: list[str] = []
         for nutrient in nutrients:
-            checked = st.checkbox(
-                f"{nutrient['name']} (from {nutrient['from_symptom']})",
-                value=nutrient["name"] in current or not current,
-                key=f"nut_{nutrient['name']}",
-            )
-            action_html = (
-                esc(nutrient["action"])
-                .replace("**", "")
-            )
-            # Re-emphasize nutrient name if present in plain action text
-            action_html = action_html.replace(
+            impact = esc(nutrient["impact"])
+            action = esc(nutrient["action"]).replace("**", "")
+            action = action.replace(
                 esc(nutrient["name"]),
                 f"<b>{esc(nutrient['name'])}</b>",
             )
@@ -813,15 +1005,21 @@ def render_solution_step() -> None:
                 f"""
                 <div class="solution-card">
                   <h3>{esc(nutrient['name'])}</h3>
-                  <p>{esc(nutrient['impact'])}</p>
-                  <p>{action_html}</p>
+                  <p>{impact}</p>
+                  <p>{action}</p>
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
-            if checked:
-                updated.append(nutrient["name"])
-        st.session_state.selected_nutrients = updated
+
+        pill_html = "".join(
+            f'<span class="nutrient-pill">{esc(n["name"])}</span>' for n in nutrients
+        )
+        st.markdown(
+            f'<div class="nutrient-pills">{pill_html}</div>',
+            unsafe_allow_html=True,
+        )
+        st.session_state.selected_nutrients = [n["name"] for n in nutrients]
 
     c1, c2 = st.columns(2)
     with c1:
@@ -831,7 +1029,7 @@ def render_solution_step() -> None:
     with c2:
         can_next = len(st.session_state.selected_nutrients) >= 1
         if st.button(
-            "Find Cheapest Stores →",
+            "Show Cheapest Stores →",
             type="primary",
             use_container_width=True,
             disabled=not can_next,
@@ -841,11 +1039,15 @@ def render_solution_step() -> None:
 
 
 def nutrient_queries(selected_names: list[str]) -> list[str]:
-    mapping = {
-        n["name"]: n["query"]
-        for s in SYMPTOMS
-        for n in s["nutrients"]
-    }
+    mapping: dict[str, str] = {}
+    for symptom in SYMPTOMS:
+        for nutrient in symptom["nutrients"]:
+            mapping[nutrient["name"]] = nutrient["query"]
+    for _, nutrients in OTHER_KEYWORD_NUTRIENTS:
+        for nutrient in nutrients:
+            mapping[nutrient["name"]] = nutrient["query"]
+    for nutrient in DEFAULT_OTHER_NUTRIENTS:
+        mapping[nutrient["name"]] = nutrient["query"]
     return [mapping.get(name, name) for name in selected_names]
 
 
@@ -867,7 +1069,7 @@ def render_deal_card(rank: int, row: Recommendation) -> str:
         if row.unit_price is not None
         else "Unit price n/a"
     )
-    why = (row.reason or "Matched to your selected nutrients and current deals.").split(";")[0].strip()
+    why = (row.reason or "Matched to your recommended nutrients and current AU deals.").split(";")[0].strip()
     if len(why) > 140:
         why = why[:137] + "…"
     rank_cls = "rank best" if rank == 1 else "rank"
@@ -877,8 +1079,6 @@ def render_deal_card(rank: int, row: Recommendation) -> str:
         if row.product_url
         else '<span class="deal-cta" style="opacity:.5">Link unavailable</span>'
     )
-    # Use onerror placeholder via JS-free approach: wrap in object? Streamlit markdown img onerror doesn't work well.
-    # We'll inject via components later per-card if needed; for now use safe URL.
     return f"""
     <article class="deal-card">
       <div class="deal-img-wrap">
@@ -905,18 +1105,7 @@ def render_deal_card(rank: int, row: Recommendation) -> str:
 
 
 def render_recommend_step() -> None:
-    st.markdown(
-        """
-        <div class="hero-copy">
-          <h2>Best deals for your plan — sorted by lowest price</h2>
-          <p>
-            We matched your selected nutrients to live retailer deals and ranked them
-            from cheapest sale price to higher ones.
-          </p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    type_bot_message("step3_intro", STEP3_INTRO)
 
     if not db_ready():
         st.markdown(
@@ -954,7 +1143,7 @@ def render_recommend_step() -> None:
     with f3:
         limit = st.selectbox("Show top", options=[6, 9, 12, 15], index=1)
 
-    goals = gather_goals(st.session_state.selected_symptoms)
+    goals = gather_goals(st.session_state.selected_symptoms, st.session_state.other_text)
     prefer = nutrient_queries(st.session_state.selected_nutrients)
 
     try:
@@ -964,25 +1153,23 @@ def render_recommend_step() -> None:
             prefer_ingredients=prefer or None,
             max_price=float(budget),
             retailer=None if retailer == "All" else retailer,
-            limit=max(limit * 3, 30),  # fetch extra then hard-sort by price
+            limit=max(limit * 3, 30),
             catalog=catalog,
         )
     except Exception as exc:  # noqa: BLE001
         st.error(f"Could not load recommendations: {exc}")
         rows = []
 
-    # Hard sort by lowest sale price for the Step 3 experience
     rows = sorted(rows, key=lambda r: (r.sale_price, -(r.discount_pct or 0), r.brand))
     rows = rows[: int(limit)]
 
     if not rows:
         st.markdown(
             '<div class="empty">No matching deals for this combination. '
-            "Try raising your budget, clearing the retailer filter, or adjusting nutrients.</div>",
+            "Try raising your budget, clearing the retailer filter, or adjusting symptoms.</div>",
             unsafe_allow_html=True,
         )
     else:
-        # Render in rows of 3
         for i in range(0, len(rows), 3):
             cols = st.columns(3, gap="medium")
             chunk = rows[i : i + 3]
@@ -994,7 +1181,7 @@ def render_recommend_step() -> None:
                         st.info(f"{row.brand} · {row.product_name} · A${row.sale_price:.2f}")
 
     st.write("")
-    c1, c2, c3 = st.columns(3)
+    c1, c2 = st.columns(2)
     with c1:
         if st.button("← Back", use_container_width=True):
             st.session_state.flow_step = 2
@@ -1003,12 +1190,12 @@ def render_recommend_step() -> None:
         if st.button("Start Over", use_container_width=True):
             st.session_state.flow_step = 1
             st.session_state.selected_symptoms = []
+            st.session_state.other_text = ""
             st.session_state.selected_nutrients = []
             st.session_state.result_retailer = "All"
             st.session_state.result_budget = 80
+            st.session_state.typed_keys = set()
             st.rerun()
-    with c3:
-        st.caption("Educational demo only")
 
 
 def main() -> None:
