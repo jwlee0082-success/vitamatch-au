@@ -31,11 +31,47 @@ _PLACEHOLDER_MARKUP = (
 )
 PLACEHOLDER_SVG = "data:image/svg+xml;charset=utf-8," + quote(_PLACEHOLDER_MARKUP, safe="")
 
+def _icon(paths: str) -> str:
+    return (
+        '<svg class="tile-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" '
+        'xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
+        f"{paths}</svg>"
+    )
+
+
+ICON_ENERGY = _icon(
+    '<path d="M13 2L4 14h7l-1 8 10-14h-7l0-6z" stroke="currentColor" '
+    'stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>'
+)
+ICON_SHIELD = _icon(
+    '<path d="M12 3l8 3v6c0 5-3.4 8.4-8 9.5C7.4 20.4 4 17 4 12V6l8-3z" '
+    'stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>'
+)
+ICON_JOINT = _icon(
+    '<circle cx="8" cy="12" r="3.2" stroke="currentColor" stroke-width="1.6"/>'
+    '<circle cx="16" cy="12" r="3.2" stroke="currentColor" stroke-width="1.6"/>'
+    '<path d="M11.2 12h1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'
+)
+ICON_MOON = _icon(
+    '<path d="M20 14.5A7.5 7.5 0 0 1 9.5 4 6.2 6.2 0 1 0 20 14.5z" '
+    'stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>'
+)
+ICON_FOCUS = _icon(
+    '<circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.6"/>'
+    '<circle cx="12" cy="12" r="7.5" stroke="currentColor" stroke-width="1.6"/>'
+    '<path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2" '
+    'stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'
+)
+ICON_OTHER = _icon(
+    '<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'
+)
+
 # Step 1: five representative symptoms only (+ Other handled separately).
 SYMPTOMS: list[dict[str, Any]] = [
     {
         "id": "tiredness",
-        "emoji": "😮‍💨",
+        "icon": ICON_ENERGY,
+        "tag": "Energy",
         "title": "Tired & Low Energy",
         "goals": ["fatigue", "energy"],
         "nutrients": [
@@ -61,7 +97,8 @@ SYMPTOMS: list[dict[str, Any]] = [
     },
     {
         "id": "immunity",
-        "emoji": "🤧",
+        "icon": ICON_SHIELD,
+        "tag": "Immunity",
         "title": "Low Immunity & Frequent Colds",
         "goals": ["immune", "immunity"],
         "nutrients": [
@@ -87,7 +124,8 @@ SYMPTOMS: list[dict[str, Any]] = [
     },
     {
         "id": "bone_joint",
-        "emoji": "🦴",
+        "icon": ICON_JOINT,
+        "tag": "Mobility",
         "title": "Joint, Bone & Muscle Aches",
         "goals": ["bone", "joint"],
         "nutrients": [
@@ -119,7 +157,8 @@ SYMPTOMS: list[dict[str, Any]] = [
     },
     {
         "id": "sleep_stress",
-        "emoji": "😴",
+        "icon": ICON_MOON,
+        "tag": "Rest",
         "title": "Poor Sleep & Stress",
         "goals": ["sleep", "stress", "calm"],
         "nutrients": [
@@ -139,7 +178,8 @@ SYMPTOMS: list[dict[str, Any]] = [
     },
     {
         "id": "focus",
-        "emoji": "🧠",
+        "icon": ICON_FOCUS,
+        "tag": "Focus",
         "title": "Brain Fog & Low Focus",
         "goals": ["brain", "focus", "memory"],
         "nutrients": [
@@ -302,40 +342,42 @@ st.markdown(
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
 
   :root {
-    --bg: #F8FAFC;
-    --bg-tint: #F2F7F5;
+    --bg: #F9FAF8;
     --card: #FFFFFF;
-    --ink: #0F172A;
-    --muted: #64748B;
-    --line: #E2E8F0;
-    --mint: #10B981;
-    --mint-deep: #059669;
+    --ink: #111827;
+    --muted: #6B7280;
+    --line: #E5E7EB;
+    --mint: #059669;
+    --mint-deep: #064E3B;
     --mint-soft: #ECFDF5;
     --sage: #A7F3D0;
-    --coral: #F43F5E;
+    --coral: #E11D48;
     --coral-soft: #FFF1F2;
-    --navy: #0F172A;
-    --radius: 18px;
+    --navy: #111827;
+    --radius: 16px;
   }
 
   html, body, [class*="css"] {
     font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     color: var(--ink);
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
+    line-height: 1.6;
   }
   .stApp {
     background:
-      radial-gradient(920px 420px at 8% -12%, #E8F8F1 0%, transparent 58%),
-      radial-gradient(760px 380px at 100% 0%, #EEF4FF 0%, transparent 52%),
-      linear-gradient(180deg, var(--bg-tint) 0%, var(--bg) 42%, #F8FAFC 100%);
+      radial-gradient(900px 380px at 12% -8%, #EEF6F1 0%, transparent 55%),
+      linear-gradient(180deg, #F9FAF8 0%, #F4F6F3 100%);
   }
   header[data-testid="stHeader"] { background: transparent; }
   #MainMenu, footer, [data-testid="stDeployButton"], [data-testid="stStatusWidget"],
   section[data-testid="stSidebar"] { display: none !important; }
   .block-container {
-    max-width: 760px;
-    padding-top: 1.15rem !important;
-    padding-bottom: 3rem !important;
+    max-width: 720px !important;
+    margin: 0 auto !important;
+    padding-top: 1.35rem !important;
+    padding-bottom: 3.5rem !important;
+    padding-left: 1.25rem !important;
+    padding-right: 1.25rem !important;
   }
 
   .vm-header {
@@ -364,10 +406,10 @@ st.markdown(
     margin: 0 !important;
     padding: 0 !important;
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-size: 1.55rem;
+    font-size: 1.45rem;
     font-weight: 800;
     letter-spacing: -0.04em;
-    color: #0F172A;
+    color: #111827;
     line-height: 1 !important;
   }
   .vm-au {
@@ -378,96 +420,99 @@ st.markdown(
     color: #059669;
     border: 1px solid #A7F3D0;
     border-radius: 999px;
-    padding: 0.18rem 0.55rem;
+    padding: 0.16rem 0.5rem;
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-size: 0.78rem;
+    font-size: 0.72rem;
     font-weight: 800;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.06em;
   }
   .vm-tagline {
     margin: 0;
     padding-left: calc(44px + 0.75rem);
     color: var(--muted);
     font-family: 'Inter', sans-serif;
-    font-size: 0.9rem;
-    font-weight: 500;
+    font-size: 0.88rem;
+    font-weight: 400;
     letter-spacing: -0.01em;
+    line-height: 1.5;
   }
 
   .progress {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 0.55rem;
-    margin: 1rem 0 1.2rem;
+    gap: 0.45rem;
+    margin: 1.15rem 0 1.35rem;
   }
   .step-pill {
-    background: var(--card);
+    background: transparent;
     border: 1px solid var(--line);
     border-radius: 999px;
-    padding: 0.55rem 0.75rem;
+    padding: 0.48rem 0.65rem;
     text-align: center;
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-size: 0.78rem;
-    font-weight: 700;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     color: var(--muted);
-    box-shadow: 0 1px 2px rgba(15,23,42,0.03);
   }
   .step-pill.active {
-    background: #0F172A;
-    border-color: #0F172A;
+    background: #111827;
+    border-color: #111827;
     color: #fff;
   }
   .step-pill.done {
-    background: var(--mint-soft);
+    background: #ECFDF5;
     border-color: #A7F3D0;
-    color: var(--mint-deep);
+    color: #064E3B;
   }
 
   .chat-row {
     display: flex;
-    gap: 0.7rem;
+    gap: 0.75rem;
     align-items: flex-start;
-    margin: 0 0 1rem;
-    animation: chatIn 0.35s ease both;
+    margin: 0 0 1.15rem;
+    animation: chatIn 0.4s ease both;
   }
   @keyframes chatIn {
-    from { opacity: 0; transform: translateY(8px); }
+    from { opacity: 0; transform: translateY(6px); }
     to { opacity: 1; transform: none; }
   }
   .chat-avatar {
-    width: 36px;
-    height: 36px;
-    border-radius: 12px;
-    background: linear-gradient(145deg, #10B981, #6EE7B7);
-    color: #fff;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: #064E3B;
+    color: #ECFDF5;
     display: grid;
     place-items: center;
-    font-size: 0.95rem;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
     flex-shrink: 0;
-    box-shadow: 0 6px 14px rgba(16,185,129,0.22);
   }
   .chat-bubble {
     background: #FFFFFF;
-    border: 1px solid #E2E8F0;
+    border: 1px solid #E5E7EB;
     border-radius: 4px 18px 18px 18px;
-    padding: 0.9rem 1.05rem;
-    box-shadow: 0 8px 24px rgba(15,23,42,0.04);
+    padding: 1rem 1.15rem;
     max-width: 100%;
     flex: 1;
   }
   .chat-bubble p {
     margin: 0;
-    font-size: 1.02rem;
-    line-height: 1.55;
-    font-weight: 500;
-    color: #0F172A;
-    letter-spacing: -0.015em;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-size: 1.08rem;
+    line-height: 1.6;
+    font-weight: 600;
+    color: #111827;
+    letter-spacing: -0.025em;
   }
   .chat-bubble .cursor {
     display: inline-block;
     width: 2px;
     height: 1em;
-    background: #10B981;
+    background: #059669;
     margin-left: 2px;
     vertical-align: -2px;
     animation: blink 0.9s step-end infinite;
@@ -478,48 +523,99 @@ st.markdown(
 
   .choice-hint {
     color: var(--muted);
-    font-size: 0.86rem;
-    margin: 0 0 0.65rem;
-    font-weight: 500;
+    font-size: 0.84rem;
+    margin: 0 0 0.85rem;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+  }
+  .choice-tile {
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 14px;
+    padding: 0.95rem 1rem 0.55rem;
+    margin-bottom: -0.35rem;
+    transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+  }
+  .choice-tile.on {
+    background: #ECFDF5;
+    border-color: #059669;
+    box-shadow: 0 0 0 1px #059669 inset;
+  }
+  .choice-top {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin-bottom: 0.15rem;
+  }
+  .tile-icon {
+    color: #064E3B;
+    flex-shrink: 0;
+  }
+  .choice-tag {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #6B7280;
+  }
+  .choice-tile.on .choice-tag { color: #059669; }
+  .choice-title {
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: #111827;
+    line-height: 1.35;
+    margin: 0;
   }
   .selected-bar {
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem;
-    margin: 0.85rem 0 0.35rem;
-    min-height: 1.6rem;
+    margin: 1rem 0 0.45rem;
+    min-height: 1.5rem;
   }
   .sel-chip {
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
     background: #ECFDF5;
-    color: #059669;
+    color: #064E3B;
     border: 1px solid #A7F3D0;
     border-radius: 999px;
     padding: 0.28rem 0.7rem;
-    font-size: 0.78rem;
-    font-weight: 700;
+    font-size: 0.76rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
   }
 
   .solution-card {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 20px;
-    padding: 1rem 1.05rem;
-    margin: 0.65rem 0;
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 16px;
+    padding: 1.15rem 1.2rem;
+    margin: 0.7rem 0;
+  }
+  .solution-card .sol-kicker {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: #059669;
+    margin: 0 0 0.35rem;
   }
   .solution-card h3 {
-    margin: 0 0 0.4rem;
+    margin: 0 0 0.45rem;
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-size: 1.05rem;
+    font-size: 1.12rem;
     font-weight: 750;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.03em;
+    color: #111827;
   }
   .solution-card p {
-    color: var(--muted);
-    margin: 0.3rem 0;
-    line-height: 1.55;
+    color: #6B7280;
+    margin: 0.35rem 0;
+    line-height: 1.6;
     font-size: 0.94rem;
     font-weight: 400;
   }
@@ -527,26 +623,26 @@ st.markdown(
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem;
-    margin: 0.5rem 0 0.85rem;
+    margin: 0.65rem 0 1rem;
   }
   .nutrient-pill {
-    background: #0F172A;
+    background: #064E3B;
     color: #fff;
     border-radius: 999px;
     padding: 0.35rem 0.75rem;
-    font-size: 0.8rem;
-    font-weight: 700;
+    font-size: 0.76rem;
+    font-weight: 650;
+    letter-spacing: -0.01em;
   }
 
   .deal-card {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 20px;
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 16px;
     overflow: hidden;
     height: 100%;
     display: flex;
     flex-direction: column;
-    box-shadow: 0 1px 2px rgba(15,23,42,0.03);
   }
   .deal-img-wrap {
     background: linear-gradient(160deg, #F3FAF6 0%, #EEF3F8 100%);
@@ -587,7 +683,7 @@ st.markdown(
     font-size: 0.72rem;
     font-weight: 700;
   }
-  .rank.best { background: #059669; }
+  .rank.best { background: #064E3B; }
   .store {
     display: inline-flex;
     border-radius: 999px;
@@ -644,31 +740,31 @@ st.markdown(
     display: inline-flex;
     justify-content: center;
     width: 100%;
-    background: #0F172A;
+    background: #111827;
     color: #fff !important;
     text-decoration: none !important;
-    border-radius: 14px;
-    padding: 0.65rem 0.8rem;
+    border-radius: 12px;
+    padding: 0.62rem 0.75rem;
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
     font-weight: 700;
-    font-size: 0.88rem;
-    letter-spacing: -0.01em;
+    font-size: 0.84rem;
+    letter-spacing: -0.015em;
   }
   .deal-cta.maps {
     background: #FFFFFF;
-    color: #059669 !important;
-    border: 1px solid #A7F3D0;
-    margin-top: 0.45rem;
-    padding: 0.5rem 0.65rem;
-    font-size: 0.8rem;
+    color: #064E3B !important;
+    border: 1px solid #E5E7EB;
+    margin-top: 0.4rem;
+    padding: 0.48rem 0.6rem;
+    font-size: 0.78rem;
     white-space: nowrap;
   }
   .nearest-box {
     margin-top: 0.55rem;
     padding: 0.6rem 0.65rem;
-    background: #F8FAFC;
-    border: 1px solid #E2E8F0;
-    border-radius: 14px;
+    background: #F9FAF8;
+    border: 1px solid #E5E7EB;
+    border-radius: 12px;
   }
   .nearest-label {
     font-size: 0.68rem;
@@ -694,68 +790,79 @@ st.markdown(
   }
   .location-panel {
     background: #FFFFFF;
-    border: 1px solid #E2E8F0;
-    border-radius: 18px;
-    padding: 0.85rem 1rem 0.95rem;
-    margin: 0.35rem 0 1rem;
-    box-shadow: 0 1px 2px rgba(15,23,42,0.03);
+    border: 1px solid #E5E7EB;
+    border-radius: 16px;
+    padding: 0.95rem 1.1rem 1rem;
+    margin: 0.25rem 0 1.1rem;
   }
   .location-panel h3 {
     margin: 0 0 0.25rem;
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
     font-size: 0.98rem;
     font-weight: 750;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
+    color: #111827;
   }
   .location-panel p {
     margin: 0 0 0.65rem;
-    color: #64748B;
+    color: #6B7280;
     font-size: 0.86rem;
-    line-height: 1.45;
+    line-height: 1.55;
   }
   .empty {
-    background: var(--card);
-    border: 1px dashed var(--line);
-    border-radius: 20px;
+    background: #FFFFFF;
+    border: 1px dashed #E5E7EB;
+    border-radius: 16px;
     padding: 1.4rem;
     text-align: center;
     color: var(--muted);
   }
   .disclaimer {
     color: var(--muted);
-    font-size: 0.78rem;
-    margin-top: 1.2rem;
+    font-size: 0.76rem;
+    margin-top: 1.4rem;
     font-weight: 400;
+    line-height: 1.55;
   }
+  .cta-row { margin-top: 0.85rem; }
 
   div.stButton > button {
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
-    font-weight: 700 !important;
+    font-weight: 650 !important;
     border-radius: 999px !important;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em !important;
   }
   div.stButton > button[kind="primary"] {
-    background: #0F172A !important;
-    border-color: #0F172A !important;
+    background: #111827 !important;
+    border-color: #111827 !important;
     color: #fff !important;
   }
   div.stButton > button:disabled,
   div.stButton > button[disabled] {
-    background: #E2E8F0 !important;
-    border-color: #E2E8F0 !important;
-    color: #64748B !important;
+    background: #F3F4F6 !important;
+    border-color: #E5E7EB !important;
+    color: #9CA3AF !important;
     opacity: 1 !important;
   }
-  /* Chip-style option buttons in the choice grid */
-  div[data-testid="stHorizontalBlock"] div.stButton > button {
-    border-radius: 16px !important;
-    min-height: 3.1rem;
-    white-space: normal !important;
-    line-height: 1.25 !important;
-    text-align: left !important;
-    justify-content: flex-start !important;
-    padding-left: 0.9rem !important;
-    padding-right: 0.9rem !important;
+  /* Choice tiles: quiet secondary buttons under editorial headers */
+  div[data-testid="stHorizontalBlock"] div.stButton > button[kind="secondary"] {
+    border-radius: 12px !important;
+    min-height: 2.4rem !important;
+    background: #FFFFFF !important;
+    border: 1px solid #E5E7EB !important;
+    color: #111827 !important;
+    font-weight: 600 !important;
+    font-size: 0.84rem !important;
+    box-shadow: none !important;
+  }
+  div[data-testid="stHorizontalBlock"] div.stButton > button[kind="primary"] {
+    border-radius: 12px !important;
+    min-height: 2.4rem !important;
+    background: #064E3B !important;
+    border-color: #064E3B !important;
+    color: #FFFFFF !important;
+    font-weight: 650 !important;
+    font-size: 0.84rem !important;
   }
   div[data-testid="stHorizontalBlock"] {
     align-items: stretch !important;
@@ -764,14 +871,16 @@ st.markdown(
     display: flex !important;
     flex-direction: column !important;
   }
-  div[data-testid="column"] > div {
-    height: 100%;
+  div[data-testid="column"] > div { height: 100%; }
+  .stTextInput input {
+    border-radius: 12px !important;
+    border-color: #E5E7EB !important;
+    background: #FFFFFF !important;
   }
-  /* Emerald focus ring instead of Streamlit red */
   .stTextInput input:focus,
   .stTextInput input:focus-visible {
-    border-color: #10B981 !important;
-    box-shadow: 0 0 0 2px rgba(16,185,129,0.25) !important;
+    border-color: #059669 !important;
+    box-shadow: 0 0 0 2px rgba(5,150,105,0.18) !important;
   }
 </style>
 """,
@@ -851,7 +960,7 @@ def bubble_html(text: str, show_cursor: bool = False) -> str:
     cursor = '<span class="cursor"></span>' if show_cursor else ""
     return (
         '<div class="chat-row">'
-        '<div class="chat-avatar">✦</div>'
+        '<div class="chat-avatar">VM</div>'
         f'<div class="chat-bubble"><p>{body}{cursor}</p></div>'
         "</div>"
     )
@@ -962,11 +1071,11 @@ def selection_labels(selected_ids: list[str], other_text: str) -> list[str]:
     for sid in selected_ids:
         if sid == OTHER_ID:
             custom = other_text.strip()
-            labels.append(f"Other: {custom}" if custom else "Other")
+            labels.append(f"Other · {custom}" if custom else "Other")
             continue
         symptom = symptom_by_id(sid)
         if symptom:
-            labels.append(f"{symptom['emoji']} {symptom['title']}")
+            labels.append(str(symptom["title"]))
     return labels
 
 
@@ -997,21 +1106,36 @@ def toggle_symptom(symptom_id: str) -> None:
 def render_symptom_step() -> None:
     type_bot_message("step1_q", STEP1_QUESTION)
     st.markdown(
-        '<p class="choice-hint">Tap one or more options — multi-select is on.</p>',
+        '<p class="choice-hint">Choose one or more. You can refine anytime.</p>',
         unsafe_allow_html=True,
     )
 
     options = list(SYMPTOMS) + [
-        {"id": OTHER_ID, "emoji": "✏️", "title": "Other"},
+        {
+            "id": OTHER_ID,
+            "icon": ICON_OTHER,
+            "tag": "Custom",
+            "title": "Other",
+        },
     ]
-    cols = st.columns(2, gap="small")
+    cols = st.columns(2, gap="medium")
     selected = set(st.session_state.selected_symptoms)
     for idx, item in enumerate(options):
         with cols[idx % 2]:
             is_on = item["id"] in selected
-            label = f"{'✓ ' if is_on else ''}{item['emoji']}  {item['title']}"
+            st.markdown(
+                (
+                    f'<div class="choice-tile {"on" if is_on else ""}">'
+                    f'<div class="choice-top">{item["icon"]}'
+                    f'<span class="choice-tag">{esc(item["tag"])}</span></div>'
+                    f'<p class="choice-title">{esc(item["title"])}</p>'
+                    "</div>"
+                ),
+                unsafe_allow_html=True,
+            )
+            action = "Selected" if is_on else "Select"
             if st.button(
-                label,
+                action,
                 key=f"opt_{item['id']}",
                 type="primary" if is_on else "secondary",
                 use_container_width=True,
@@ -1040,12 +1164,12 @@ def render_symptom_step() -> None:
     can_continue = False
     if st.session_state.selected_symptoms:
         if OTHER_ID in st.session_state.selected_symptoms:
-            # Other alone needs text; Other + presets is fine; presets alone fine
             only_other = set(st.session_state.selected_symptoms) == {OTHER_ID}
             can_continue = (not only_other) or bool(st.session_state.other_text.strip())
         else:
             can_continue = True
 
+    st.markdown('<div class="cta-row"></div>', unsafe_allow_html=True)
     if st.button(
         "Continue to Solution →",
         type="primary",
@@ -1061,7 +1185,7 @@ def render_symptom_step() -> None:
         st.rerun()
 
     if not can_continue:
-        st.caption("Select at least one symptom — if you choose Other, add a short description.")
+        st.caption("Select at least one concern. If you choose Other, add a short note.")
 
 
 def render_solution_step() -> None:
@@ -1095,7 +1219,9 @@ def render_solution_step() -> None:
             )
             st.markdown(
                 (
-                    f'<div class="solution-card"><h3>{esc(nutrient["name"])}</h3>'
+                    '<div class="solution-card">'
+                    '<p class="sol-kicker">Recommended nutrient</p>'
+                    f'<h3>{esc(nutrient["name"])}</h3>'
                     f"<p>{impact}</p><p>{action}</p></div>"
                 ),
                 unsafe_allow_html=True,
@@ -1196,7 +1322,7 @@ def nearest_store_html(nearest: NearestStore | None, retailer: str) -> str:
         f'<p class="nearest-meta">{esc(nearest.address)}</p>'
         f'<p class="nearest-meta">{esc(dist)}</p>'
         f'<a class="deal-cta maps" href="{esc(nearest.maps_url)}" '
-        'target="_blank" rel="noopener noreferrer">Directions ↗</a>'
+        'target="_blank" rel="noopener noreferrer">Open in Google Maps ↗</a>'
         "</div>"
     )
 
@@ -1360,9 +1486,9 @@ def render_recommend_step() -> None:
             unsafe_allow_html=True,
         )
     else:
-        for i in range(0, len(rows), 3):
-            cols = st.columns(3, gap="medium")
-            chunk = rows[i : i + 3]
+        for i in range(0, len(rows), 2):
+            cols = st.columns(2, gap="medium")
+            chunk = rows[i : i + 2]
             for col, row, rank in zip(cols, chunk, range(i + 1, i + 1 + len(chunk))):
                 retailer_key = row.best_retailer or "Store"
                 if retailer_key not in nearest_by_retailer:
