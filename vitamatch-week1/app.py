@@ -466,16 +466,47 @@ st.markdown(
     color: #064E3B;
   }
 
+  .hero-type {
+    min-height: clamp(180px, 28vh, 280px);
+    display: flex;
+    align-items: center;
+    margin: 0.35rem 0 1.35rem;
+    animation: chatIn 0.35s ease both;
+  }
+  .hero-type h1 {
+    margin: 0 !important;
+    padding: 0 !important;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
+    font-size: clamp(1.55rem, 4.4vw, 2.2rem) !important;
+    font-weight: 750 !important;
+    letter-spacing: -0.035em !important;
+    line-height: 1.28 !important;
+    color: #111827 !important;
+    max-width: 18ch;
+  }
+  .hero-type .cursor {
+    display: inline-block;
+    width: 2px;
+    height: 0.92em;
+    background: #059669;
+    margin-left: 3px;
+    vertical-align: -3px;
+    animation: blink 0.85s step-end infinite;
+  }
+  @keyframes chatIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes blink {
+    50% { opacity: 0; }
+  }
+
   .chat-row {
     display: flex;
     gap: 0.75rem;
     align-items: flex-start;
     margin: 0 0 1.15rem;
     animation: chatIn 0.4s ease both;
-  }
-  @keyframes chatIn {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: none; }
   }
   .chat-avatar {
     width: 32px;
@@ -502,7 +533,7 @@ st.markdown(
   .chat-bubble p {
     margin: 0;
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-size: 1.08rem;
+    font-size: 1.02rem;
     line-height: 1.6;
     font-weight: 600;
     color: #111827;
@@ -517,9 +548,6 @@ st.markdown(
     vertical-align: -2px;
     animation: blink 0.9s step-end infinite;
   }
-  @keyframes blink {
-    50% { opacity: 0; }
-  }
 
   .choice-hint {
     color: var(--muted);
@@ -528,24 +556,34 @@ st.markdown(
     font-weight: 400;
     letter-spacing: -0.01em;
   }
+  .choice-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.75rem !important;
+    margin: 0 0 0.85rem;
+  }
   .choice-tile {
+    display: block;
     background: #FFFFFF;
     border: 1px solid #E5E7EB;
     border-radius: 14px;
-    padding: 0.95rem 1rem 0.55rem;
-    margin-bottom: -0.35rem;
+    padding: 1.05rem 1.1rem 1.15rem;
+    min-height: 102px;
+    box-sizing: border-box;
     transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+    pointer-events: none;
   }
   .choice-tile.on {
     background: #ECFDF5;
     border-color: #059669;
     box-shadow: 0 0 0 1px #059669 inset;
   }
+  .choice-tile.on .choice-title { color: #064E3B; }
   .choice-top {
     display: flex;
     align-items: center;
     gap: 0.55rem;
-    margin-bottom: 0.15rem;
+    margin-bottom: 0.45rem;
   }
   .tile-icon {
     color: #064E3B;
@@ -567,6 +605,31 @@ st.markdown(
     color: #111827;
     line-height: 1.35;
     margin: 0;
+  }
+  /* Invisible hit-target over each visual tile — no separate Select label */
+  div[data-testid="column"] .tile-hit {
+    margin-top: -102px !important;
+    margin-bottom: 0.75rem !important;
+    position: relative;
+    z-index: 3;
+  }
+  div[data-testid="column"] .tile-hit div.stButton > button {
+    min-height: 102px !important;
+    height: 102px !important;
+    opacity: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    cursor: pointer !important;
+  }
+  @media (max-width: 560px) {
+    .choice-tile { min-height: 92px; padding: 0.85rem 0.9rem; }
+    .choice-title { font-size: 0.86rem; }
+    div[data-testid="column"] .tile-hit { margin-top: -92px !important; }
+    div[data-testid="column"] .tile-hit div.stButton > button {
+      min-height: 92px !important;
+      height: 92px !important;
+    }
   }
   .selected-bar {
     display: flex;
@@ -966,6 +1029,12 @@ def bubble_html(text: str, show_cursor: bool = False) -> str:
     )
 
 
+def hero_html(text: str, show_cursor: bool = False) -> str:
+    body = esc(text).replace("\n", "<br/>")
+    cursor = '<span class="cursor"></span>' if show_cursor else ""
+    return f'<div class="hero-type"><h1>{body}{cursor}</h1></div>'
+
+
 def type_bot_message(key: str, text: str, *, chars_per_tick: int = 4, delay: float = 0.012) -> None:
     """Typewriter bot message once per key; instant on later reruns."""
     typed: set = st.session_state.typed_keys
@@ -974,12 +1043,28 @@ def type_bot_message(key: str, text: str, *, chars_per_tick: int = 4, delay: flo
         slot.markdown(bubble_html(text), unsafe_allow_html=True)
         return
 
-    shown = ""
     for i in range(0, len(text), chars_per_tick):
         shown = text[: i + chars_per_tick]
         slot.markdown(bubble_html(shown, show_cursor=True), unsafe_allow_html=True)
         time.sleep(delay)
     slot.markdown(bubble_html(text), unsafe_allow_html=True)
+    typed.add(key)
+    st.session_state.typed_keys = typed
+
+
+def type_hero_message(key: str, text: str, *, chars_per_tick: int = 2, delay: float = 0.016) -> None:
+    """Large centered typewriter for Step 1 hero question."""
+    typed: set = st.session_state.typed_keys
+    slot = st.empty()
+    if key in typed:
+        slot.markdown(hero_html(text), unsafe_allow_html=True)
+        return
+
+    for i in range(0, len(text), chars_per_tick):
+        shown = text[: i + chars_per_tick]
+        slot.markdown(hero_html(shown, show_cursor=True), unsafe_allow_html=True)
+        time.sleep(delay)
+    slot.markdown(hero_html(text), unsafe_allow_html=True)
     typed.add(key)
     st.session_state.typed_keys = typed
 
@@ -1103,45 +1188,47 @@ def toggle_symptom(symptom_id: str) -> None:
     st.session_state.selected_symptoms = selected
 
 
+def render_choice_grid() -> None:
+    """True 2-column tile grid; tiles themselves toggle (no Select buttons)."""
+    options = list(SYMPTOMS) + [
+        {"id": OTHER_ID, "icon": ICON_OTHER, "tag": "Custom", "title": "Other"},
+    ]
+    selected = set(st.session_state.selected_symptoms)
+    # Three rows × two columns keeps a strict 2-col grid (never a single stack).
+    for row_start in range(0, len(options), 2):
+        cols = st.columns(2, gap="medium")
+        row_items = options[row_start : row_start + 2]
+        for col, item in zip(cols, row_items):
+            is_on = item["id"] in selected
+            with col:
+                st.markdown(
+                    (
+                        f'<div class="choice-tile {"on" if is_on else ""}">'
+                        f'<div class="choice-top">{item["icon"]}'
+                        f'<span class="choice-tag">{esc(item["tag"])}</span></div>'
+                        f'<p class="choice-title">{esc(item["title"])}</p>'
+                        "</div>"
+                    ),
+                    unsafe_allow_html=True,
+                )
+                st.markdown('<div class="tile-hit">', unsafe_allow_html=True)
+                if st.button(
+                    item["title"],
+                    key=f"opt_{item['id']}",
+                    use_container_width=True,
+                ):
+                    toggle_symptom(item["id"])
+                    st.rerun()
+                st.markdown("</div>", unsafe_allow_html=True)
+
+
 def render_symptom_step() -> None:
-    type_bot_message("step1_q", STEP1_QUESTION)
+    type_hero_message("step1_hero", STEP1_QUESTION)
     st.markdown(
-        '<p class="choice-hint">Choose one or more. You can refine anytime.</p>',
+        '<p class="choice-hint">Tap a tile to select — multi-select stays on.</p>',
         unsafe_allow_html=True,
     )
-
-    options = list(SYMPTOMS) + [
-        {
-            "id": OTHER_ID,
-            "icon": ICON_OTHER,
-            "tag": "Custom",
-            "title": "Other",
-        },
-    ]
-    cols = st.columns(2, gap="medium")
-    selected = set(st.session_state.selected_symptoms)
-    for idx, item in enumerate(options):
-        with cols[idx % 2]:
-            is_on = item["id"] in selected
-            st.markdown(
-                (
-                    f'<div class="choice-tile {"on" if is_on else ""}">'
-                    f'<div class="choice-top">{item["icon"]}'
-                    f'<span class="choice-tag">{esc(item["tag"])}</span></div>'
-                    f'<p class="choice-title">{esc(item["title"])}</p>'
-                    "</div>"
-                ),
-                unsafe_allow_html=True,
-            )
-            action = "Selected" if is_on else "Select"
-            if st.button(
-                action,
-                key=f"opt_{item['id']}",
-                type="primary" if is_on else "secondary",
-                use_container_width=True,
-            ):
-                toggle_symptom(item["id"])
-                st.rerun()
+    render_choice_grid()
 
     if OTHER_ID in st.session_state.selected_symptoms:
         st.text_input(
@@ -1210,22 +1297,26 @@ def render_solution_step() -> None:
             unsafe_allow_html=True,
         )
     else:
-        for nutrient in nutrients:
-            impact = esc(nutrient["impact"])
-            action = esc(nutrient["action"]).replace("**", "")
-            action = action.replace(
-                esc(nutrient["name"]),
-                f"<b>{esc(nutrient['name'])}</b>",
-            )
-            st.markdown(
-                (
-                    '<div class="solution-card">'
-                    '<p class="sol-kicker">Recommended nutrient</p>'
-                    f'<h3>{esc(nutrient["name"])}</h3>'
-                    f"<p>{impact}</p><p>{action}</p></div>"
-                ),
-                unsafe_allow_html=True,
-            )
+        for i in range(0, len(nutrients), 2):
+            cols = st.columns(2, gap="medium")
+            chunk = nutrients[i : i + 2]
+            for col, nutrient in zip(cols, chunk):
+                impact = esc(nutrient["impact"])
+                action = esc(nutrient["action"]).replace("**", "")
+                action = action.replace(
+                    esc(nutrient["name"]),
+                    f"<b>{esc(nutrient['name'])}</b>",
+                )
+                with col:
+                    st.markdown(
+                        (
+                            '<div class="solution-card">'
+                            '<p class="sol-kicker">Recommended nutrient</p>'
+                            f'<h3>{esc(nutrient["name"])}</h3>'
+                            f"<p>{impact}</p><p>{action}</p></div>"
+                        ),
+                        unsafe_allow_html=True,
+                    )
 
         pill_html = "".join(
             f'<span class="nutrient-pill">{esc(n["name"])}</span>' for n in nutrients
