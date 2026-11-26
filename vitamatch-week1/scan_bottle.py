@@ -412,35 +412,68 @@ def search_catalog_scan(query: str) -> BottleScan | None:
     )
 
 
+def _ingredient_tokens(text: str) -> set[str]:
+    blob = re.sub(r"[^a-z0-9+]+", " ", (text or "").lower())
+    stop = {"the", "and", "with", "for", "oil", "high", "strength"}
+    return {t for t in blob.split() if len(t) >= 2 and t not in stop}
+
+
 def find_matching_deals(scan: BottleScan, limit: int = 3) -> list[Recommendation]:
-    prefer = [scan.main_ingredient, scan.product_name, scan.brand]
-    prefer = [p for p in prefer if p]
+    """Rank catalog deals by nutrient first, then name, then brand — never brand-only."""
+    prefer = [scan.main_ingredient]
+    if scan.product_name:
+        prefer.append(scan.product_name)
     catalog = load_catalog(DB_PATH)
     rows = recommend_supplements(
         prefer_ingredients=prefer,
-        limit=max(limit * 4, 12),
+        limit=max(limit * 8, 24),
         catalog=catalog,
     )
-    # Boost exact brand / name hits
     q_brand = (scan.brand or "").lower()
     q_name = (scan.product_name or "").lower()
     q_ing = (scan.main_ingredient or "").lower()
+    ing_toks = _ingredient_tokens(q_ing) | _ingredient_tokens(q_name)
+    # Keep vitamin d / d3 distinct from vitamin c, etc.
+    primary = ""
+    for tok in ("vitamin", "magnesium", "omega", "iron", "zinc", "calcium", "glucosamine", "coq10", "b12"):
+        if tok in q_ing or tok in q_name:
+            primary = tok
+            break
+    if "d3" in q_ing or "d3" in q_name or re.search(r"\bd\b", q_ing):
+        primary = "vitamin d"
+    if "vitamin c" in q_ing or "vitamin c" in q_name:
+        primary = "vitamin c"
+
+    def nutrient_hit(r: Recommendation) -> bool:
+        blob = f"{r.main_ingredient or ''} {r.product_name or ''} {r.raw_title or ''}".lower()
+        if primary == "vitamin d":
+            return ("vitamin d" in blob or "d3" in blob) and "vitamin c" not in blob
+        if primary == "vitamin c":
+            return "vitamin c" in blob
+        if primary:
+            return primary in blob
+        return any(t in blob for t in ing_toks if len(t) >= 3)
+
+    nutrient_rows = [r for r in rows if nutrient_hit(r)]
+    pool = nutrient_rows or rows
 
     def rank_key(r: Recommendation) -> tuple:
         brand = (r.brand or "").lower()
         name = f"{r.product_name or ''} {r.raw_title or ''}".lower()
         ing = (r.main_ingredient or "").lower()
         score = 0
-        if q_brand and q_brand in brand:
-            score += 5
+        if nutrient_hit(r):
+            score += 20
+        if q_ing and any(t in ing or t in name for t in ing_toks if len(t) >= 3):
+            score += 8
         if q_name and any(tok in name for tok in q_name.split()[:3] if len(tok) > 2):
             score += 4
-        if q_ing and q_ing.split()[0] in ing:
-            score += 3
+        if q_brand and q_brand in brand and nutrient_hit(r):
+            score += 3  # brand bonus only when nutrient already matches
         return (-score, r.sale_price)
 
-    rows = sorted(rows, key=rank_key)
-    return rows[:limit]
+    pool = sorted(pool, key=rank_key)
+    return pool[:limit]
 
 
 def scan_to_dict(scan: BottleScan) -> dict[str, Any]:

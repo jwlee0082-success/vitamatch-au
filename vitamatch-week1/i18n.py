@@ -124,6 +124,10 @@ UI: dict[str, dict[str, str]] = {
 }
 
 SYMPTOM_I18N: dict[str, dict[str, dict[str, str]]] = {
+    "tiredness": {
+        "tag": {"zh": "精力", "en": "Energy"},
+        "title": {"zh": "疲劳 & 精力不足", "en": "Tired & Low Energy"},
+    },
     "energy": {
         "tag": {"zh": "精力", "en": "Energy"},
         "title": {"zh": "疲劳 & 精力不足", "en": "Tired & Low Energy"},
