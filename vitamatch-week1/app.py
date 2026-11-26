@@ -16,20 +16,115 @@ from database import DB_PATH, get_connection, init_db
 from recommend import Recommendation, load_catalog, recommend_supplements
 from stores import DEFAULT_ORIGIN_LABEL, NearestStore, find_nearest_store
 
-_PLACEHOLDER_MARKUP = (
-    "<svg xmlns='http://www.w3.org/2000/svg' width='640' height='640' viewBox='0 0 640 640'>"
-    "<defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'>"
-    "<stop offset='0%' stop-color='#E8F5F0'/>"
-    "<stop offset='100%' stop-color='#DCE8F5'/>"
-    "</linearGradient></defs>"
-    "<rect width='640' height='640' fill='url(%23g)'/>"
-    "<circle cx='320' cy='250' r='78' fill='#B7D8C9'/>"
-    "<rect x='210' y='360' width='220' height='28' rx='14' fill='#A9C3D8'/>"
-    "<rect x='240' y='410' width='160' height='18' rx='9' fill='#C5D6E4'/>"
-    "<text x='320' y='520' text-anchor='middle' font-family='Inter,Arial' "
-    "font-size='28' fill='#5B6B7A'>No image</text></svg>"
-)
-PLACEHOLDER_SVG = "data:image/svg+xml;charset=utf-8," + quote(_PLACEHOLDER_MARKUP, safe="")
+# Ingredient → Ritual/Aesop-inspired bottle palette (body, accent, label, ink).
+BOTTLE_PALETTES: dict[str, tuple[str, str, str, str]] = {
+    "vitamin d": ("#C4A35A", "#8B6914", "#F7F0DE", "#3F2E0C"),
+    "vitamin d3": ("#C4A35A", "#8B6914", "#F7F0DE", "#3F2E0C"),
+    "vitamin c": ("#E07A5F", "#C45C3E", "#FFF1EB", "#4A1F14"),
+    "magnesium": ("#2F5D50", "#1B3A32", "#E7F2EE", "#0F241F"),
+    "omega": ("#1E3A5F", "#0F2744", "#E8EEF6", "#0B1728"),
+    "omega-3": ("#1E3A5F", "#0F2744", "#E8EEF6", "#0B1728"),
+    "fish oil": ("#1E3A5F", "#0F2744", "#E8EEF6", "#0B1728"),
+    "krill": ("#1E3A5F", "#0F2744", "#E8EEF6", "#0B1728"),
+    "iron": ("#7A3E3E", "#5A2828", "#F6EDED", "#2C1212"),
+    "zinc": ("#5B6B7A", "#3D4A57", "#EEF2F5", "#1C242C"),
+    "calcium": ("#A8B5C4", "#7E8C9B", "#F4F7FA", "#24303A"),
+    "b12": ("#6B4E9B", "#4A3272", "#F3EDFA", "#241536"),
+    "vitamin b": ("#6B4E9B", "#4A3272", "#F3EDFA", "#241536"),
+    "coq10": ("#B86B3C", "#8C4A24", "#FBF0E8", "#3A1E0E"),
+    "glucosamine": ("#4F7C74", "#335851", "#EAF4F2", "#16302C"),
+    "collagen": ("#C9A09A", "#A0746D", "#FAF2F0", "#3A2220"),
+    "probiotic": ("#3F7D6A", "#295648", "#E9F5F0", "#142E26"),
+    "multivitamin": ("#3D5A80", "#2B4060", "#EEF3F8", "#152033"),
+    "default": ("#3F5E4A", "#2A4033", "#EDF4EF", "#15241C"),
+}
+
+
+def _palette_for(ingredient: str | None) -> tuple[str, str, str, str]:
+    blob = (ingredient or "").lower()
+    for key, colors in BOTTLE_PALETTES.items():
+        if key != "default" and key in blob:
+            return colors
+    return BOTTLE_PALETTES["default"]
+
+
+def _svg_text(value: str, limit: int = 22) -> str:
+    text = re.sub(r"\s+", " ", (value or "").strip())
+    if len(text) > limit:
+        text = text[: limit - 1].rstrip() + "…"
+    return html.escape(text, quote=True)
+
+
+def bottle_placeholder_data_uri(
+    brand: str | None,
+    ingredient: str | None,
+    *,
+    form_label: str | None = None,
+) -> str:
+    """Minimal 3D-gradient supplement bottle SVG — never shows 'No image'."""
+    body, accent, label_bg, ink = _palette_for(ingredient)
+    brand_t = _svg_text(brand or "VitaMatch", 18)
+    ing_t = _svg_text(ingredient or "Daily Support", 20)
+    form_t = _svg_text(form_label or "Premium formula", 24)
+    # Unique gradient ids per payload avoid collisions when many SVGs render.
+    gid = abs(hash(f"{brand_t}|{ing_t}|{form_t}")) % 10_000_000
+    markup = (
+        f"<svg xmlns='http://www.w3.org/2000/svg' width='640' height='640' viewBox='0 0 640 640'>"
+        f"<defs>"
+        f"<linearGradient id='bg{gid}' x1='0' y1='0' x2='1' y2='1'>"
+        f"<stop offset='0%' stop-color='#F7FAF8'/>"
+        f"<stop offset='100%' stop-color='#E8EEEA'/>"
+        f"</linearGradient>"
+        f"<linearGradient id='body{gid}' x1='0' y1='0' x2='0' y2='1'>"
+        f"<stop offset='0%' stop-color='{body}'/>"
+        f"<stop offset='55%' stop-color='{accent}'/>"
+        f"<stop offset='100%' stop-color='{body}' stop-opacity='0.92'/>"
+        f"</linearGradient>"
+        f"<linearGradient id='shine{gid}' x1='0' y1='0' x2='1' y2='0'>"
+        f"<stop offset='0%' stop-color='#FFFFFF' stop-opacity='0.35'/>"
+        f"<stop offset='45%' stop-color='#FFFFFF' stop-opacity='0'/>"
+        f"<stop offset='100%' stop-color='#000000' stop-opacity='0.12'/>"
+        f"</linearGradient>"
+        f"<filter id='soft{gid}' x='-20%' y='-20%' width='140%' height='140%'>"
+        f"<feDropShadow dx='0' dy='18' stdDeviation='16' flood-color='#0F172A' flood-opacity='0.18'/>"
+        f"</filter>"
+        f"</defs>"
+        f"<rect width='640' height='640' fill='url(%23bg{gid})'/>"
+        f"<ellipse cx='320' cy='545' rx='118' ry='18' fill='#0F172A' opacity='0.08'/>"
+        # Cap
+        f"<rect x='268' y='78' width='104' height='36' rx='10' fill='{accent}' filter='url(%23soft{gid})'/>"
+        f"<rect x='278' y='108' width='84' height='22' rx='6' fill='{body}'/>"
+        # Neck + bottle body
+        f"<path d='M292 130 h56 v34 c0 10 6 18 16 22 v8 H276 v-8 c10-4 16-12 16-22 z' fill='url(%23body{gid})'/>"
+        f"<path d='M236 194 h168 c18 0 32 14 32 32 v250 c0 28-22 50-50 50 H254 c-28 0-50-22-50-50 V226 c0-18 14-32 32-32 z' "
+        f"fill='url(%23body{gid})' filter='url(%23soft{gid})'/>"
+        f"<path d='M248 210 h48 c6 0 10 4 10 10 v246 c0 6-4 10-10 10 h-28 c-12 0-20-8-20-20 V220 c0-6 4-10 10-10 z' "
+        f"fill='url(%23shine{gid})'/>"
+        # Label plate
+        f"<rect x='262' y='268' width='116' height='168' rx='14' fill='{label_bg}' opacity='0.96'/>"
+        f"<rect x='274' y='282' width='92' height='3' rx='1.5' fill='{accent}' opacity='0.55'/>"
+        f"<text x='320' y='318' text-anchor='middle' font-family='Plus Jakarta Sans,Inter,Arial' "
+        f"font-size='15' font-weight='700' letter-spacing='1.5' fill='{ink}'>{brand_t.upper()}</text>"
+        f"<text x='320' y='352' text-anchor='middle' font-family='Plus Jakarta Sans,Inter,Arial' "
+        f"font-size='18' font-weight='700' fill='{ink}'>{ing_t}</text>"
+        f"<text x='320' y='382' text-anchor='middle' font-family='Inter,Arial' "
+        f"font-size='13' fill='{ink}' opacity='0.72'>{form_t}</text>"
+        f"<circle cx='320' cy='412' r='10' fill='none' stroke='{accent}' stroke-width='2' opacity='0.7'/>"
+        f"<circle cx='320' cy='412' r='3.5' fill='{accent}'/>"
+        f"</svg>"
+    )
+    return "data:image/svg+xml;charset=utf-8," + quote(markup, safe="")
+
+
+def has_real_product_image(url: str | None) -> bool:
+    if not url:
+        return False
+    cleaned = str(url).strip()
+    if not cleaned or "static.example" in cleaned:
+        return False
+    if cleaned.startswith("data:"):
+        return False
+    return cleaned.startswith(("http://", "https://"))
 
 def _icon(paths: str) -> str:
     return (
@@ -768,7 +863,10 @@ st.markdown(
     flex-direction: column;
   }
   .deal-img-wrap {
-    background: linear-gradient(160deg, #F3FAF6 0%, #EEF3F8 100%);
+    background-color: #F3FAF6;
+    background-repeat: no-repeat, no-repeat;
+    background-position: center, center;
+    background-size: contain, contain;
     aspect-ratio: 1 / 1;
     display: grid;
     place-items: center;
@@ -776,17 +874,7 @@ st.markdown(
     position: relative;
     padding: 0.85rem;
     box-sizing: border-box;
-  }
-  .deal-img-wrap img {
-    width: 100%;
-    max-width: 100%;
-    height: 100%;
-    max-height: 100%;
-    object-fit: contain;
-    object-position: center;
-    background: transparent;
-    display: block;
-    border-radius: 8px;
+    border-radius: 0;
   }
   .deal-body {
     padding: 0.85rem 0.9rem 1rem;
@@ -1215,17 +1303,35 @@ def selection_labels(selected_ids: list[str], other_text: str) -> list[str]:
     return labels
 
 
-def safe_image_url(url: str | None) -> str:
-    if not url:
-        return PLACEHOLDER_SVG
+def form_label_for(row: Recommendation) -> str:
+    parts: list[str] = []
+    if row.main_ingredient:
+        parts.append(str(row.main_ingredient))
+    # Prefer count / pack hint from raw title when present.
+    raw = (row.raw_title or row.product_name or "").lower()
+    m = re.search(r"(\d+)\s*(tablets?|capsules?|softgels?|gummies|ml|g)\b", raw)
+    if m:
+        parts.append(f"{m.group(1)} {m.group(2)}")
+    return " · ".join(parts) if parts else "Daily wellness"
+
+
+def bottle_uri_for(row: Recommendation) -> str:
+    return bottle_placeholder_data_uri(
+        row.brand,
+        row.main_ingredient or "Supplement",
+        form_label=form_label_for(row),
+    )
+
+
+def safe_image_url(url: str | None, *, fallback: str | None = None) -> str:
+    """Return a usable http(s) image URL, or a branded bottle SVG data URI."""
+    bottle = fallback or bottle_placeholder_data_uri("VitaMatch", "Daily Support")
+    if not has_real_product_image(url):
+        return bottle
     cleaned = str(url).strip()
-    if not cleaned or "static.example" in cleaned:
-        return PLACEHOLDER_SVG
     if cleaned.startswith("//"):
         return "https:" + cleaned
-    if cleaned.startswith(("http://", "https://", "data:")):
-        return cleaned
-    return PLACEHOLDER_SVG
+    return cleaned
 
 
 def toggle_symptom(symptom_id: str) -> None:
@@ -1475,7 +1581,9 @@ def render_deal_card(
     nearest: NearestStore | None = None,
 ) -> str:
     # Flat one-line HTML: Streamlit markdown treats indented blocks as code.
-    img = safe_image_url(row.image_url)
+    bottle = bottle_uri_for(row)
+    real_photo = has_real_product_image(row.image_url)
+    photo = safe_image_url(row.image_url, fallback=bottle) if real_photo else ""
     title = display_title(row)
     store = row.best_retailer or "Store"
     off = (
@@ -1506,9 +1614,21 @@ def render_deal_card(
         else '<span class="deal-cta" style="opacity:.5">Link unavailable</span>'
     )
     nearest_block = nearest_store_html(nearest, store)
+    # CSS layered backgrounds: real photo on top, branded bottle underneath.
+    # If the remote photo 404s, the bottle remains — never a "No image" box.
+    # (Streamlit strips <img onerror>, so we avoid <img> for deal media.)
+    layers = (
+        f"url('{img_src_attr(photo)}'), url('{img_src_attr(bottle)}')"
+        if photo
+        else f"url('{img_src_attr(bottle)}')"
+    )
+    media = (
+        f'<div class="deal-img-wrap" role="img" aria-label="{esc(title)}" '
+        f'style="background-image:{layers};"></div>'
+    )
     return (
         '<article class="deal-card">'
-        f'<div class="deal-img-wrap"><img src="{img_src_attr(img)}" alt="{esc(title)}" loading="lazy" /></div>'
+        f"{media}"
         '<div class="deal-body">'
         f'<div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;">'
         f'<span class="{rank_cls}">{rank_label}</span>'
@@ -1615,7 +1735,17 @@ def render_recommend_step() -> None:
         st.error(f"Could not load recommendations: {exc}")
         rows = []
 
-    rows = sorted(rows, key=lambda r: (r.sale_price, -(r.discount_pct or 0), r.brand))
+    # Prefer real product photos when price (and score) are otherwise comparable.
+    rows = sorted(
+        rows,
+        key=lambda r: (
+            r.sale_price,
+            0 if has_real_product_image(r.image_url) else 1,
+            -(r.discount_pct or 0),
+            -float(r.score or 0),
+            r.brand or "",
+        ),
+    )
     rows = rows[: int(limit)]
 
     # Cache nearest store per retailer for this origin.

@@ -183,16 +183,26 @@ def load_catalog(db_path: Path = DB_PATH) -> list[dict[str, Any]]:
         if sale is None:
             continue
         current = best.get(pid)
-        if current is None or sale < current["sale_price"]:
+        image_url = clean(row["image_url"]) or None
+        if image_url and "static.example" in image_url:
+            image_url = None
+        has_photo = bool(image_url and image_url.startswith(("http://", "https://")))
+        current_photo = bool(
+            current
+            and current.get("image_url")
+            and str(current["image_url"]).startswith(("http://", "https://"))
+        )
+        # Prefer cheaper; at the same price prefer a real product photo.
+        take = current is None or sale < current["sale_price"] or (
+            sale == current["sale_price"] and has_photo and not current_photo
+        )
+        if take:
             discount = to_float(row["discount_pct"])
             regular = to_float(row["regular_price"])
             if discount is None and regular and regular > 0 and sale < regular:
                 discount = round((1 - sale / regular) * 100, 2)
             total_count = to_int(row["total_count"])
             dose_amount = to_float(row["dose_amount"])
-            image_url = clean(row["image_url"]) or None
-            if image_url and "static.example" in image_url:
-                image_url = None
             best[pid] = {
                 "product_id": pid,
                 "brand": clean(row["brand"]),
@@ -466,7 +476,20 @@ def recommend_supplements(
             )
         )
 
-    ranked.sort(key=lambda r: (-r.score, r.sale_price, r.brand, r.product_name))
+    def _has_photo(rec: Recommendation) -> bool:
+        url = (rec.image_url or "").strip()
+        return bool(url) and "static.example" not in url and url.startswith(("http://", "https://"))
+
+    # Prefer real photos when score and price are otherwise equal.
+    ranked.sort(
+        key=lambda r: (
+            -r.score,
+            r.sale_price,
+            0 if _has_photo(r) else 1,
+            r.brand,
+            r.product_name,
+        )
+    )
     return ranked[: max(1, limit)]
 
 

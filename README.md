@@ -25,6 +25,15 @@ Open [http://localhost:8501](http://localhost:8501).
 
 Deal recommendations need scraped/normalized data in `vitamatch.db`. Without it, Steps 1–2 still work; Step 3 shows an empty-state message.
 
+Fill missing product photos (DB cross-match + curated CDN URLs):
+
+```bash
+cd vitamatch-week1
+python3 enrich_images.py
+```
+
+Cards without a usable `image_url` render a branded supplement-bottle SVG (never a “No image” box).
+
 ## Layout notes
 
 - UI copy is English only
