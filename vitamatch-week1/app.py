@@ -11,6 +11,7 @@ from typing import Any
 from urllib.parse import quote
 
 import streamlit as st
+import streamlit.components.v1 as components
 
 from database import DB_PATH, get_connection, init_db
 from recommend import Recommendation, load_catalog, recommend_supplements
@@ -556,22 +557,35 @@ st.markdown(
     font-weight: 400;
     letter-spacing: -0.01em;
   }
-  .choice-tile {
+  .choice-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.75rem !important;
+    margin: 0 0 0.35rem;
+  }
+  a.choice-tile {
     display: block;
+    text-decoration: none !important;
+    color: inherit !important;
     background: #FFFFFF;
     border: 1px solid #E5E7EB;
     border-radius: 14px;
     padding: 1.05rem 1.1rem 1.15rem;
     min-height: 108px;
     box-sizing: border-box;
-    transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
+    transition: border-color .15s ease, background .15s ease, box-shadow .15s ease, transform .15s ease;
+    cursor: pointer;
   }
-  .choice-tile.on {
+  a.choice-tile:hover {
+    border-color: #A7F3D0;
+    transform: translateY(-1px);
+  }
+  a.choice-tile.on {
     background: #ECFDF5;
     border-color: #059669;
     box-shadow: 0 0 0 1px #059669 inset;
   }
-  .choice-tile.on .choice-title { color: #064E3B; }
+  a.choice-tile.on .choice-title { color: #064E3B; }
   .choice-top {
     display: flex;
     align-items: center;
@@ -590,7 +604,7 @@ st.markdown(
     color: #6B7280;
     white-space: nowrap;
   }
-  .choice-tile.on .choice-tag { color: #059669; }
+  a.choice-tile.on .choice-tag { color: #059669; }
   .choice-title {
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
     font-size: 0.95rem;
@@ -600,49 +614,10 @@ st.markdown(
     line-height: 1.35;
     margin: 0;
   }
-  /*
-    Streamlit cannot nest widgets inside markdown, so the hit-target button is the
-    next sibling element-container. Pull it up over the tile and hide its chrome.
-  */
-  div[data-testid="column"] div[data-testid="element-container"]:has(.choice-tile) {
-    margin-bottom: 0 !important;
-  }
-  div[data-testid="column"] div[data-testid="element-container"]:has(.choice-tile)
-    + div[data-testid="element-container"] {
-    margin-top: -108px !important;
-    margin-bottom: 0.85rem !important;
-    height: 108px !important;
-    position: relative;
-    z-index: 5;
-  }
-  div[data-testid="column"] div[data-testid="element-container"]:has(.choice-tile)
-    + div[data-testid="element-container"] div.stButton {
-    height: 108px !important;
-  }
-  div[data-testid="column"] div[data-testid="element-container"]:has(.choice-tile)
-    + div[data-testid="element-container"] div.stButton > button {
-    min-height: 108px !important;
-    height: 108px !important;
-    opacity: 0 !important;
-    border: 0 !important;
-    background: transparent !important;
-    box-shadow: none !important;
-    color: transparent !important;
-    cursor: pointer !important;
-  }
   @media (max-width: 560px) {
-    .choice-tile { min-height: 96px; padding: 0.85rem 0.9rem; }
+    .choice-grid { gap: 0.55rem !important; }
+    a.choice-tile { min-height: 96px; padding: 0.85rem 0.9rem; }
     .choice-title { font-size: 0.86rem; }
-    div[data-testid="column"] div[data-testid="element-container"]:has(.choice-tile)
-      + div[data-testid="element-container"],
-    div[data-testid="column"] div[data-testid="element-container"]:has(.choice-tile)
-      + div[data-testid="element-container"] div.stButton,
-    div[data-testid="column"] div[data-testid="element-container"]:has(.choice-tile)
-      + div[data-testid="element-container"] div.stButton > button {
-      margin-top: -96px !important;
-      height: 96px !important;
-      min-height: 96px !important;
-    }
   }
   .selected-bar {
     display: flex;
@@ -1193,37 +1168,91 @@ def toggle_symptom(symptom_id: str) -> None:
     st.session_state.selected_symptoms = selected
 
 
+def consume_symptom_toggle() -> bool:
+    """Apply ?sym= tile clicks. Returns True if a rerun was triggered."""
+    if "sym" not in st.query_params:
+        return False
+    raw = st.query_params.get("sym")
+    sid = raw[0] if isinstance(raw, list) else str(raw)
+    valid = {s["id"] for s in SYMPTOMS} | {OTHER_ID}
+    if sid in valid:
+        toggle_symptom(sid)
+    try:
+        del st.query_params["sym"]
+    except Exception:
+        st.query_params.clear()
+    return True
+
+
 def render_choice_grid() -> None:
-    """True 2-column tile grid; tiles themselves toggle (no Select buttons)."""
+    """Strict CSS 2-col grid; each tile is a parent-navigating link (no Select buttons)."""
     options = list(SYMPTOMS) + [
         {"id": OTHER_ID, "icon": ICON_OTHER, "tag": "Custom", "title": "Other"},
     ]
     selected = set(st.session_state.selected_symptoms)
-    # Three rows × two columns keeps a strict 2-col grid (never a single stack).
-    for row_start in range(0, len(options), 2):
-        cols = st.columns(2, gap="medium")
-        row_items = options[row_start : row_start + 2]
-        for col, item in zip(cols, row_items):
-            is_on = item["id"] in selected
-            with col:
-                st.markdown(
-                    (
-                        f'<div class="choice-tile {"on" if is_on else ""}">'
-                        f'<div class="choice-top">{item["icon"]}'
-                        f'<span class="choice-tag">{esc(item["tag"])}</span></div>'
-                        f'<p class="choice-title">{esc(item["title"])}</p>'
-                        "</div>"
-                    ),
-                    unsafe_allow_html=True,
-                )
-                # Invisible sibling hit-target (styled via :has(.choice-tile) + sibling CSS).
-                if st.button(
-                    item["title"],
-                    key=f"opt_{item['id']}",
-                    use_container_width=True,
-                ):
-                    toggle_symptom(item["id"])
-                    st.rerun()
+    tiles: list[str] = []
+    for item in options:
+        is_on = item["id"] in selected
+        # target=_parent so the Streamlit app (not the component iframe) receives ?sym=
+        tiles.append(
+            f'<a class="choice-tile {"on" if is_on else ""}" href="?sym={esc(item["id"])}" target="_parent">'
+            f'<div class="choice-top">{item["icon"]}'
+            f'<span class="choice-tag">{esc(item["tag"])}</span></div>'
+            f'<p class="choice-title">{esc(item["title"])}</p>'
+            "</a>"
+        )
+    # Render inside a component so anchors are not stripped by markdown sanitization.
+    components.html(
+        f"""<!DOCTYPE html>
+<html><head><meta charset="utf-8"/>
+<style>
+  html, body {{
+    margin: 0; padding: 0; background: transparent;
+    font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  }}
+  .choice-grid {{
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }}
+  a.choice-tile {{
+    display: block;
+    text-decoration: none;
+    color: inherit;
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 14px;
+    padding: 1.05rem 1.1rem 1.15rem;
+    min-height: 108px;
+    box-sizing: border-box;
+    transition: border-color .15s ease, background .15s ease, box-shadow .15s ease, transform .15s ease;
+    cursor: pointer;
+  }}
+  a.choice-tile:hover {{ border-color: #A7F3D0; transform: translateY(-1px); }}
+  a.choice-tile.on {{
+    background: #ECFDF5;
+    border-color: #059669;
+    box-shadow: 0 0 0 1px #059669 inset;
+  }}
+  a.choice-tile.on .choice-title {{ color: #064E3B; }}
+  .choice-top {{ display: flex; align-items: center; gap: 0.55rem; margin-bottom: 0.45rem; }}
+  .tile-icon {{ color: #064E3B; flex-shrink: 0; }}
+  .choice-tag {{
+    font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em;
+    text-transform: uppercase; color: #6B7280; white-space: nowrap;
+  }}
+  a.choice-tile.on .choice-tag {{ color: #059669; }}
+  .choice-title {{
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-size: 0.95rem; font-weight: 700; letter-spacing: -0.025em;
+    color: #111827; line-height: 1.35; margin: 0;
+  }}
+</style></head><body>
+<div class="choice-grid">{"".join(tiles)}</div>
+</body></html>""",
+        height=360,
+        scrolling=False,
+    )
 
 
 def render_symptom_step() -> None:
@@ -1626,6 +1655,10 @@ def render_recommend_step() -> None:
 
 def main() -> None:
     init_state()
+    # Tile clicks arrive as ?sym=<id> before any step UI renders.
+    if int(st.session_state.flow_step) <= 1 and consume_symptom_toggle():
+        st.rerun()
+
     render_brand_header()
     step = int(st.session_state.flow_step)
     render_progress(step)
