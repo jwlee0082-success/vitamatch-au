@@ -236,32 +236,33 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-CAPSULE_LOGO_SVG = """
-<svg class="vm-logo" width="40" height="40" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <defs>
-    <linearGradient id="capLeft" x1="8" y1="12" x2="34" y2="52" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#34D399"/>
-      <stop offset="1" stop-color="#10B981"/>
-    </linearGradient>
-    <linearGradient id="capRight" x1="28" y1="8" x2="56" y2="48" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#ECFDF5"/>
-      <stop offset="0.45" stop-color="#A7F3D0"/>
-      <stop offset="1" stop-color="#6EE7B7"/>
-    </linearGradient>
-    <linearGradient id="capShine" x1="18" y1="14" x2="28" y2="36" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#FFFFFF" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
-    </linearGradient>
-  </defs>
-  <g transform="rotate(-32 32 32)">
-    <rect x="14" y="18" width="36" height="28" rx="14" fill="#059669" opacity="0.12"/>
-    <path d="M14 32c0-7.732 6.268-14 14-14h0c7.732 0 14 6.268 14 14v0c0 7.732-6.268 14-14 14h0C20.268 46 14 39.732 14 32z" fill="url(#capLeft)" stroke="#059669" stroke-opacity="0.25" stroke-width="1"/>
-    <path d="M28 18h8c7.732 0 14 6.268 14 14v0c0 7.732-6.268 14-14 14h-8V18z" fill="url(#capRight)" stroke="#6EE7B7" stroke-opacity="0.8" stroke-width="1"/>
-    <path d="M20 22c2.2-3.4 5.6-5.2 8.8-5.2 1.4 0 2.4.2 3.4.6-4.2 1-7.4 4.2-8.8 8.4-.8 2.4-1 4.4-.8 6.2-2.2-2.6-3-5.8-2.6-9.999z" fill="url(#capShine)"/>
-    <circle cx="40.5" cy="26.5" r="2.2" fill="#FFFFFF" fill-opacity="0.55"/>
-  </g>
-</svg>
-"""
+CAPSULE_LOGO_SVG = (
+    '<svg class="vm-logo" width="40" height="40" viewBox="0 0 64 64" fill="none" '
+    'xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
+    '<defs>'
+    '<linearGradient id="capLeft" x1="8" y1="12" x2="34" y2="52" gradientUnits="userSpaceOnUse">'
+    '<stop stop-color="#34D399"/><stop offset="1" stop-color="#10B981"/>'
+    '</linearGradient>'
+    '<linearGradient id="capRight" x1="28" y1="8" x2="56" y2="48" gradientUnits="userSpaceOnUse">'
+    '<stop stop-color="#ECFDF5"/><stop offset="0.45" stop-color="#A7F3D0"/>'
+    '<stop offset="1" stop-color="#6EE7B7"/>'
+    '</linearGradient>'
+    '<linearGradient id="capShine" x1="18" y1="14" x2="28" y2="36" gradientUnits="userSpaceOnUse">'
+    '<stop stop-color="#FFFFFF" stop-opacity="0.55"/>'
+    '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>'
+    '</linearGradient>'
+    '</defs>'
+    '<g transform="rotate(-32 32 32)">'
+    '<rect x="14" y="18" width="36" height="28" rx="14" fill="#059669" opacity="0.12"/>'
+    '<path d="M14 32c0-7.732 6.268-14 14-14h0c7.732 0 14 6.268 14 14v0c0 7.732-6.268 14-14 14h0C20.268 46 14 39.732 14 32z" '
+    'fill="url(#capLeft)" stroke="#059669" stroke-opacity="0.25" stroke-width="1"/>'
+    '<path d="M28 18h8c7.732 0 14 6.268 14 14v0c0 7.732-6.268 14-14 14h-8V18z" '
+    'fill="url(#capRight)" stroke="#6EE7B7" stroke-opacity="0.8" stroke-width="1"/>'
+    '<path d="M20 22c2.2-3.4 5.6-5.2 8.8-5.2 1.4 0 2.4.2 3.4.6-4.2 1-7.4 4.2-8.8 8.4-.8 2.4-1 4.4-.8 6.2-2.2-2.6-3-5.8-2.6-9.999z" '
+    'fill="url(#capShine)"/>'
+    '<circle cx="40.5" cy="26.5" r="2.2" fill="#FFFFFF" fill-opacity="0.55"/>'
+    '</g></svg>'
+)
 
 st.markdown(
     """
@@ -610,21 +611,20 @@ def db_ready() -> bool:
 
 
 def render_brand_header() -> None:
-    st.markdown(
-        f"""
-        <div class="vm-header">
-          {CAPSULE_LOGO_SVG}
-          <div class="vm-wordmark">
-            <div class="vm-title-row">
-              <h1 class="vm-name">VitaMatch</h1>
-              <span class="vm-au">AU</span>
-            </div>
-            <p class="vm-tagline">Smart supplement guide &amp; lowest AU prices</p>
-          </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    # Keep header HTML on one unindented line so Streamlit markdown
+    # does not treat indented markup as a fenced code block.
+    header = (
+        '<div class="vm-header">'
+        f"{CAPSULE_LOGO_SVG}"
+        '<div class="vm-wordmark">'
+        '<div class="vm-title-row">'
+        '<h1 class="vm-name">VitaMatch</h1>'
+        '<span class="vm-au">AU</span>'
+        "</div>"
+        '<p class="vm-tagline">Smart supplement guide &amp; lowest AU prices</p>'
+        "</div></div>"
     )
+    st.markdown(header, unsafe_allow_html=True)
 
 
 def render_progress(step: int) -> None:
@@ -636,8 +636,11 @@ def render_progress(step: int) -> None:
             cls += " active"
         elif i < step:
             cls += " done"
-        pills.append(f'<div class="{cls}">{label}</div>')
-    st.markdown(f'<div class="progress">{"".join(pills)}</div>', unsafe_allow_html=True)
+        pills.append(f'<div class="{cls}">{html.escape(label)}</div>')
+    st.markdown(
+        f'<div class="progress">{"".join(pills)}</div>',
+        unsafe_allow_html=True,
+    )
 
 
 def symptom_by_id(symptom_id: str) -> dict[str, Any] | None:
