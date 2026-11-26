@@ -50,7 +50,17 @@ CREATE TABLE IF NOT EXISTS click_logs (
     product_name  TEXT,
     retailer      TEXT,
     sale_price    REAL,
-    flow_type     TEXT
+    flow_type     TEXT,
+    session_id    TEXT
+);
+"""
+
+# Anonymous session Vision counters only — never stores name/email/account PII.
+SESSION_SCAN_USAGE_DDL = """
+CREATE TABLE IF NOT EXISTS session_scan_usage (
+    session_id    TEXT PRIMARY KEY,
+    call_count    INTEGER DEFAULT 0,
+    updated_at    TEXT
 );
 """
 
@@ -104,6 +114,7 @@ TABLE_COLUMNS: dict[str, list[str]] = {
         "retailer",
         "sale_price",
         "flow_type",
+        "session_id",
     ],
     "scan_cache": [
         "image_sha256",
@@ -111,6 +122,11 @@ TABLE_COLUMNS: dict[str, list[str]] = {
         "created_at",
         "hit_count",
         "last_hit_at",
+    ],
+    "session_scan_usage": [
+        "session_id",
+        "call_count",
+        "updated_at",
     ],
 }
 
@@ -128,7 +144,11 @@ def _ensure_column(conn: sqlite3.Connection, table: str, column: str, ddl_type: 
 
 
 def init_db(db_path: Path = DB_PATH) -> Path:
-    """Create/migrate products_master, weekly_deals, click_logs, scan_cache."""
+    """Create/migrate products_master, weekly_deals, click_logs, scan_cache.
+
+    click_logs.session_id and session_scan_usage store only anonymous UUIDs —
+    never names, emails, or account identifiers.
+    """
     db_path.parent.mkdir(parents=True, exist_ok=True)
     with get_connection(db_path) as conn:
         conn.execute(PRODUCTS_MASTER_DDL)
@@ -136,7 +156,9 @@ def init_db(db_path: Path = DB_PATH) -> Path:
         conn.execute(CLICK_LOGS_DDL)
         conn.execute(SCAN_CACHE_DDL)
         conn.execute(SCAN_USAGE_DDL)
+        conn.execute(SESSION_SCAN_USAGE_DDL)
         _ensure_column(conn, "weekly_deals", "affiliate_url", "TEXT")
+        _ensure_column(conn, "click_logs", "session_id", "TEXT")
         conn.commit()
     return db_path
 
@@ -266,8 +288,9 @@ def main() -> None:
     print(f"Success: created/migrated tables in {path}")
     print("  - products_master")
     print("  - weekly_deals (+ affiliate_url)")
-    print("  - click_logs")
+    print("  - click_logs (+ anonymous session_id)")
     print("  - scan_cache")
+    print("  - session_scan_usage (anonymous Vision counters)")
 
     if args.export_csv:
         exported = export_all_to_csv(db_path=args.db)

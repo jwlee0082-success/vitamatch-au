@@ -1,4 +1,8 @@
-"""Affiliate URL builder + click logging for VitaMatch AU deals."""
+"""Affiliate URL builder + click logging for VitaMatch AU deals.
+
+Click logs store only product/retailer/price metadata plus an anonymous
+session_id (UUID). No name, email, or account data is collected.
+"""
 
 from __future__ import annotations
 
@@ -50,16 +54,23 @@ def log_click(
     retailer: str | None,
     sale_price: float | None,
     flow_type: str,
+    session_id: str | None = None,
     db_path: Path = DB_PATH,
 ) -> int:
-    """Insert a click_logs row. Returns new row id (0 on failure)."""
+    """Insert a click_logs row keyed by anonymous session_id (no PII).
+
+    Returns new row id (0 on failure).
+    """
     init_db(db_path)
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    anon = (session_id or "").strip() or None
     with get_connection(db_path) as conn:
         cur = conn.execute(
             """
-            INSERT INTO click_logs (clicked_at, product_name, retailer, sale_price, flow_type)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO click_logs (
+                clicked_at, product_name, retailer, sale_price, flow_type, session_id
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
             """,
             (
                 now,
@@ -67,6 +78,7 @@ def log_click(
                 (retailer or "")[:120] or None,
                 float(sale_price) if sale_price is not None else None,
                 (flow_type or "guide")[:64],
+                (anon[:64] if anon else None),
             ),
         )
         conn.commit()

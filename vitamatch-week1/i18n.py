@@ -111,6 +111,38 @@ UI: dict[str, dict[str, str]] = {
         "zh": "非医疗建议。开始补充前请咨询合格医师，尤其是怀孕、服药或患有慢性病时。",
         "en": "Not medical advice. Speak with a qualified clinician before starting supplements, especially if you are pregnant, taking medication, or managing a condition.",
     },
+    "privacy_summary": {
+        "zh": "无需登录 · 不收集个人身份信息。仅作信息参考与比价/门店导航，不构成医疗建议；服用前请核对标签并咨询专业人士。部分链接为联盟推广链接，不额外增加购买价格。",
+        "en": "No account required · No personal data collected. For general information and price/store comparison only—not medical advice. Check labels and consult a healthcare professional. Affiliate links may earn a commission at no extra cost to you.",
+    },
+    "privacy_expander_title": {
+        "zh": "隐私与免责声明",
+        "en": "Privacy & Disclaimer",
+    },
+    "privacy_anon_title": {
+        "zh": "匿名会话（Anonymous Session）",
+        "en": "Anonymous Session",
+    },
+    "privacy_anon_body": {
+        "zh": "本应用无需登录。我们仅生成随机 UUID 会话标识（session_id），用于限制扫描次数与记录联盟点击，不收集姓名、邮箱、账号或其他可识别个人身份的信息。",
+        "en": "No login is required. We only create a random UUID session_id to enforce scan limits and log affiliate clicks—never your name, email, account, or other personally identifiable information.",
+    },
+    "privacy_health_title": {
+        "zh": "健康信息免责（Health Disclaimer）",
+        "en": "Health Disclaimer",
+    },
+    "privacy_health_body": {
+        "zh": "内容仅供一般信息与比价/门店导航参考，不构成诊断、处方或医疗建议。服用任何保健品前请核对标签，并咨询合格医疗专业人士，尤其是在怀孕、服药或有慢性病时。",
+        "en": "Content is for general information and price/store comparison only—not diagnosis, prescription, or medical advice. Check labels and consult a qualified healthcare professional before use, especially if pregnant, on medication, or managing a condition.",
+    },
+    "privacy_affiliate_title": {
+        "zh": "联盟链接说明（Affiliate Disclosure）",
+        "en": "Affiliate Disclosure",
+    },
+    "privacy_affiliate_body": {
+        "zh": "部分“查看优惠 / 购买”链接为联盟推广链接。您点击后我们可能获得佣金，不会额外增加您的购买价格。价格以零售商页面最终显示为准。",
+        "en": "Some View Deal / buy links are affiliate partner links. We may earn a commission if you click through, at no extra cost to you. Final prices are always those shown on the retailer’s page.",
+    },
     # Scan mode
     "scan_title": {"zh": "拍照识保健品", "en": "Scan Bottle"},
     "scan_blurb": {

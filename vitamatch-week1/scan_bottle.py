@@ -1,4 +1,8 @@
-"""Bottle scan / Vision analysis with offline demo fallback + gift dosage guides."""
+"""Bottle scan / Vision analysis with offline demo fallback + gift dosage guides.
+
+Vision session limits are keyed by an anonymous UUID session_id only.
+No name, email, or account identifiers are collected or stored.
+"""
 
 from __future__ import annotations
 
@@ -405,8 +409,50 @@ def bump_daily_vision_count() -> int:
         return int(row["call_count"] if row else 1)
 
 
-def assert_vision_budget(session_calls: int) -> None:
-    if session_calls >= session_scan_limit():
+def session_vision_count(session_id: str) -> int:
+    """Anonymous session Vision call count — keyed only by UUID session_id."""
+    anon = (session_id or "").strip()
+    if not anon:
+        return 0
+    init_db(DB_PATH)
+    with get_connection(DB_PATH) as conn:
+        row = conn.execute(
+            "SELECT call_count FROM session_scan_usage WHERE session_id = ?",
+            (anon[:64],),
+        ).fetchone()
+        return int(row["call_count"] if row else 0)
+
+
+def bump_session_vision_count(session_id: str) -> int:
+    """Increment anonymous session Vision counter (no PII)."""
+    anon = (session_id or "").strip()
+    if not anon:
+        return 0
+    init_db(DB_PATH)
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    key = anon[:64]
+    with get_connection(DB_PATH) as conn:
+        conn.execute(
+            """
+            INSERT INTO session_scan_usage (session_id, call_count, updated_at)
+            VALUES (?, 1, ?)
+            ON CONFLICT(session_id) DO UPDATE SET
+                call_count = call_count + 1,
+                updated_at = excluded.updated_at
+            """,
+            (key, now),
+        )
+        conn.commit()
+        row = conn.execute(
+            "SELECT call_count FROM session_scan_usage WHERE session_id = ?",
+            (key,),
+        ).fetchone()
+        return int(row["call_count"] if row else 1)
+
+
+def assert_vision_budget(session_id: str) -> None:
+    """Enforce session + daily Vision caps for an anonymous session_id."""
+    if session_vision_count(session_id) >= session_scan_limit():
         raise VisionLimitError(
             "session_limit",
             f"Session Vision limit reached ({session_scan_limit()}). Use a sample scan or text search.",
@@ -507,14 +553,18 @@ def analyze_bottle_image(
     image_bytes: bytes,
     mime: str = "image/jpeg",
     *,
-    session_calls: int = 0,
+    session_id: str = "",
+    session_calls: int | None = None,
 ) -> BottleScan | None:
     """
     Cost-controlled Vision path:
     1) size gate + resize/compress
     2) SHA-256 cache hit → no API
-    3) session/daily rate limits
+    3) anonymous session_id + daily rate limits
     4) gemini-2.5-flash / gpt-4o-mini only
+
+    session_calls is accepted only for backward compatibility; limits are
+    enforced via anonymous session_id counters when provided.
     """
     prepared, prep_mime = prepare_vision_image(image_bytes)
     digest = sha256_bytes(prepared)
@@ -522,11 +572,26 @@ def analyze_bottle_image(
     if cached is not None:
         return cached
 
-    assert_vision_budget(session_calls)
+    anon = (session_id or "").strip()
+    if anon:
+        assert_vision_budget(anon)
+    elif session_calls is not None and session_calls >= session_scan_limit():
+        raise VisionLimitError(
+            "session_limit",
+            f"Session Vision limit reached ({session_scan_limit()}). Use a sample scan or text search.",
+        )
+    elif daily_vision_count() >= daily_scan_limit():
+        raise VisionLimitError(
+            "daily_limit",
+            f"Daily Vision limit reached ({daily_scan_limit()}). Use a sample scan or text search.",
+        )
+
     scan = analyze_with_gemini(prepared, prep_mime) or analyze_with_openai(prepared, prep_mime)
     if scan is None:
         return None
     bump_daily_vision_count()
+    if anon:
+        bump_session_vision_count(anon)
     cache_put(digest, scan)
     return scan
 

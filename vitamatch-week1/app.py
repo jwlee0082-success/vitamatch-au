@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""VitaMatch AU — bilingual Symptoms guide + Scan Bottle gift helper."""
+"""VitaMatch AU — bilingual Symptoms guide + Scan Bottle gift helper.
+
+Runs without login. An anonymous UUID session_id (st.session_state["anon_session_id"])
+is used only for Vision rate limits and affiliate click_logs — never name/email/account PII.
+"""
 
 from __future__ import annotations
 
@@ -8,6 +12,7 @@ import os
 import re
 import sqlite3
 import time
+import uuid
 from typing import Any
 from urllib.parse import quote
 
@@ -1233,6 +1238,54 @@ st.markdown(
     font-weight: 400;
     line-height: 1.55;
   }
+  .privacy-bar {
+    margin-top: 1.75rem;
+    padding: 0.95rem 0 0.35rem;
+    border-top: 1px solid #E5E7EB;
+    background: transparent;
+  }
+  .privacy-summary {
+    margin: 0;
+    color: #6B7280;
+    font-family: 'Inter', 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.74rem;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+    line-height: 1.55;
+  }
+  div[data-testid="stVerticalBlock"]:has(.privacy-bar)
+    > div[data-testid="stElementContainer"]:has([data-testid="stExpander"]) {
+    margin-top: 0.45rem !important;
+  }
+  div[data-testid="stVerticalBlock"]:has(.privacy-bar) [data-testid="stExpander"] {
+    border: 1px solid #E5E7EB !important;
+    border-radius: 12px !important;
+    background: #FFFFFF !important;
+    overflow: hidden;
+  }
+  div[data-testid="stVerticalBlock"]:has(.privacy-bar) [data-testid="stExpander"] details {
+    border: none !important;
+  }
+  .privacy-detail-block {
+    margin: 0 0 0.75rem;
+  }
+  .privacy-detail-block:last-child {
+    margin-bottom: 0.15rem;
+  }
+  .privacy-detail-block h4 {
+    margin: 0 0 0.2rem;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: #111827;
+  }
+  .privacy-detail-block p {
+    margin: 0;
+    color: #6B7280;
+    font-size: 0.74rem;
+    line-height: 1.55;
+  }
   .cta-row { margin-top: 0.85rem; }
 
   div.stButton > button {
@@ -1292,6 +1345,20 @@ def esc(value: Any) -> str:
     return html.escape("" if value is None else str(value))
 
 
+def ensure_anon_session_id() -> str:
+    """Return anonymous UUID session_id — no login, no personal identifiers.
+
+    Used consistently for Vision session limits and affiliate click_logs.
+    Never stores name, email, or account information.
+    """
+    existing = st.session_state.get("anon_session_id")
+    if isinstance(existing, str) and existing.strip():
+        return existing.strip()
+    anon = str(uuid.uuid4())
+    st.session_state["anon_session_id"] = anon
+    return anon
+
+
 def init_state() -> None:
     defaults = {
         "flow_step": 1,
@@ -1307,12 +1374,13 @@ def init_state() -> None:
         "app_mode": "guide",  # guide | scan
         "scan_result": None,
         "scan_query": "",
-        "vision_session_calls": 0,
         "deal_flow_type": "guide",
     }
     for key, value in defaults.items():
         if key not in st.session_state:
             st.session_state[key] = value
+    # Anonymous non-identifying session (UUID). No PII collected.
+    ensure_anon_session_id()
     # Ensure typed_keys is a set after Streamlit serialization quirks
     if not isinstance(st.session_state.typed_keys, set):
         st.session_state.typed_keys = set(st.session_state.typed_keys or [])
@@ -2008,11 +2076,13 @@ def render_tracked_deal_button(
         return
     btn_label = label or t("view_deal", lang)
     if st.button(btn_label, key=key, use_container_width=True, type="primary"):
+        # Anonymous session_id only — no name/email/account PII.
         log_click(
             product_name=str(meta["product_name"]),
             retailer=meta.get("retailer"),
             sale_price=meta.get("sale_price"),
             flow_type=flow_type,
+            session_id=ensure_anon_session_id(),
         )
         st.session_state[f"aff_open_{key}"] = url
     open_url = st.session_state.get(f"aff_open_{key}")
@@ -2271,17 +2341,14 @@ def render_scan_mode() -> None:
         elif has_key:
             try:
                 with st.spinner(t("scan_analyzing", lang)):
-                    session_calls = int(st.session_state.get("vision_session_calls") or 0)
+                    # Rate limits keyed by anonymous UUID session_id (no PII).
                     scan = analyze_bottle_image(
                         raw,
                         mime=mime,
-                        session_calls=session_calls,
+                        session_id=ensure_anon_session_id(),
                     )
-                if scan is not None:
-                    if scan.source == "cache":
-                        st.caption(t("vision_cache_hit", lang))
-                    else:
-                        st.session_state.vision_session_calls = session_calls + 1
+                if scan is not None and scan.source == "cache":
+                    st.caption(t("vision_cache_hit", lang))
             except VisionLimitError as err:
                 if err.code == "file_too_large":
                     st.warning(t("vision_too_large", lang))
@@ -2334,6 +2401,31 @@ def render_scan_mode() -> None:
         render_scan_result(scan)
 
 
+def render_privacy_footer() -> None:
+    """Slim bilingual privacy / health / affiliate disclosure bar (no PII collected)."""
+    lang = current_lang()
+    st.markdown(
+        f'<div class="privacy-bar"><p class="privacy-summary">{esc(t("privacy_summary", lang))}</p></div>',
+        unsafe_allow_html=True,
+    )
+    with st.expander(t("privacy_expander_title", lang), expanded=False):
+        st.markdown(
+            '<div class="privacy-detail-block">'
+            f"<h4>{esc(t('privacy_anon_title', lang))}</h4>"
+            f"<p>{esc(t('privacy_anon_body', lang))}</p>"
+            "</div>"
+            '<div class="privacy-detail-block">'
+            f"<h4>{esc(t('privacy_health_title', lang))}</h4>"
+            f"<p>{esc(t('privacy_health_body', lang))}</p>"
+            "</div>"
+            '<div class="privacy-detail-block">'
+            f"<h4>{esc(t('privacy_affiliate_title', lang))}</h4>"
+            f"<p>{esc(t('privacy_affiliate_body', lang))}</p>"
+            "</div>",
+            unsafe_allow_html=True,
+        )
+
+
 def main() -> None:
     init_state()
     render_brand_header()
@@ -2350,10 +2442,7 @@ def main() -> None:
         else:
             render_recommend_step()
 
-    st.markdown(
-        f'<p class="disclaimer">{esc(t("disclaimer", current_lang()))}</p>',
-        unsafe_allow_html=True,
-    )
+    render_privacy_footer()
 
 
 if __name__ == "__main__":
