@@ -556,22 +556,15 @@ st.markdown(
     font-weight: 400;
     letter-spacing: -0.01em;
   }
-  .choice-grid {
-    display: grid !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 0.75rem !important;
-    margin: 0 0 0.85rem;
-  }
   .choice-tile {
     display: block;
     background: #FFFFFF;
     border: 1px solid #E5E7EB;
     border-radius: 14px;
     padding: 1.05rem 1.1rem 1.15rem;
-    min-height: 102px;
+    min-height: 108px;
     box-sizing: border-box;
     transition: border-color .15s ease, background .15s ease, box-shadow .15s ease;
-    pointer-events: none;
   }
   .choice-tile.on {
     background: #ECFDF5;
@@ -595,6 +588,7 @@ st.markdown(
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: #6B7280;
+    white-space: nowrap;
   }
   .choice-tile.on .choice-tag { color: #059669; }
   .choice-title {
@@ -606,29 +600,48 @@ st.markdown(
     line-height: 1.35;
     margin: 0;
   }
-  /* Invisible hit-target over each visual tile — no separate Select label */
-  div[data-testid="column"] .tile-hit {
-    margin-top: -102px !important;
-    margin-bottom: 0.75rem !important;
-    position: relative;
-    z-index: 3;
+  /*
+    Streamlit cannot nest widgets inside markdown, so the hit-target button is the
+    next sibling element-container. Pull it up over the tile and hide its chrome.
+  */
+  div[data-testid="column"] div[data-testid="element-container"]:has(.choice-tile) {
+    margin-bottom: 0 !important;
   }
-  div[data-testid="column"] .tile-hit div.stButton > button {
-    min-height: 102px !important;
-    height: 102px !important;
+  div[data-testid="column"] div[data-testid="element-container"]:has(.choice-tile)
+    + div[data-testid="element-container"] {
+    margin-top: -108px !important;
+    margin-bottom: 0.85rem !important;
+    height: 108px !important;
+    position: relative;
+    z-index: 5;
+  }
+  div[data-testid="column"] div[data-testid="element-container"]:has(.choice-tile)
+    + div[data-testid="element-container"] div.stButton {
+    height: 108px !important;
+  }
+  div[data-testid="column"] div[data-testid="element-container"]:has(.choice-tile)
+    + div[data-testid="element-container"] div.stButton > button {
+    min-height: 108px !important;
+    height: 108px !important;
     opacity: 0 !important;
-    border: none !important;
+    border: 0 !important;
     background: transparent !important;
     box-shadow: none !important;
+    color: transparent !important;
     cursor: pointer !important;
   }
   @media (max-width: 560px) {
-    .choice-tile { min-height: 92px; padding: 0.85rem 0.9rem; }
+    .choice-tile { min-height: 96px; padding: 0.85rem 0.9rem; }
     .choice-title { font-size: 0.86rem; }
-    div[data-testid="column"] .tile-hit { margin-top: -92px !important; }
-    div[data-testid="column"] .tile-hit div.stButton > button {
-      min-height: 92px !important;
-      height: 92px !important;
+    div[data-testid="column"] div[data-testid="element-container"]:has(.choice-tile)
+      + div[data-testid="element-container"],
+    div[data-testid="column"] div[data-testid="element-container"]:has(.choice-tile)
+      + div[data-testid="element-container"] div.stButton,
+    div[data-testid="column"] div[data-testid="element-container"]:has(.choice-tile)
+      + div[data-testid="element-container"] div.stButton > button {
+      margin-top: -96px !important;
+      height: 96px !important;
+      min-height: 96px !important;
     }
   }
   .selected-bar {
@@ -660,12 +673,13 @@ st.markdown(
     margin: 0.7rem 0;
   }
   .solution-card .sol-kicker {
-    font-size: 0.68rem;
+    font-size: 0.7rem;
     font-weight: 700;
-    letter-spacing: 0.07em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: #059669;
     margin: 0 0 0.35rem;
+    white-space: nowrap;
   }
   .solution-card h3 {
     margin: 0 0 0.45rem;
@@ -830,9 +844,9 @@ st.markdown(
     border-radius: 12px;
   }
   .nearest-label {
-    font-size: 0.68rem;
+    font-size: 0.7rem;
     font-weight: 800;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
     color: #059669;
     margin: 0 0 0.2rem;
@@ -902,30 +916,10 @@ st.markdown(
   }
   div.stButton > button:disabled,
   div.stButton > button[disabled] {
-    background: #F3F4F6 !important;
-    border-color: #E5E7EB !important;
-    color: #9CA3AF !important;
+    background: #E5E7EB !important;
+    border-color: #D1D5DB !important;
+    color: #4B5563 !important;
     opacity: 1 !important;
-  }
-  /* Choice tiles: quiet secondary buttons under editorial headers */
-  div[data-testid="stHorizontalBlock"] div.stButton > button[kind="secondary"] {
-    border-radius: 12px !important;
-    min-height: 2.4rem !important;
-    background: #FFFFFF !important;
-    border: 1px solid #E5E7EB !important;
-    color: #111827 !important;
-    font-weight: 600 !important;
-    font-size: 0.84rem !important;
-    box-shadow: none !important;
-  }
-  div[data-testid="stHorizontalBlock"] div.stButton > button[kind="primary"] {
-    border-radius: 12px !important;
-    min-height: 2.4rem !important;
-    background: #064E3B !important;
-    border-color: #064E3B !important;
-    color: #FFFFFF !important;
-    font-weight: 650 !important;
-    font-size: 0.84rem !important;
   }
   div[data-testid="stHorizontalBlock"] {
     align-items: stretch !important;
@@ -939,11 +933,22 @@ st.markdown(
     border-radius: 12px !important;
     border-color: #E5E7EB !important;
     background: #FFFFFF !important;
+    box-shadow: none !important;
   }
   .stTextInput input:focus,
-  .stTextInput input:focus-visible {
+  .stTextInput input:focus-visible,
+  div[data-baseweb="input"] input:focus,
+  div[data-baseweb="input"]:focus-within {
     border-color: #059669 !important;
-    box-shadow: 0 0 0 2px rgba(5,150,105,0.18) !important;
+    box-shadow: 0 0 0 2px rgba(5,150,105,0.2) !important;
+    outline: none !important;
+  }
+  /* Suppress Streamlit/BaseWeb red focus ring */
+  div[data-baseweb="input"] {
+    border-color: #E5E7EB !important;
+  }
+  div[data-baseweb="input"]:focus-within {
+    border-color: #059669 !important;
   }
 </style>
 """,
@@ -1211,7 +1216,7 @@ def render_choice_grid() -> None:
                     ),
                     unsafe_allow_html=True,
                 )
-                st.markdown('<div class="tile-hit">', unsafe_allow_html=True)
+                # Invisible sibling hit-target (styled via :has(.choice-tile) + sibling CSS).
                 if st.button(
                     item["title"],
                     key=f"opt_{item['id']}",
@@ -1219,7 +1224,6 @@ def render_choice_grid() -> None:
                 ):
                     toggle_symptom(item["id"])
                     st.rerun()
-                st.markdown("</div>", unsafe_allow_html=True)
 
 
 def render_symptom_step() -> None:
@@ -1311,7 +1315,7 @@ def render_solution_step() -> None:
                     st.markdown(
                         (
                             '<div class="solution-card">'
-                            '<p class="sol-kicker">Recommended nutrient</p>'
+                            '<p class="sol-kicker">Nutrient</p>'
                             f'<h3>{esc(nutrient["name"])}</h3>'
                             f"<p>{impact}</p><p>{action}</p></div>"
                         ),
@@ -1396,7 +1400,7 @@ def nearest_store_html(nearest: NearestStore | None, retailer: str) -> str:
     if nearest is None:
         return (
             '<div class="nearest-box">'
-            '<p class="nearest-label">Nearest store</p>'
+            '<p class="nearest-label">Nearby</p>'
             f'<p class="nearest-meta">No mapped {esc(retailer)} branch near this suburb yet. '
             "Try Docklands VIC 3008 or Melbourne VIC 3000.</p>"
             "</div>"
@@ -1408,7 +1412,7 @@ def nearest_store_html(nearest: NearestStore | None, retailer: str) -> str:
     )
     return (
         '<div class="nearest-box">'
-        '<p class="nearest-label">Nearest store</p>'
+        '<p class="nearest-label">Nearby</p>'
         f'<p class="nearest-name">{esc(nearest.name)}</p>'
         f'<p class="nearest-meta">{esc(nearest.address)}</p>'
         f'<p class="nearest-meta">{esc(dist)}</p>'
