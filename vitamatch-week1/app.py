@@ -556,35 +556,84 @@ st.markdown(
     letter-spacing: -0.01em;
     line-height: 1.5;
   }
-  .vm-topbar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.65rem;
-    align-items: flex-start;
-    justify-content: space-between;
-    margin-bottom: 0.35rem;
+  .vm-top-controls {
+    height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    visibility: hidden;
   }
-  .lang-switch, .mode-switch {
-    display: inline-flex;
-    gap: 0.35rem;
-    background: #FFFFFF;
-    border: 1px solid #E5E7EB;
-    border-radius: 999px;
-    padding: 0.22rem;
+  div[data-testid="stElementContainer"]:has(.vm-top-controls) {
+    display: none !important;
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
   }
-  .lang-chip, .mode-chip {
-    border-radius: 999px;
-    padding: 0.32rem 0.75rem;
-    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-    color: #6B7280;
-    white-space: nowrap;
+  /* Keep language + mode tabs on one clean horizontal row (even in narrow previews). */
+  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 0.55rem !important;
+    margin: 0.15rem 0 0.55rem !important;
   }
-  .lang-chip.on, .mode-chip.on {
-    background: #111827;
-    color: #FFFFFF;
+  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) > div[data-testid="stColumn"] {
+    width: auto !important;
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    max-width: none !important;
+  }
+  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"] {
+    width: 100% !important;
+  }
+  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"] > div {
+    width: 100% !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    background: #FFFFFF !important;
+    border: 1px solid #E5E7EB !important;
+    border-radius: 999px !important;
+    padding: 0.18rem !important;
+    gap: 0.15rem !important;
+  }
+  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"] button {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    height: 2.05rem !important;
+    min-height: 2.05rem !important;
+    padding: 0 0.45rem !important;
+    border-radius: 999px !important;
+    border: none !important;
+    box-shadow: none !important;
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
+    font-size: 0.72rem !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.02em !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    color: #6B7280 !important;
+    background: transparent !important;
+  }
+  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls)
+    [data-testid="stButtonGroup"] button[kind="primary"],
+  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls)
+    [data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"],
+  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls)
+    [data-testid="stButtonGroup"] button[aria-checked="true"] {
+    background: #111827 !important;
+    color: #FFFFFF !important;
+  }
+  @media (max-width: 420px) {
+    div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) {
+      flex-wrap: wrap !important;
+      gap: 0.4rem !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) > div[data-testid="stColumn"] {
+      flex: 1 1 100% !important;
+    }
   }
   .guide-grid {
     display: grid;
@@ -1299,7 +1348,6 @@ def db_ready() -> bool:
 def render_brand_header() -> None:
     lang = current_lang()
     header = (
-        '<div class="vm-topbar">'
         '<div class="vm-header">'
         '<div class="vm-brand-row">'
         f"{CAPSULE_LOGO_SVG}"
@@ -1308,53 +1356,52 @@ def render_brand_header() -> None:
         '<span class="vm-au">AU</span>'
         "</div></div>"
         f'<p class="vm-tagline">{esc(t("tagline", lang))}</p>'
-        "</div></div>"
+        "</div>"
     )
     st.markdown(header, unsafe_allow_html=True)
 
-    # Language toggle (default 简体中文)
-    c1, c2 = st.columns([1.2, 1])
-    with c1:
-        bzh, ben = st.columns(2)
-        with bzh:
-            if st.button(
-                t("lang_zh", lang),
-                key="lang_zh_btn",
-                use_container_width=True,
-                type="primary" if lang == LANG_ZH else "secondary",
-            ):
-                set_lang(LANG_ZH)
-                st.rerun()
-        with ben:
-            if st.button(
-                t("lang_en", lang),
-                key="lang_en_btn",
-                use_container_width=True,
-                type="primary" if lang == LANG_EN else "secondary",
-            ):
-                set_lang(LANG_EN)
-                st.rerun()
-    with c2:
+    # Language + mode as compact horizontal segmented tabs (layout/CSS only).
+    lang_col, mode_col = st.columns(2, gap="small")
+    with lang_col:
+        # Marker must live inside the columns block so CSS :has() can target the row.
+        st.markdown('<div class="vm-top-controls"></div>', unsafe_allow_html=True)
+        lang_labels = {LANG_ZH: t("lang_zh", lang), LANG_EN: t("lang_en", lang)}
+        if "lang_seg" not in st.session_state:
+            st.session_state.lang_seg = lang
+        picked_lang = st.segmented_control(
+            "Language",
+            options=[LANG_ZH, LANG_EN],
+            format_func=lambda code: lang_labels.get(code, code),
+            key="lang_seg",
+            label_visibility="collapsed",
+            width="stretch",
+            wrap=False,
+            required=True,
+        )
+        if picked_lang and picked_lang != lang:
+            set_lang(picked_lang)
+            st.rerun()
+    with mode_col:
         mode = st.session_state.app_mode
-        m1, m2 = st.columns(2)
-        with m1:
-            if st.button(
-                t("mode_guide", lang),
-                key="mode_guide_btn",
-                use_container_width=True,
-                type="primary" if mode == "guide" else "secondary",
-            ):
-                st.session_state.app_mode = "guide"
-                st.rerun()
-        with m2:
-            if st.button(
-                t("mode_scan", lang),
-                key="mode_scan_btn",
-                use_container_width=True,
-                type="primary" if mode == "scan" else "secondary",
-            ):
-                st.session_state.app_mode = "scan"
-                st.rerun()
+        mode_labels = {
+            "guide": t("mode_guide", lang),
+            "scan": t("mode_scan", lang),
+        }
+        if "mode_seg" not in st.session_state:
+            st.session_state.mode_seg = mode
+        picked_mode = st.segmented_control(
+            "Mode",
+            options=["guide", "scan"],
+            format_func=lambda code: mode_labels.get(code, code),
+            key="mode_seg",
+            label_visibility="collapsed",
+            width="stretch",
+            wrap=False,
+            required=True,
+        )
+        if picked_mode and picked_mode != mode:
+            st.session_state.app_mode = picked_mode
+            st.rerun()
 
 
 def render_progress(step: int) -> None:
