@@ -42,7 +42,7 @@ CURATED_IMAGES: dict[str, str] = {
     "wagner super bio magnesium": "https://cdn.productimages.coles.com.au/productimages/8/8165252.jpg",
     "wagner glucosamine chondroitin": "https://cdn.productimages.coles.com.au/productimages/2/2003065.jpg",
     "wagner high strength zinc": "https://cdn.productimages.coles.com.au/productimages/8/8165252.jpg",
-    "wagner vitamin b12": "https://cdn.productimages.coles.com.au/productimages/9/9113196.jpg",
+    "wagner vitamin b12": "https://cdn.productimages.coles.com.au/productimages/1/1990837.jpg",
     "wagner cranberry": "https://cdn.productimages.coles.com.au/productimages/8/8162913.jpg",
     "bioglan red krill oil": "https://cdn.productimages.coles.com.au/productimages/6/6294651.jpg",
     "nature s way high strength magnesium": "https://cdn.productimages.coles.com.au/productimages/8/8165252.jpg",
