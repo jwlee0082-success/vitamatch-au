@@ -306,11 +306,22 @@ def score_product(
             pref_hits.append(pref)
     if pref_hits:
         score += 25
-        # show canonical-ish
-        shown = sorted({p for p in pref_hits if " " not in p or p in INGREDIENT_ALIASES})[
-            :4
-        ] or sorted(pref_hits)[:3]
-        reasons.append("Contains preferred nutrients: " + ", ".join(shown))
+        # Prefer canonical English ingredient labels in user-facing reasons
+        shown: list[str] = []
+        for canonical in INGREDIENT_ALIASES:
+            aliases = INGREDIENT_ALIASES[canonical]
+            if any(
+                pref == canonical or pref in aliases or canonical in pref
+                for pref in pref_hits
+            ):
+                shown.append(canonical)
+        if not shown:
+            shown = [
+                p
+                for p in sorted(set(pref_hits))
+                if all(ord(ch) < 128 for ch in p)
+            ][:3]
+        reasons.append("Contains preferred nutrients: " + ", ".join(shown[:4]))
 
     sale = product["sale_price"]
     discount = product.get("discount_pct") or 0.0
