@@ -1499,10 +1499,11 @@ def init_state() -> None:
         # Canonical origin for nearest-store matching (label + lat/lng).
         # Starts unset — never silently invent Melbourne CBD / GPO coords.
         "user_location": empty_user_location().as_dict(),
+        # Canonical location fields (not Streamlit widget keys).
         "location_text": "",
         "location_preset": LOCATION_CHOOSE_KEY,
-        "coord_input_lat": 0.0,
-        "coord_input_lng": 0.0,
+        "coord_lat": 0.0,
+        "coord_lng": 0.0,
         "lang": DEFAULT_LANG,
         "app_mode": "guide",  # guide | scan
         "scan_result": None,
@@ -1535,8 +1536,8 @@ def init_state() -> None:
             migrated.label if migrated.label in QUICK_SUBURBS else LOCATION_CHOOSE_KEY
         )
         if migrated.has_coords:
-            st.session_state.coord_input_lat = float(migrated.lat)  # type: ignore[arg-type]
-            st.session_state.coord_input_lng = float(migrated.lng)  # type: ignore[arg-type]
+            st.session_state.coord_lat = float(migrated.lat)  # type: ignore[arg-type]
+            st.session_state.coord_lng = float(migrated.lng)  # type: ignore[arg-type]
     elif isinstance(raw_loc, dict):
         resolved = resolve_user_location(raw_loc)
         # Drop legacy source=default Melbourne CBD invents.
@@ -1548,6 +1549,11 @@ def init_state() -> None:
             st.session_state.location_preset = LOCATION_CHOOSE_KEY
         else:
             st.session_state.user_location = resolved.as_dict()
+            if resolved.has_coords:
+                st.session_state.coord_lat = float(resolved.lat)  # type: ignore[arg-type]
+                st.session_state.coord_lng = float(resolved.lng)  # type: ignore[arg-type]
+            if resolved.label and not st.session_state.get("location_text"):
+                st.session_state.location_text = resolved.label
     elif not isinstance(raw_loc, dict):
         st.session_state.user_location = empty_user_location().as_dict()
 
@@ -1557,19 +1563,66 @@ def current_user_location() -> UserLocation:
     return resolve_user_location(st.session_state.get("user_location"))
 
 
-def set_user_location(loc: UserLocation, *, sync_widgets: bool = True) -> None:
-    """Persist origin and optionally keep text/preset/coord widgets in sync."""
+# Widget keys (must never collide with the canonical session fields above).
+_LOC_TEXT_WIDGET = "location_text_input"
+_LOC_PRESET_WIDGET = "location_preset_select"
+_LOC_LAT_WIDGET = "coord_input_lat"
+_LOC_LNG_WIDGET = "coord_input_lng"
+# Stable selectbox value for "Custom…" (display label is i18n).
+LOCATION_CUSTOM_KEY = "__custom__"
+
+
+def set_user_location(
+    loc: UserLocation,
+    *,
+    sync_display: bool = True,
+    push_coord_widgets: bool = False,
+) -> None:
+    """Persist canonical origin fields. Never writes Streamlit widget keys."""
     st.session_state.user_location = loc.as_dict()
     if loc.has_coords:
-        st.session_state.coord_input_lat = float(loc.lat)  # type: ignore[arg-type]
-        st.session_state.coord_input_lng = float(loc.lng)  # type: ignore[arg-type]
-    if not sync_widgets:
+        st.session_state.coord_lat = float(loc.lat)  # type: ignore[arg-type]
+        st.session_state.coord_lng = float(loc.lng)  # type: ignore[arg-type]
+    # Copy into number_input keys only when display is being refreshed (callbacks /
+    # GPS apply). The post-widget reconcile path uses sync_display=False so it does
+    # not wipe in-progress lat/lng edits before Apply.
+    if push_coord_widgets or (sync_display and loc.has_coords):
+        st.session_state["_sync_coord_widgets"] = True
+    if not sync_display:
         return
     st.session_state.location_text = loc.label
     if loc.label in QUICK_SUBURBS:
         st.session_state.location_preset = loc.label
-    elif loc.source in {"gps", "coords", "unset"}:
+    elif loc.source in {"gps", "coords"}:
+        st.session_state.location_preset = LOCATION_CUSTOM_KEY
+    elif not loc.label:
         st.session_state.location_preset = LOCATION_CHOOSE_KEY
+    else:
+        st.session_state.location_preset = LOCATION_CUSTOM_KEY
+
+
+def _sync_location_widgets_from_canonical() -> None:
+    """Copy canonical location fields → widget keys *before* widgets instantiate."""
+    st.session_state[_LOC_TEXT_WIDGET] = st.session_state.get("location_text") or ""
+    preset = st.session_state.get("location_preset") or LOCATION_CHOOSE_KEY
+    # Migrate legacy translated "Custom…" strings to the stable key.
+    if preset not in {LOCATION_CHOOSE_KEY, LOCATION_CUSTOM_KEY, *QUICK_SUBURBS}:
+        preset = LOCATION_CUSTOM_KEY
+        st.session_state.location_preset = preset
+    st.session_state[_LOC_PRESET_WIDGET] = preset
+    # Only overwrite lat/lng inputs when canonical coords just changed (GPS / Apply /
+    # suburb resolve). Blind sync every run would wipe in-progress number edits
+    # before the Apply button can read them.
+    if st.session_state.pop("_sync_coord_widgets", False) or (
+        _LOC_LAT_WIDGET not in st.session_state
+        or _LOC_LNG_WIDGET not in st.session_state
+    ):
+        st.session_state[_LOC_LAT_WIDGET] = float(
+            st.session_state.get("coord_lat") or 0.0
+        )
+        st.session_state[_LOC_LNG_WIDGET] = float(
+            st.session_state.get("coord_lng") or 0.0
+        )
 
 
 def _query_param_value(name: str) -> str | None:
@@ -2258,18 +2311,11 @@ def _apply_coords_to_session(
     lng: float,
     *,
     source: str = "coords",
-    custom_label: str,
 ) -> None:
-    """Write lat/lng into widget state + canonical user_location, then rerun."""
+    """Update canonical location fields only (safe after widgets have rendered)."""
     loc = make_user_location_from_coords(lat, lng, source=source)
-    # Update number inputs before widgets instantiate on the next run.
-    st.session_state.coord_input_lat = float(lat)
-    st.session_state.coord_input_lng = float(lng)
-    st.session_state.user_location = loc.as_dict()
-    st.session_state.location_text = loc.label
-    st.session_state.location_preset = (
-        loc.label if loc.label in QUICK_SUBURBS else custom_label
-    )
+    # Never touch widget keys here — next run syncs them before instantiate.
+    set_user_location(loc, sync_display=True, push_coord_widgets=True)
 
 
 def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
@@ -2286,12 +2332,12 @@ def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
 
     choose_label = t("location_choose", lang)
     custom_label = t("location_quick_custom", lang)
-    preset_options = [LOCATION_CHOOSE_KEY, *QUICK_SUBURBS, custom_label]
+    preset_options = [LOCATION_CHOOSE_KEY, *QUICK_SUBURBS, LOCATION_CUSTOM_KEY]
 
     def _format_preset(code: str) -> str:
         if code == LOCATION_CHOOSE_KEY:
             return choose_label
-        if code == custom_label:
+        if code == LOCATION_CUSTOM_KEY:
             return custom_label
         return code
 
@@ -2299,37 +2345,36 @@ def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
     if "location_preset" not in st.session_state:
         if current.label in QUICK_SUBURBS:
             st.session_state.location_preset = current.label
+        elif current.has_coords or current.label:
+            st.session_state.location_preset = LOCATION_CUSTOM_KEY
         else:
             st.session_state.location_preset = LOCATION_CHOOSE_KEY
     if "location_text" not in st.session_state:
         st.session_state.location_text = current.label or ""
 
     def _on_preset_change() -> None:
-        picked = st.session_state.get("location_preset")
-        if not picked or picked in {LOCATION_CHOOSE_KEY, custom_label}:
-            if picked == LOCATION_CHOOSE_KEY:
-                set_user_location(empty_user_location(), sync_widgets=False)
-                st.session_state.location_text = ""
+        # Callback runs before widgets re-instantiate — write canonical keys only.
+        picked = st.session_state.get(_LOC_PRESET_WIDGET)
+        if not picked or picked == LOCATION_CHOOSE_KEY:
+            set_user_location(empty_user_location(), sync_display=True)
+            return
+        if picked == LOCATION_CUSTOM_KEY:
+            # Keep whatever is in the search box; don't clear user_location here.
+            st.session_state.location_preset = LOCATION_CUSTOM_KEY
             return
         loc = make_user_location_from_text(picked, source="preset")
-        set_user_location(loc)
-        # Keep search box aligned with the quick pick.
-        st.session_state.location_text = loc.label
+        set_user_location(loc, sync_display=True)
 
     def _on_text_change() -> None:
-        typed = (st.session_state.get("location_text") or "").strip()
+        typed = (st.session_state.get(_LOC_TEXT_WIDGET) or "").strip()
         if not typed:
-            set_user_location(empty_user_location(), sync_widgets=False)
-            st.session_state.location_preset = LOCATION_CHOOSE_KEY
+            set_user_location(empty_user_location(), sync_display=True)
             return
         loc = make_user_location_from_text(typed, source="typed")
-        set_user_location(loc)
-        if loc.label in QUICK_SUBURBS and loc.has_coords:
-            st.session_state.location_preset = loc.label
-        elif typed in QUICK_SUBURBS:
-            st.session_state.location_preset = typed
-        else:
-            st.session_state.location_preset = custom_label
+        set_user_location(loc, sync_display=True)
+
+    # Push canonical → widget keys *before* any location widgets instantiate.
+    _sync_location_widgets_from_canonical()
 
     # Suburb controls FIRST so GPS permission prompts never gate deal browsing.
     p1, p2 = st.columns([1.25, 1.75])
@@ -2338,41 +2383,52 @@ def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
             t("location_quick", lang),
             options=preset_options,
             format_func=_format_preset,
-            key="location_preset",
+            key=_LOC_PRESET_WIDGET,
             on_change=_on_preset_change,
         )
     with p2:
         st.text_input(
             t("location_label", lang),
-            key="location_text",
+            key=_LOC_TEXT_WIDGET,
             placeholder=t("location_placeholder", lang),
             on_change=_on_text_change,
         )
 
-    # Sync canonical user_location every rerun so "No location yet" clears immediately
-    # after Quick suburb / postcode search (incl. bare "3805").
+    # Keep user_location aligned every rerun (covers first paint + non-callback paths).
+    # Canonical fields are the source of truth; widget keys are already synced above.
     preset = st.session_state.get("location_preset")
     typed = (st.session_state.get("location_text") or "").strip()
+    widget_typed = (st.session_state.get(_LOC_TEXT_WIDGET) or "").strip()
+    widget_preset = st.session_state.get(_LOC_PRESET_WIDGET)
+    if widget_typed != typed:
+        typed = widget_typed
+        st.session_state.location_text = typed
+    if widget_preset and widget_preset != preset:
+        preset = widget_preset
+        st.session_state.location_preset = preset
+
     prev = current_user_location()
-    keep_gps = (
-        prev.source == "gps"
+    # Do not re-parse GPS/manual coord labels through suburb geocoding — that
+    # would wipe a successful fix ("-37.81, 144.96" is not a suburb name).
+    keep_coord_fix = (
+        prev.source in {"gps", "coords"}
         and prev.has_coords
         and (not typed or typed == prev.label)
-        and preset in {LOCATION_CHOOSE_KEY, custom_label, prev.label}
+        and preset in {LOCATION_CHOOSE_KEY, LOCATION_CUSTOM_KEY, prev.label}
     )
-    if keep_gps:
+    if keep_coord_fix:
         pass
-    elif preset and preset not in {LOCATION_CHOOSE_KEY, custom_label}:
-        loc = make_user_location_from_text(preset, source="preset")
-        set_user_location(loc, sync_widgets=False)
-        if not typed:
-            # Avoid writing location_text after the widget exists; only seed when empty
-            # is handled above. Here widget already has a value from on_change.
-            pass
+    elif preset and preset not in {LOCATION_CHOOSE_KEY, LOCATION_CUSTOM_KEY}:
+        set_user_location(
+            make_user_location_from_text(preset, source="preset"),
+            sync_display=False,
+        )
+        if not st.session_state.get("location_text"):
+            st.session_state.location_text = preset
     elif typed:
         set_user_location(
             make_user_location_from_text(typed, source="typed"),
-            sync_widgets=False,
+            sync_display=False,
         )
 
     # Optional GPS — returns lat/lng to Python (no window.location / parent navigation).
@@ -2398,16 +2454,14 @@ def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
                     lat = lng = None  # type: ignore[assignment]
                 if lat is not None and lng is not None:
                     st.session_state._last_gps_ts = gps_ts
-                    _apply_coords_to_session(
-                        lat, lng, source="gps", custom_label=custom_label
-                    )
+                    _apply_coords_to_session(lat, lng, source="gps")
                     st.rerun()
 
         c_lat, c_lng, c_btn = st.columns([1, 1, 1])
         with c_lat:
             st.number_input(
                 "lat",
-                key="coord_input_lat",
+                key=_LOC_LAT_WIDGET,
                 format="%.6f",
                 step=0.0001,
                 label_visibility="visible",
@@ -2415,7 +2469,7 @@ def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
         with c_lng:
             st.number_input(
                 "lng",
-                key="coord_input_lng",
+                key=_LOC_LNG_WIDGET,
                 format="%.6f",
                 step=0.0001,
                 label_visibility="visible",
@@ -2428,11 +2482,10 @@ def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
                 key=f"{key_prefix}_apply_coords",
                 use_container_width=True,
             ):
-                lat = float(st.session_state.get("coord_input_lat") or 0)
-                lng = float(st.session_state.get("coord_input_lng") or 0)
-                _apply_coords_to_session(
-                    lat, lng, source="coords", custom_label=custom_label
-                )
+                lat = float(st.session_state.get(_LOC_LAT_WIDGET) or 0)
+                lng = float(st.session_state.get(_LOC_LNG_WIDGET) or 0)
+                # Canonical only — never assign widget keys after they exist.
+                _apply_coords_to_session(lat, lng, source="coords")
                 st.rerun()
 
     origin = current_user_location()
