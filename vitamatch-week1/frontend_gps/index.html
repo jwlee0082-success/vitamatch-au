@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <style>
+      :root { color-scheme: light; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+        background: transparent;
+      }
+      #wrap { width: 100%; }
+      #btn {
+        background: #0F766E;
+        color: #fff;
+        border: 0;
+        border-radius: 12px;
+        padding: 0.65rem 1rem;
+        font-weight: 700;
+        cursor: pointer;
+        width: 100%;
+        font-size: 0.92rem;
+        letter-spacing: -0.01em;
+      }
+      #btn:disabled { opacity: 0.75; cursor: wait; }
+      #status {
+        margin-top: 0.35rem;
+        font-size: 0.78rem;
+        color: #64748B;
+        min-height: 1.1em;
+        line-height: 1.35;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="wrap">
+      <button id="btn" type="button">Detect location</button>
+      <div id="status"></div>
+    </div>
+    <script>
+      /**
+       * Minimal Streamlit component bridge (no location.assign / parent navigation).
+       * Returns {lat, lng, source: "gps"} via setComponentValue.
+       */
+      const Streamlit = {
+        setFrameHeight(height) {
+          window.parent.postMessage(
+            { isStreamlitMessage: true, type: "streamlit:setFrameHeight", height },
+            "*"
+          );
+        },
+        setComponentValue(value) {
+          window.parent.postMessage(
+            { isStreamlitMessage: true, type: "streamlit:setComponentValue", value },
+            "*"
+          );
+        },
+        setComponentReady() {
+          window.parent.postMessage(
+            { isStreamlitMessage: true, type: "streamlit:componentReady", apiVersion: 1 },
+            "*"
+          );
+        },
+      };
+
+      const btn = document.getElementById("btn");
+      const status = document.getElementById("status");
+      let label = "Detect location";
+      let waiting = "Requesting GPS…";
+      let denied = "Location permission denied";
+      let timedOut = "GPS timed out";
+      let unavailable = "Geolocation unavailable";
+      let busy = false;
+
+      function resize() {
+        const h = Math.max(56, document.body.scrollHeight + 8);
+        Streamlit.setFrameHeight(h);
+      }
+
+      function restore(msg) {
+        busy = false;
+        btn.disabled = false;
+        btn.textContent = label;
+        status.textContent = msg || "";
+        resize();
+      }
+
+      function onRender(event) {
+        const data = event.data;
+        if (!data || data.type !== "streamlit:render") return;
+        const args = data.args || {};
+        if (args.label) label = String(args.label);
+        if (args.waiting) waiting = String(args.waiting);
+        if (args.denied) denied = String(args.denied);
+        if (args.timeout) timedOut = String(args.timeout);
+        if (args.unavailable) unavailable = String(args.unavailable);
+        if (!busy) btn.textContent = label;
+        resize();
+      }
+
+      window.addEventListener("message", onRender);
+      Streamlit.setComponentReady();
+      resize();
+
+      btn.addEventListener("click", () => {
+        if (busy) return;
+        if (!navigator.geolocation) {
+          restore(unavailable);
+          return;
+        }
+        busy = true;
+        btn.disabled = true;
+        btn.textContent = label;
+        status.textContent = waiting;
+        resize();
+
+        const ok = (pos) => {
+          const lat = Number(pos.coords.latitude);
+          const lng = Number(pos.coords.longitude);
+          status.textContent = "";
+          // Hand coords to Python — never navigate the parent frame.
+          Streamlit.setComponentValue({
+            lat,
+            lng,
+            accuracy: pos.coords.accuracy,
+            source: "gps",
+            ts: Date.now(),
+          });
+          restore("");
+        };
+
+        const fail = (err) => {
+          const code = err && typeof err.code === "number" ? err.code : -1;
+          if (code === 1) restore(denied);
+          else if (code === 3) restore(timedOut);
+          else restore((err && err.message) || timedOut);
+        };
+
+        navigator.geolocation.getCurrentPosition(
+          ok,
+          (err) => {
+            if (err && err.code === 1) {
+              fail(err);
+              return;
+            }
+            navigator.geolocation.getCurrentPosition(ok, fail, {
+              enableHighAccuracy: true,
+              timeout: 8000,
+              maximumAge: 60000,
+            });
+          },
+          { enableHighAccuracy: false, timeout: 6000, maximumAge: 120000 }
+        );
+      });
+    </script>
+  </body>
+</html>
