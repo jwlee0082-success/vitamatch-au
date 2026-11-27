@@ -34,6 +34,15 @@ from i18n import (
     localize_symptom,
     t,
 )
+from purchase_report import (
+    build_score_badges,
+    build_share_card_text,
+    caution_text,
+    duty_free_totals,
+    find_smart_saves,
+    peer_unit_prices,
+    synergy_for,
+)
 from recommend import (
     Recommendation,
     attach_nearest_store,
@@ -766,6 +775,91 @@ st.markdown(
     color: #374151;
     font-size: 0.92rem;
     line-height: 1.55;
+  }
+  .ai-report {
+    background: linear-gradient(165deg, #F0FDFA 0%, #FFFFFF 42%, #FFF7ED 100%);
+    border: 1px solid #D1FAE5;
+    border-radius: 20px;
+    padding: 1.1rem 1.15rem 1.2rem;
+    margin: 0.75rem 0 1.1rem;
+  }
+  .ai-report h3 {
+    margin: 0 0 0.75rem;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 1.12rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: #0F766E;
+  }
+  .ai-badge-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin: 0 0 0.95rem;
+  }
+  .ai-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.42rem 0.72rem;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    border: 1px solid transparent;
+  }
+  .ai-badge.value { background: #ECFDF5; color: #047857; border-color: #A7F3D0; }
+  .ai-badge.absorb { background: #EFF6FF; color: #1D4ED8; border-color: #BFDBFE; }
+  .ai-badge.customs-safe { background: #F0FDF4; color: #166534; border-color: #BBF7D0; }
+  .ai-badge.customs-caution { background: #FFFBEB; color: #B45309; border-color: #FDE68A; }
+  .ai-section {
+    margin: 0.85rem 0 0;
+    padding-top: 0.85rem;
+    border-top: 1px solid #E5E7EB;
+  }
+  .ai-section h4 {
+    margin: 0 0 0.35rem;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: #111827;
+  }
+  .ai-section p, .ai-section .ai-muted {
+    margin: 0 0 0.45rem;
+    color: #4B5563;
+    font-size: 0.88rem;
+    line-height: 1.55;
+  }
+  .smart-save-card {
+    background: #FFFFFF;
+    border: 1px solid #FED7AA;
+    border-radius: 14px;
+    padding: 0.75rem 0.85rem;
+    margin: 0.45rem 0;
+  }
+  .smart-save-card strong { color: #C2410C; }
+  .duty-bar-wrap {
+    background: #F3F4F6;
+    border-radius: 999px;
+    height: 10px;
+    overflow: hidden;
+    margin: 0.4rem 0 0.55rem;
+  }
+  .duty-bar {
+    height: 100%;
+    background: linear-gradient(90deg, #0F766E, #F59E0B);
+    border-radius: 999px;
+  }
+  .duty-bar.over { background: linear-gradient(90deg, #DC2626, #F97316); }
+  .share-card-box {
+    background: #FFFFFF;
+    border: 1px dashed #99F6E4;
+    border-radius: 14px;
+    padding: 0.85rem 0.95rem;
+    font-size: 0.88rem;
+    line-height: 1.55;
+    color: #134E4A;
+    white-space: pre-wrap;
   }
   .scan-hero {
     background: #FFFFFF;
@@ -1504,6 +1598,7 @@ def init_state() -> None:
         "location_preset": LOCATION_CHOOSE_KEY,
         "coord_lat": 0.0,
         "coord_lng": 0.0,
+        "duty_free_basket": [],
         "lang": DEFAULT_LANG,
         "app_mode": "guide",  # guide | scan
         "scan_result": None,
@@ -2622,6 +2717,7 @@ def render_recommend_step() -> None:
 
     per_nutrient: list[tuple[str, Recommendation]] = []
     rows: list[Recommendation] = []
+    catalog: list[dict[str, Any]] = []
     try:
         catalog = load_catalog(DB_PATH)
         per_nutrient, rows = recommend_for_selected_nutrients(
@@ -2689,6 +2785,36 @@ def render_recommend_step() -> None:
             unsafe_allow_html=True,
         )
     else:
+        # Dense AI report for the top recommended deal (highest-conversion surface).
+        top_row = per_nutrient[0][1] if per_nutrient else (rows[0] if rows else None)
+        if top_row is not None:
+            from scan_bottle import BottleScan  # local import for tip guide only
+
+            tip_scan = BottleScan(
+                brand=top_row.brand,
+                product_name=top_row.product_name,
+                main_ingredient=top_row.main_ingredient or "",
+                daily_dose=1.0,
+                total_count=0,
+                form="tablets",
+                dose_note_zh="",
+                dose_note_en="",
+                who_zh="",
+                who_en="",
+                source="recommend",
+                who_ko="",
+                dose_note_ko="",
+            )
+            tip_guide = build_guide_card(tip_scan, lang)
+            render_ai_purchase_report(
+                top_row,
+                lang=lang,
+                key_prefix=f"guide_rep_{top_row.product_id}",
+                guide=tip_guide,
+                scan_mode=False,
+                catalog=catalog,
+            )
+
         if selected_names:
             st.markdown(
                 f'<div class="nutrient-section">'
@@ -2745,6 +2871,233 @@ def _persist_scan(scan) -> None:
     st.session_state.scan_result = scan_to_dict(scan)
 
 
+def _duty_free_basket() -> list[dict[str, Any]]:
+    basket = st.session_state.get("duty_free_basket")
+    if not isinstance(basket, list):
+        basket = []
+        st.session_state.duty_free_basket = basket
+    return basket
+
+
+def _add_to_duty_free_basket(row: Recommendation, *, qty: int = 1) -> None:
+    basket = _duty_free_basket()
+    for item in basket:
+        if item.get("product_id") == row.product_id:
+            item["qty"] = int(item.get("qty") or 0) + max(1, qty)
+            return
+    basket.append(
+        {
+            "product_id": row.product_id,
+            "brand": row.brand,
+            "product_name": row.product_name,
+            "qty": max(1, qty),
+        }
+    )
+
+
+def render_duty_free_basket_panel(*, key_prefix: str = "duty") -> None:
+    """Interactive 6-bottle Korea duty-free guide with progress + removable lines."""
+    lang = current_lang()
+    basket = _duty_free_basket()
+    used, left = duty_free_totals(basket)
+    pct = min(100, round(100 * used / 6)) if used else 0
+    over = used > 6
+    bar_cls = "duty-bar over" if over else "duty-bar"
+    st.markdown(
+        f'<div class="ai-section">'
+        f"<h4>{esc(t('report_duty_title', lang))}</h4>"
+        f"<p>{esc(t('report_duty_progress', lang).format(used=used, left=left))}</p>"
+        f'<div class="duty-bar-wrap"><div class="{bar_cls}" style="width:{pct}%;"></div></div>'
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+    if over:
+        st.warning(t("report_duty_over", lang))
+    if not basket:
+        st.caption(t("report_duty_empty", lang))
+        return
+    for idx, item in enumerate(list(basket)):
+        label = (
+            f"{item.get('brand', '')} · {item.get('product_name', '')} "
+            f"×{int(item.get('qty') or 1)}"
+        )
+        c1, c2 = st.columns([4, 1])
+        with c1:
+            st.markdown(f"- {esc(label)}")
+        with c2:
+            if st.button(
+                t("report_duty_remove", lang),
+                key=f"{key_prefix}_rm_{idx}_{item.get('product_id')}",
+                use_container_width=True,
+            ):
+                basket.pop(idx)
+                st.rerun()
+
+
+def render_ai_purchase_report(
+    baseline: Recommendation,
+    *,
+    lang: str,
+    key_prefix: str,
+    guide: dict[str, str] | None = None,
+    scan_mode: bool = False,
+    catalog: list[dict[str, Any]] | None = None,
+) -> None:
+    """Dense AI purchase decision report (badges, Smart Save, synergy, share, duty-free)."""
+    cat = catalog if catalog is not None else load_catalog()
+    peers = peer_unit_prices(baseline.main_ingredient, cat)
+    badges = build_score_badges(
+        ingredient=baseline.main_ingredient,
+        raw_title=baseline.raw_title,
+        brand=baseline.brand,
+        product_name=baseline.product_name,
+        unit=baseline.unit_price,
+        peer_units=peers,
+        lang=lang,
+    )
+    customs_cls = (
+        "customs-safe" if badges.customs_code == "safe" else "customs-caution"
+    )
+    st.markdown(
+        f'<div class="ai-report">'
+        f"<h3>{esc(t('report_title', lang))}</h3>"
+        f'<div class="ai-badge-row">'
+        f'<span class="ai-badge value">{esc(t("report_badge_value", lang).format(score=badges.value_score))}</span>'
+        f'<span class="ai-badge absorb">{esc(t("report_badge_absorb", lang).format(label=badges.absorption_label))}</span>'
+        f'<span class="ai-badge {customs_cls}">{esc(t("report_badge_customs", lang).format(label=badges.customs_label))}</span>'
+        f"</div></div>",
+        unsafe_allow_html=True,
+    )
+
+    # --- Smart Save ---
+    saves = find_smart_saves(baseline, cat, limit=2)
+    st.markdown(
+        f'<div class="ai-section">'
+        f"<h4>{esc(t('report_smart_title', lang))}</h4>"
+        f'<p class="ai-muted">{esc(t("report_smart_blurb", lang))}</p>'
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+    if not saves:
+        st.caption(t("report_smart_empty", lang))
+    else:
+        cmp_key = "report_smart_scan" if scan_mode else "report_smart_pick"
+        for i, save in enumerate(saves):
+            line = t(cmp_key, lang).format(
+                base=save.baseline_unit,
+                alt=save.alt_unit,
+                save=save.save_per_bottle,
+            )
+            st.markdown(
+                f'<div class="smart-save-card">'
+                f"<div><strong>{esc(save.alt.brand)}</strong> · {esc(save.alt.product_name)}</div>"
+                f"<p style='margin:0.35rem 0 0;font-size:0.88rem;color:#4B5563;'>{esc(line)}</p>"
+                f"</div>",
+                unsafe_allow_html=True,
+            )
+            render_tracked_deal_button(
+                save.alt,
+                flow_type="smart_save",
+                key=f"{key_prefix}_smart_{i}_{save.alt.product_id}",
+                label=t("report_smart_cta", lang),
+            )
+
+    # --- Dose + cautions ---
+    dose_body = (guide or {}).get("dose") or ""
+    who_body = (guide or {}).get("who") or ""
+    duration_body = (guide or {}).get("duration") or ""
+    caution = caution_text(baseline.main_ingredient, lang)
+    st.markdown(
+        f'<div class="ai-section">'
+        f"<h4>{esc(t('report_dose_title', lang))}</h4>"
+        + (
+            f"<p><b>{esc(t('report_who', lang))}</b> — {esc(who_body)}</p>"
+            if who_body
+            else ""
+        )
+        + (f"<p>{esc(dose_body)}</p>" if dose_body else "")
+        + (
+            f"<p><b>{esc(t('report_duration', lang))}</b> — {esc(duration_body)}</p>"
+            if duration_body
+            else ""
+        )
+        + f"<p><b>{esc(t('report_caution_title', lang))}</b> — {esc(caution)}</p>"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+
+    # --- Synergy ---
+    syn = synergy_for(
+        baseline.main_ingredient,
+        lang,
+        cat,
+        exclude_ids={baseline.product_id},
+    )
+    st.markdown(
+        f'<div class="ai-section">'
+        f"<h4>{esc(t('report_synergy_title', lang))}</h4>"
+        f"<p>{esc(syn.reason)}</p>"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+    if syn.deal:
+        st.caption(f"{syn.deal.brand} · {syn.deal.product_name} · A${syn.deal.sale_price:.2f}")
+        render_tracked_deal_button(
+            syn.deal,
+            flow_type="synergy",
+            key=f"{key_prefix}_syn_{syn.deal.product_id}",
+            label=t("report_synergy_cta", lang),
+        )
+    else:
+        st.caption(t("report_synergy_empty", lang))
+
+    # --- Duty-free add ---
+    a1, a2 = st.columns([1, 1])
+    with a1:
+        if st.button(
+            t("report_duty_add", lang),
+            key=f"{key_prefix}_duty_add_{baseline.product_id}",
+            use_container_width=True,
+        ):
+            _add_to_duty_free_basket(baseline, qty=1)
+            st.rerun()
+    with a2:
+        gift_label = t("gift_buy_2", lang)
+        if st.button(
+            gift_label,
+            key=f"{key_prefix}_duty_add2_{baseline.product_id}",
+            use_container_width=True,
+        ):
+            _add_to_duty_free_basket(baseline, qty=2)
+            st.rerun()
+    render_duty_free_basket_panel(key_prefix=f"{key_prefix}_basket")
+
+    # --- Share / viral dosing card ---
+    share = build_share_card_text(
+        brand=baseline.brand,
+        product_name=baseline.product_name,
+        ingredient=baseline.main_ingredient or "",
+        dose=dose_body or caution,
+        caution=caution,
+        duration=duration_body or "",
+        lang=lang,
+    )
+    st.markdown(
+        f'<div class="ai-section">'
+        f"<h4>{esc(t('report_share_title', lang))}</h4>"
+        f'<p class="ai-muted">{esc(t("report_share_blurb", lang))}</p>'
+        f'<div class="share-card-box">{esc(share)}</div>'
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+    st.text_area(
+        t("report_share_copy", lang),
+        value=share,
+        height=140,
+        key=f"{key_prefix}_share_{baseline.product_id}",
+    )
+
+
 def render_scan_result(scan) -> None:
     lang = current_lang()
     st.session_state.deal_flow_type = "scan"
@@ -2774,16 +3127,23 @@ def render_scan_result(scan) -> None:
         reason = (st.session_state.get("scan_demo_reason") or "").strip()
         if not reason:
             reason = t("demo_vision_unusable", lang)
-        st.info(t("scan_demo_why", lang).format(reason=reason))
-        st.caption(t("scan_pick_replace", lang))
+        demo_why = t("scan_demo_why", lang)
+        try:
+            st.info(demo_why.format(reason=reason))
+        except Exception:  # noqa: BLE001
+            st.info(f"{demo_why} {reason}")
+        pick = t("scan_pick_replace", lang)
+        if pick and pick != "scan_pick_replace":
+            st.caption(pick)
+
     gift_body = guide["gift"]
-    if lang == LANG_KO:
-        tip = t("scan_gift_customs_tip", lang)
-        if tip and tip not in gift_body:
-            gift_body = f"{gift_body} {tip}"
+    tip = t("scan_gift_customs_tip", lang)
+    if tip and tip not in gift_body:
+        gift_body = f"{gift_body} {tip}"
+
+    # Compact who / duration / gift strip (dose+caution live in the AI report).
     cards = [
         (t("scan_who", lang), guide["who"]),
-        (t("scan_dose", lang), guide["dose"]),
         (t("scan_duration", lang), guide["duration"]),
         (t("scan_gift", lang), gift_body),
     ]
@@ -2799,49 +3159,87 @@ def render_scan_result(scan) -> None:
 
     st.markdown(f"### {t('scan_deal', lang)}")
     origin = render_location_panel(key_prefix="scan")
-    deals = find_matching_deals(scan, limit=2)
-    if not deals:
-        st.info(t("scan_no_deal", lang))
-        return
+    deals = find_matching_deals(scan, limit=3)
+    catalog = load_catalog(DB_PATH) if db_ready() else []
 
-    for row in deals:
-        attach_nearest_store(row, origin.as_dict())
-
-    best = deals[0]
-    g1, g2 = st.columns(2)
-    with g1:
-        render_tracked_deal_button(
+    if deals:
+        for row in deals:
+            attach_nearest_store(row, origin.as_dict())
+        best = deals[0]
+        render_ai_purchase_report(
             best,
-            flow_type="scan_gift_2",
-            key=f"scan_gift2_{best.product_id}",
-            label=t("gift_buy_2", lang),
+            lang=lang,
+            key_prefix=f"scan_rep_{best.product_id}",
+            guide=guide,
+            scan_mode=True,
+            catalog=catalog,
         )
-    with g2:
-        render_tracked_deal_button(
-            best,
-            flow_type="scan_gift_3",
-            key=f"scan_gift3_{best.product_id}",
-            label=t("gift_buy_3", lang),
-        )
-    st.caption(t("affiliate_note", lang))
-
-    cols = st.columns(2, gap="medium")
-    for col, row, rank in zip(cols, deals, range(1, len(deals) + 1)):
-        nearest = (
-            find_nearest_store(row.best_retailer or "Store", origin)
-            if origin.has_coords
-            else nearest_from_recommendation(row)
-        )
-        with col:
-            st.markdown(
-                render_deal_card(rank, row, nearest=nearest),
-                unsafe_allow_html=True,
-            )
+        g1, g2 = st.columns(2)
+        with g1:
             render_tracked_deal_button(
-                row,
-                flow_type="scan",
-                key=f"scan_deal_{rank}_{row.product_id}",
+                best,
+                flow_type="scan_gift_2",
+                key=f"scan_gift2_{best.product_id}",
+                label=t("gift_buy_2", lang),
             )
+        with g2:
+            render_tracked_deal_button(
+                best,
+                flow_type="scan_gift_3",
+                key=f"scan_gift3_{best.product_id}",
+                label=t("gift_buy_3", lang),
+            )
+        st.caption(t("affiliate_note", lang))
+        cols = st.columns(2, gap="medium")
+        for col, row, rank in zip(cols, deals, range(1, len(deals) + 1)):
+            nearest = (
+                find_nearest_store(row.best_retailer or "Store", origin)
+                if origin.has_coords
+                else nearest_from_recommendation(row)
+            )
+            with col:
+                st.markdown(
+                    render_deal_card(rank, row, nearest=nearest),
+                    unsafe_allow_html=True,
+                )
+                render_tracked_deal_button(
+                    row,
+                    flow_type="scan",
+                    key=f"scan_deal_{rank}_{row.product_id}",
+                )
+    else:
+        st.info(t("scan_no_deal", lang))
+        # Still show guidance / share / duty-free using a synthetic baseline from scan.
+        synth_id = re.sub(
+            r"[^a-z0-9]+",
+            "-",
+            f"{scan.brand}-{scan.product_name}".lower(),
+        ).strip("-") or "scan-item"
+        synthetic = Recommendation(
+            product_id=f"scan-{synth_id}",
+            brand=scan.brand,
+            product_name=scan.product_name,
+            main_ingredient=scan.main_ingredient,
+            health_tags=None,
+            best_retailer="",
+            sale_price=0.0,
+            regular_price=None,
+            discount_pct=None,
+            unit_price=None,
+            product_url=None,
+            image_url=None,
+            score=0.0,
+            reason="",
+            raw_title=f"{scan.brand} {scan.product_name} {scan.total_count} {scan.form}",
+        )
+        render_ai_purchase_report(
+            synthetic,
+            lang=lang,
+            key_prefix="scan_rep_synth",
+            guide=guide,
+            scan_mode=True,
+            catalog=catalog,
+        )
 
 
 def render_scan_mode() -> None:
