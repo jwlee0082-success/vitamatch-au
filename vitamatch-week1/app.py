@@ -1517,6 +1517,8 @@ def init_state() -> None:
         st.session_state.typed_keys = set(st.session_state.typed_keys or [])
     if st.session_state.lang not in SUPPORTED_LANGS:
         st.session_state.lang = DEFAULT_LANG
+    # Optional deep-link: ?lang=en|zh|ko (applied once per distinct query value).
+    apply_lang_from_query_params()
     # Migrate legacy string user_location → structured dict.
     raw_loc = st.session_state.get("user_location")
     if isinstance(raw_loc, str):
@@ -1548,6 +1550,34 @@ def set_user_location(loc: UserLocation, *, sync_widgets: bool = True) -> None:
     st.session_state.location_text = loc.label
     if loc.label in QUICK_SUBURBS:
         st.session_state.location_preset = loc.label
+
+
+def _query_param_value(name: str) -> str | None:
+    try:
+        raw = st.query_params.get(name)
+    except Exception:  # noqa: BLE001
+        return None
+    if raw is None:
+        return None
+    if isinstance(raw, (list, tuple)):
+        raw = raw[0] if raw else None
+    text = str(raw or "").strip().lower()
+    return text or None
+
+
+def apply_lang_from_query_params() -> None:
+    """Honor ?lang=en|zh|ko once per distinct value; UI picks still win afterward."""
+    code = _query_param_value("lang")
+    if code not in SUPPORTED_LANGS:
+        return
+    if st.session_state.get("_lang_query_applied") == code:
+        return
+    st.session_state.lang = code
+    # Safe here: init_state runs before the language segmented_control widget.
+    st.session_state.lang_seg = code
+    st.session_state._lang_query_applied = code
+    typed = set(st.session_state.get("typed_keys") or [])
+    st.session_state.typed_keys = {k for k in typed if not str(k).startswith("step")}
 
 
 def current_lang() -> str:
@@ -1595,21 +1625,23 @@ def render_brand_header() -> None:
     )
     st.markdown(header, unsafe_allow_html=True)
 
-    # Language (zh / ko / en) + mode as compact horizontal segmented tabs.
+    # Language [English | 简体中文 | 한국어] + mode as compact horizontal segmented tabs.
     lang_col, mode_col = st.columns([1.45, 1], gap="small")
     with lang_col:
         # Marker must live inside the columns block so CSS :has() can target the row.
         st.markdown('<div class="vm-top-controls"></div>', unsafe_allow_html=True)
         lang_labels = {
+            LANG_EN: t("lang_en", lang),
             LANG_ZH: t("lang_zh", lang),
             LANG_KO: t("lang_ko", lang),
-            LANG_EN: t("lang_en", lang),
         }
+        # Initialize once only — never overwrite lang_seg after the user clicks a tab
+        # (that would snap the control back to the previous lang before set_lang runs).
         if "lang_seg" not in st.session_state or st.session_state.lang_seg not in SUPPORTED_LANGS:
             st.session_state.lang_seg = lang
         picked_lang = st.segmented_control(
             "Language",
-            options=[LANG_ZH, LANG_KO, LANG_EN],
+            options=[LANG_EN, LANG_ZH, LANG_KO],
             format_func=lambda code: lang_labels.get(code, code),
             key="lang_seg",
             label_visibility="collapsed",

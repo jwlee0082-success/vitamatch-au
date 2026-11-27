@@ -6,7 +6,7 @@ Week 1 lives in `vitamatch-week1/` (Streamlit + SQLite).
 
 ## Features
 
-- **简体中文 / 한국어 / English** language toggle (default: 简体中文)
+- **English / 简体中文 / 한국어** language toggle (default: English; deep-link with `?lang=en|zh|ko`)
 - **Symptoms → Solution → Recommend** flow (증상 → 플랜 → 추천)
 - **拍照识保健品 / 병 촬영 인식 / Scan Bottle** mode (camera / upload / sample demo)
 - Korean keyword mapping for popular AU pharmacy picks (밀크씨슬, 루테인, 초록입홍합, 비타민B, 프로바이오틱스, 오메가3·CoQ10, 마그네슘)

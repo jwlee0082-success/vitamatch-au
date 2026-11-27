@@ -6,8 +6,9 @@ from typing import Any
 LANG_ZH = "zh"
 LANG_KO = "ko"
 LANG_EN = "en"
-DEFAULT_LANG = LANG_ZH
-SUPPORTED_LANGS = (LANG_ZH, LANG_KO, LANG_EN)
+DEFAULT_LANG = LANG_EN
+# Display order for language controls: English → 简体中文 → 한국어
+SUPPORTED_LANGS = (LANG_EN, LANG_ZH, LANG_KO)
 
 UI: dict[str, dict[str, str]] = {'tagline': {'zh': '智能保健品指南 · 澳洲最低价匹配',
              'en': 'Smart supplement guide & lowest AU prices',
