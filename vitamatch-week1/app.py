@@ -2318,8 +2318,55 @@ def _apply_coords_to_session(
     set_user_location(loc, sync_display=True, push_coord_widgets=True)
 
 
+def _consume_gps_component_value(gps_value: Any) -> bool:
+    """Apply a GPS component payload into session_state. Returns True if coords applied."""
+    if not isinstance(gps_value, dict):
+        return False
+    gps_ts = gps_value.get("ts")
+    if gps_ts == st.session_state.get("_last_gps_ts"):
+        return False
+    st.session_state._last_gps_ts = gps_ts
+    if "lat" not in gps_value or "lng" not in gps_value:
+        # Soft outcomes (denied / timeout / unavailable) — remember quietly, no errors.
+        status = str(gps_value.get("status") or "")
+        if status:
+            st.session_state["_gps_last_status"] = status
+        return False
+    try:
+        lat = float(gps_value["lat"])
+        lng = float(gps_value["lng"])
+    except (TypeError, ValueError):
+        return False
+    _apply_coords_to_session(lat, lng, source="gps")
+    st.session_state["_gps_last_status"] = "ok"
+    return True
+
+
+def maybe_auto_geolocate() -> None:
+    """On first visit with empty user_location, request browser GPS once (sessionStorage-gated)."""
+    if current_user_location().has_coords:
+        return
+    lang = current_lang()
+    # Height-0 iframe: still runs getCurrentPosition so the browser prompt can appear
+    # immediately after page load without cluttering the UI.
+    gps_value = _gps_detect_component(
+        label=t("location_use_gps", lang),
+        waiting=t("location_gps_waiting", lang),
+        denied="",
+        timeout="",
+        unavailable="",
+        auto_request=True,
+        show_button=False,
+        quiet=True,
+        key="auto_gps_boot",
+        default=None,
+    )
+    if _consume_gps_component_value(gps_value):
+        st.rerun()
+
+
 def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
-    """Suburb/postcode first; GPS returns coords into session_state (no frame navigation)."""
+    """Suburb/postcode + one-tap GPS; advanced lat/lng tucked away."""
     lang = current_lang()
 
     st.markdown(
@@ -2376,7 +2423,7 @@ def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
     # Push canonical → widget keys *before* any location widgets instantiate.
     _sync_location_widgets_from_canonical()
 
-    # Suburb controls FIRST so GPS permission prompts never gate deal browsing.
+    # Suburb controls stay primary — usable even if GPS is denied.
     p1, p2 = st.columns([1.25, 1.75])
     with p1:
         st.selectbox(
@@ -2395,7 +2442,6 @@ def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
         )
 
     # Keep user_location aligned every rerun (covers first paint + non-callback paths).
-    # Canonical fields are the source of truth; widget keys are already synced above.
     preset = st.session_state.get("location_preset")
     typed = (st.session_state.get("location_text") or "").strip()
     widget_typed = (st.session_state.get(_LOC_TEXT_WIDGET) or "").strip()
@@ -2431,32 +2477,35 @@ def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
             sync_display=False,
         )
 
-    # Optional GPS — returns lat/lng to Python (no window.location / parent navigation).
-    with st.expander(t("location_use_gps", lang), expanded=False):
-        st.caption(t("location_gps_hint", lang))
-        gps_value = _gps_detect_component(
-            label=t("location_use_gps", lang),
-            waiting=t("location_gps_waiting", lang),
-            denied=t("location_gps_denied", lang),
-            timeout=t("location_gps_timeout", lang),
-            unavailable=t("location_gps_unavailable", lang),
-            key=f"{key_prefix}_gps_component",
-            default=None,
-        )
-        if isinstance(gps_value, dict) and "lat" in gps_value and "lng" in gps_value:
-            gps_ts = gps_value.get("ts")
-            # Avoid re-applying the same component value forever across reruns.
-            if gps_ts != st.session_state.get("_last_gps_ts"):
-                try:
-                    lat = float(gps_value["lat"])
-                    lng = float(gps_value["lng"])
-                except (TypeError, ValueError):
-                    lat = lng = None  # type: ignore[assignment]
-                if lat is not None and lng is not None:
-                    st.session_state._last_gps_ts = gps_ts
-                    _apply_coords_to_session(lat, lng, source="gps")
-                    st.rerun()
+    # Always-visible one-tap GPS (manual retry). Quiet on deny — no red errors.
+    gps_value = _gps_detect_component(
+        label=t("location_use_gps", lang),
+        waiting=t("location_gps_waiting", lang),
+        denied="",
+        timeout="",
+        unavailable="",
+        auto_request=False,
+        show_button=True,
+        quiet=True,
+        key=f"{key_prefix}_gps_manual",
+        default=None,
+    )
+    if _consume_gps_component_value(gps_value):
+        st.rerun()
 
+    origin = current_user_location()
+    if origin.has_coords:
+        st.caption(
+            f"{t('location_current', lang)}: {origin.label} "
+            f"({origin.lat:.5f}, {origin.lng:.5f}) · {origin.source}"
+        )
+    else:
+        # Soft caption only — never st.error / st.warning for GPS denial.
+        st.caption(t("location_need_fix", lang))
+
+    # Lat/lng inputs tucked away so the default surface stays clean.
+    with st.expander(t("location_advanced_coords", lang), expanded=False):
+        st.caption(t("location_gps_hint", lang))
         c_lat, c_lng, c_btn = st.columns([1, 1, 1])
         with c_lat:
             st.number_input(
@@ -2484,18 +2533,9 @@ def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
             ):
                 lat = float(st.session_state.get(_LOC_LAT_WIDGET) or 0)
                 lng = float(st.session_state.get(_LOC_LNG_WIDGET) or 0)
-                # Canonical only — never assign widget keys after they exist.
                 _apply_coords_to_session(lat, lng, source="coords")
                 st.rerun()
 
-    origin = current_user_location()
-    if origin.has_coords:
-        st.caption(
-            f"{t('location_current', lang)}: {origin.label} "
-            f"({origin.lat:.5f}, {origin.lng:.5f}) · {origin.source}"
-        )
-    else:
-        st.info(t("location_need_fix", lang))
     return origin
 
 
@@ -2977,6 +3017,8 @@ def render_privacy_footer() -> None:
 
 def main() -> None:
     init_state()
+    # First visit: request browser location once while user_location is empty.
+    maybe_auto_geolocate()
     render_brand_header()
 
     if st.session_state.app_mode == "scan":

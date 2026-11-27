@@ -12,6 +12,7 @@
         background: transparent;
       }
       #wrap { width: 100%; }
+      #wrap.hidden-ui { min-height: 0; height: 0; overflow: hidden; }
       #btn {
         background: #0F766E;
         color: #fff;
@@ -25,11 +26,12 @@
         letter-spacing: -0.01em;
       }
       #btn:disabled { opacity: 0.75; cursor: wait; }
+      #btn.hidden { display: none; }
       #status {
         margin-top: 0.35rem;
         font-size: 0.78rem;
         color: #64748B;
-        min-height: 1.1em;
+        min-height: 0;
         line-height: 1.35;
       }
     </style>
@@ -41,9 +43,10 @@
     </div>
     <script>
       /**
-       * Minimal Streamlit component bridge (no location.assign / parent navigation).
-       * Returns {lat, lng, source: "gps"} via setComponentValue.
+       * Streamlit GPS component — no parent location.assign.
+       * Auto mode: one getCurrentPosition per browser tab (sessionStorage vm_auto_geo_tried).
        */
+      const FLAG = "vm_auto_geo_tried";
       const Streamlit = {
         setFrameHeight(height) {
           window.parent.postMessage(
@@ -65,67 +68,103 @@
         },
       };
 
+      const wrap = document.getElementById("wrap");
       const btn = document.getElementById("btn");
       const status = document.getElementById("status");
+
       let label = "Detect location";
       let waiting = "Requesting GPS…";
-      let denied = "Location permission denied";
-      let timedOut = "GPS timed out";
-      let unavailable = "Geolocation unavailable";
+      let denied = "";
+      let timedOut = "";
+      let unavailable = "";
+      let quiet = true;
+      let showButton = true;
+      let autoRequest = false;
       let busy = false;
+      let autoStarted = false;
+
+      function storageGet() {
+        try {
+          return window.parent.sessionStorage.getItem(FLAG);
+        } catch (e) {
+          try {
+            return sessionStorage.getItem(FLAG);
+          } catch (e2) {
+            return null;
+          }
+        }
+      }
+
+      function storageSet() {
+        try {
+          window.parent.sessionStorage.setItem(FLAG, "1");
+        } catch (e) {
+          try {
+            sessionStorage.setItem(FLAG, "1");
+          } catch (e2) {}
+        }
+      }
+
+      function alreadyTried() {
+        return storageGet() === "1";
+      }
 
       function resize() {
-        const h = Math.max(56, document.body.scrollHeight + 8);
+        if (!showButton && quiet) {
+          Streamlit.setFrameHeight(0);
+          return;
+        }
+        const h = Math.max(showButton ? 48 : 0, document.body.scrollHeight + 4);
         Streamlit.setFrameHeight(h);
+      }
+
+      function applyChrome() {
+        btn.textContent = label;
+        btn.classList.toggle("hidden", !showButton);
+        wrap.classList.toggle("hidden-ui", !showButton);
+        resize();
       }
 
       function restore(msg) {
         busy = false;
         btn.disabled = false;
         btn.textContent = label;
-        status.textContent = msg || "";
+        status.textContent = quiet ? "" : (msg || "");
         resize();
       }
 
-      function onRender(event) {
-        const data = event.data;
-        if (!data || data.type !== "streamlit:render") return;
-        const args = data.args || {};
-        if (args.label) label = String(args.label);
-        if (args.waiting) waiting = String(args.waiting);
-        if (args.denied) denied = String(args.denied);
-        if (args.timeout) timedOut = String(args.timeout);
-        if (args.unavailable) unavailable = String(args.unavailable);
-        if (!busy) btn.textContent = label;
-        resize();
-      }
-
-      window.addEventListener("message", onRender);
-      Streamlit.setComponentReady();
-      resize();
-
-      btn.addEventListener("click", () => {
+      function requestPosition(fromAuto) {
         if (busy) return;
         if (!navigator.geolocation) {
-          restore(unavailable);
+          if (!fromAuto) restore(unavailable);
+          else {
+            storageSet();
+            Streamlit.setComponentValue({
+              status: "unavailable",
+              source: "gps",
+              ts: Date.now(),
+            });
+            restore("");
+          }
           return;
         }
         busy = true;
-        btn.disabled = true;
-        btn.textContent = label;
-        status.textContent = waiting;
+        if (showButton) {
+          btn.disabled = true;
+          status.textContent = quiet ? "" : waiting;
+        }
         resize();
 
         const ok = (pos) => {
           const lat = Number(pos.coords.latitude);
           const lng = Number(pos.coords.longitude);
           status.textContent = "";
-          // Hand coords to Python — never navigate the parent frame.
           Streamlit.setComponentValue({
             lat,
             lng,
             accuracy: pos.coords.accuracy,
             source: "gps",
+            status: "ok",
             ts: Date.now(),
           });
           restore("");
@@ -133,6 +172,22 @@
 
         const fail = (err) => {
           const code = err && typeof err.code === "number" ? err.code : -1;
+          let statusCode = "error";
+          if (code === 1) statusCode = "denied";
+          else if (code === 3) statusCode = "timeout";
+          if (fromAuto) {
+            Streamlit.setComponentValue({
+              status: statusCode,
+              source: "gps",
+              ts: Date.now(),
+            });
+            restore("");
+            return;
+          }
+          if (quiet) {
+            restore("");
+            return;
+          }
           if (code === 1) restore(denied);
           else if (code === 3) restore(timedOut);
           else restore((err && err.message) || timedOut);
@@ -153,6 +208,41 @@
           },
           { enableHighAccuracy: false, timeout: 6000, maximumAge: 120000 }
         );
+      }
+
+      function maybeAuto() {
+        if (!autoRequest || autoStarted) return;
+        if (alreadyTried()) return;
+        autoStarted = true;
+        // Mark before the prompt so a remount / rerun never double-fires.
+        storageSet();
+        requestPosition(true);
+      }
+
+      function onRender(event) {
+        const data = event.data;
+        if (!data || data.type !== "streamlit:render") return;
+        const args = data.args || {};
+        if (args.label != null) label = String(args.label);
+        if (args.waiting != null) waiting = String(args.waiting);
+        if (args.denied != null) denied = String(args.denied);
+        if (args.timeout != null) timedOut = String(args.timeout);
+        if (args.unavailable != null) unavailable = String(args.unavailable);
+        quiet = args.quiet !== false && args.quiet !== 0 && args.quiet !== "false";
+        showButton = !(args.show_button === false || args.show_button === 0 || args.show_button === "false");
+        autoRequest = !!(args.auto_request === true || args.auto_request === 1 || args.auto_request === "true");
+        if (!busy) btn.textContent = label;
+        applyChrome();
+        maybeAuto();
+      }
+
+      window.addEventListener("message", onRender);
+      Streamlit.setComponentReady();
+      applyChrome();
+
+      btn.addEventListener("click", () => {
+        // Manual retry always allowed (does not re-check sessionStorage gate).
+        requestPosition(false);
       });
     </script>
   </body>
