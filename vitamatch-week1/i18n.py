@@ -65,34 +65,44 @@ UI: dict[str, dict[str, str]] = {'tagline': {'zh': '智能保健品指南 · 澳
  'nearest_title': {'zh': '附近门店 & Google 地图导航',
                    'en': 'Nearest Store & Google Maps Directions',
                    'ko': '근처 매장 & Google 지도 길찾기'},
- 'nearest_blurb': {'zh': '选择或输入 suburb / 邮编，也可使用浏览器定位或手动坐标。我们按距离自动匹配最近的 '
-                         'Coles、Woolworths、Chemist Warehouse — 无需 API Key。',
-                   'en': 'Pick or type a suburb / postcode, or use browser GPS / manual '
-                         'coordinates. We auto-select the nearest Coles, Woolworths, or '
-                         'Chemist Warehouse by distance — no API key required.',
-                   'ko': 'suburb / 우편번호를 선택·입력하거나 브라우저 GPS·좌표를 사용하세요. 거리 기준으로 '
-                         '가장 가까운 Coles, Woolworths, Chemist Warehouse를 자동 선택합니다 — API Key 불필요.'},
- 'location_label': {'zh': '你的 suburb / 邮编', 'en': 'Your suburb / postcode', 'ko': 'suburb / 우편번호'},
- 'location_placeholder': {'zh': '例如 Carlton VIC 3053 或 3121',
-                          'en': 'e.g. Carlton VIC 3053 or 3121',
-                          'ko': '예: Carlton VIC 3053 또는 3121'},
+ 'nearest_blurb': {'zh': '点下方「检测我的当前位置」用手机/电脑真实 GPS，或选择/搜索 suburb·邮编（含 Narre Warren South、'
+                         'Berwick、Clayton 等）。按距离自动匹配最近门店 — 不会默认 Melbourne Central。',
+                   'en': 'Tap “Detect my current location” for real browser GPS, or pick/search a '
+                         'suburb · postcode (incl. Narre Warren South, Berwick, Clayton). We match '
+                         'the nearest store by distance — never a silent Melbourne Central default.',
+                   'ko': '아래 「내 현재 위치 감지」로 브라우저 실제 GPS를 쓰거나, suburb·우편번호를 선택/검색하세요 '
+                         '(Narre Warren South, Berwick, Clayton 등). 거리 기준 최근접 매장 매칭 — '
+                         'Melbourne Central 기본값 없음.'},
+ 'location_label': {'zh': 'Suburb / 邮编搜索', 'en': 'Suburb / postcode search', 'ko': 'Suburb / 우편번호 검색'},
+ 'location_placeholder': {'zh': '例如 Narre Warren South 3805、Berwick 3806、Clayton 3168',
+                          'en': 'e.g. Narre Warren South 3805, Berwick 3806, Clayton 3168',
+                          'ko': '예: Narre Warren South 3805, Berwick 3806, Clayton 3168'},
  'location_quick': {'zh': '快速选择 suburb', 'en': 'Quick suburb', 'ko': '빠른 suburb 선택'},
+ 'location_choose': {'zh': '选择 suburb / 邮编…', 'en': 'Choose suburb / postcode…', 'ko': 'suburb / 우편번호 선택…'},
  'location_quick_custom': {'zh': '自定义输入…', 'en': 'Custom…', 'ko': '직접 입력…'},
  'location_current': {'zh': '当前位置', 'en': 'Current location', 'ko': '현재 위치'},
+ 'location_need_fix': {'zh': '尚未设置位置。请先检测 GPS，或选择/输入 suburb·邮编，再匹配附近门店。',
+                         'en': 'No location yet. Detect GPS or choose/search a suburb · postcode '
+                               'to match nearby stores.',
+                         'ko': '위치가 아직 없습니다. GPS를 감지하거나 suburb·우편번호를 선택/입력하면 '
+                               '근처 매장을 매칭합니다.'},
  'location_coords': {'zh': '坐标 (lat / lng)', 'en': 'Coordinates (lat / lng)', 'ko': '좌표 (lat / lng)'},
  'location_apply_coords': {'zh': '应用坐标', 'en': 'Apply coordinates', 'ko': '좌표 적용'},
- 'location_use_gps': {'zh': '使用浏览器定位', 'en': 'Use browser GPS', 'ko': '브라우저 위치 사용'},
- 'location_gps_hint': {'zh': '允许定位后页面会刷新；若被拦截，请手动填写坐标。',
-                       'en': 'Allow location access — the page will refresh. If blocked, enter '
-                             'coordinates manually.',
-                       'ko': '위치 허용 시 페이지가 새로고침됩니다. 차단되면 좌표를 직접 입력하세요.'},
+ 'location_use_gps': {'zh': '📍 检测我的当前位置',
+                      'en': '📍 Detect my current location',
+                      'ko': '📍 내 현재 위치 감지'},
+ 'location_gps_hint': {'zh': '使用手机/电脑浏览器真实 GPS（非服务器 IP）。允许定位后页面刷新；若被拦截请改选 suburb。',
+                       'en': 'Uses your phone/laptop browser GPS (not the server IP). Allow access '
+                             'and the page refreshes; if blocked, pick a suburb instead.',
+                       'ko': '서버 IP가 아니라 휴대폰/PC 브라우저의 실제 GPS를 사용합니다. 허용 시 페이지가 '
+                             '새로고침되며, 차단되면 suburb를 직접 선택하세요.'},
  'find_nearest': {'zh': '按此位置更新门店', 'en': 'Update stores for this place', 'ko': '이 위치로 매장 갱신'},
  'directions_origin': {'zh': '导航起点', 'en': 'Directions origin', 'ko': '길찾기 출발지'},
- 'nearest_no_store': {'zh': '暂无映射到附近的 {retailer} 门店。可换一个 suburb / 邮编，或试试 Melbourne VIC 3000。',
-                      'en': 'No mapped {retailer} branch for this area yet. Try another suburb / '
-                            'postcode, or Melbourne VIC 3000.',
-                      'ko': '이 지역에 매핑된 {retailer} 매장이 아직 없습니다. 다른 suburb / 우편번호나 '
-                            'Melbourne VIC 3000을 시도해 보세요.'},
+ 'nearest_no_store': {'zh': '附近暂无 {retailer} 门店映射。请先检测 GPS，或换一个 suburb / 邮编。',
+                      'en': 'No mapped {retailer} branch yet. Detect GPS or try another suburb / '
+                            'postcode.',
+                      'ko': '근처 {retailer} 매장 매핑이 없습니다. GPS를 감지하거나 다른 suburb / '
+                            '우편번호를 시도해 보세요.'},
  'retailer_filter': {'zh': '零售商筛选', 'en': 'Retailer filter', 'ko': '판매처 필터'},
  'max_budget': {'zh': '最高预算 (AUD)', 'en': 'Max budget (AUD)', 'ko': '최대 예산 (AUD)'},
  'show_top': {'zh': '显示数量', 'en': 'Show top', 'ko': '표시 개수'},

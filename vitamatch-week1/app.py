@@ -54,11 +54,11 @@ from scan_bottle import (
     vision_keys_present,
 )
 from stores import (
-    DEFAULT_ORIGIN_LABEL,
+    LOCATION_CHOOSE_KEY,
     QUICK_SUBURBS,
     NearestStore,
     UserLocation,
-    default_user_location,
+    empty_user_location,
     find_nearest_store,
     make_user_location_from_coords,
     make_user_location_from_text,
@@ -1492,11 +1492,12 @@ def init_state() -> None:
         "result_retailer": "All",
         "result_budget": 80,
         # Canonical origin for nearest-store matching (label + lat/lng).
-        "user_location": default_user_location().as_dict(),
-        "location_text": DEFAULT_ORIGIN_LABEL,
-        "location_preset": DEFAULT_ORIGIN_LABEL,
-        "coord_input_lat": default_user_location().lat,
-        "coord_input_lng": default_user_location().lng,
+        # Starts unset — never silently invent Melbourne CBD / GPO coords.
+        "user_location": empty_user_location().as_dict(),
+        "location_text": "",
+        "location_preset": LOCATION_CHOOSE_KEY,
+        "coord_input_lat": 0.0,
+        "coord_input_lng": 0.0,
         "lang": DEFAULT_LANG,
         "app_mode": "guide",  # guide | scan
         "scan_result": None,
@@ -1519,19 +1520,31 @@ def init_state() -> None:
         st.session_state.lang = DEFAULT_LANG
     # Optional deep-link: ?lang=en|zh|ko (applied once per distinct query value).
     apply_lang_from_query_params()
-    # Migrate legacy string user_location → structured dict.
+    # Migrate legacy string / silent-default Melbourne user_location → structured dict.
     raw_loc = st.session_state.get("user_location")
     if isinstance(raw_loc, str):
         migrated = make_user_location_from_text(raw_loc, source="typed")
         st.session_state.user_location = migrated.as_dict()
         st.session_state.location_text = migrated.label
         st.session_state.location_preset = (
-            migrated.label if migrated.label in QUICK_SUBURBS else QUICK_SUBURBS[0]
+            migrated.label if migrated.label in QUICK_SUBURBS else LOCATION_CHOOSE_KEY
         )
-        st.session_state.coord_input_lat = migrated.lat
-        st.session_state.coord_input_lng = migrated.lng
+        if migrated.has_coords:
+            st.session_state.coord_input_lat = float(migrated.lat)  # type: ignore[arg-type]
+            st.session_state.coord_input_lng = float(migrated.lng)  # type: ignore[arg-type]
+    elif isinstance(raw_loc, dict):
+        resolved = resolve_user_location(raw_loc)
+        # Drop legacy source=default Melbourne CBD invents.
+        if raw_loc.get("source") == "default" or (
+            not resolved.has_coords and resolved.source == "default"
+        ):
+            st.session_state.user_location = empty_user_location().as_dict()
+            st.session_state.location_text = ""
+            st.session_state.location_preset = LOCATION_CHOOSE_KEY
+        else:
+            st.session_state.user_location = resolved.as_dict()
     elif not isinstance(raw_loc, dict):
-        st.session_state.user_location = default_user_location().as_dict()
+        st.session_state.user_location = empty_user_location().as_dict()
 
 
 def current_user_location() -> UserLocation:
@@ -1542,14 +1555,16 @@ def current_user_location() -> UserLocation:
 def set_user_location(loc: UserLocation, *, sync_widgets: bool = True) -> None:
     """Persist origin and optionally keep text/preset/coord widgets in sync."""
     st.session_state.user_location = loc.as_dict()
-    # Always mirror into coord editor defaults (safe before those widgets instantiate).
-    st.session_state.coord_input_lat = float(loc.lat)
-    st.session_state.coord_input_lng = float(loc.lng)
+    if loc.has_coords:
+        st.session_state.coord_input_lat = float(loc.lat)  # type: ignore[arg-type]
+        st.session_state.coord_input_lng = float(loc.lng)  # type: ignore[arg-type]
     if not sync_widgets:
         return
     st.session_state.location_text = loc.label
     if loc.label in QUICK_SUBURBS:
         st.session_state.location_preset = loc.label
+    elif loc.source in {"gps", "coords", "unset"}:
+        st.session_state.location_preset = LOCATION_CHOOSE_KEY
 
 
 def _query_param_value(name: str) -> str | None:
@@ -2232,7 +2247,7 @@ def render_deal_card(
 
 
 def _ingest_gps_query_params() -> bool:
-    """If GPS HTML set ?vm_lat=&vm_lng=, adopt those coords into user_location."""
+    """If browser GPS set ?vm_lat=&vm_lng=, store real client coords in user_location."""
     try:
         params = st.query_params
         lat_raw = params.get("vm_lat")
@@ -2248,7 +2263,6 @@ def _ingest_gps_query_params() -> bool:
         return False
     loc = make_user_location_from_coords(lat, lng, source="gps")
     set_user_location(loc)
-    # Clear once consumed so refresh doesn't re-apply forever.
     try:
         del st.query_params["vm_lat"]
         del st.query_params["vm_lng"]
@@ -2257,8 +2271,44 @@ def _ingest_gps_query_params() -> bool:
     return True
 
 
+def _gps_detect_button_html(lang: str) -> str:
+    """Client-side navigator.geolocation → query params (real device coords, not server IP)."""
+    label = esc(t("location_use_gps", lang))
+    return f"""
+    <button id="vm-gps-btn" style="
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background:#0F766E;color:#fff;border:0;border-radius:12px;
+      padding:0.7rem 1rem;font-weight:700;cursor:pointer;width:100%;
+      font-size:0.95rem;letter-spacing:-0.01em;
+    ">{label}</button>
+    <script>
+    (function() {{
+      const btn = document.getElementById("vm-gps-btn");
+      if (!btn) return;
+      btn.addEventListener("click", () => {{
+        if (!navigator.geolocation) {{
+          btn.textContent = "Geolocation unavailable";
+          return;
+        }}
+        btn.textContent = "…";
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {{
+            const url = new URL(window.parent.location.href);
+            url.searchParams.set("vm_lat", pos.coords.latitude.toFixed(6));
+            url.searchParams.set("vm_lng", pos.coords.longitude.toFixed(6));
+            window.parent.location.href = url.toString();
+          }},
+          (err) => {{ btn.textContent = err.message || "GPS denied"; }},
+          {{ enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }}
+        );
+      }});
+    }})();
+    </script>
+    """
+
+
 def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
-    """Suburb/postcode + coords/GPS panel. Updates st.session_state['user_location'] live."""
+    """GPS + suburb/postcode bar. Updates st.session_state['user_location'] live."""
     lang = current_lang()
     _ingest_gps_query_params()
 
@@ -2270,38 +2320,54 @@ def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
         unsafe_allow_html=True,
     )
 
+    # Prominent browser GPS control (client device — never server IP / Melbourne invent).
+    components.html(_gps_detect_button_html(lang), height=52)
+    st.caption(t("location_gps_hint", lang))
+
+    choose_label = t("location_choose", lang)
     custom_label = t("location_quick_custom", lang)
-    preset_options = [*QUICK_SUBURBS, custom_label]
+    preset_options = [LOCATION_CHOOSE_KEY, *QUICK_SUBURBS, custom_label]
+
+    def _format_preset(code: str) -> str:
+        if code == LOCATION_CHOOSE_KEY:
+            return choose_label
+        if code == custom_label:
+            return custom_label
+        return code
+
     current = current_user_location()
     if "location_preset" not in st.session_state:
-        st.session_state.location_preset = (
-            current.label if current.label in QUICK_SUBURBS else custom_label
-        )
+        if current.label in QUICK_SUBURBS:
+            st.session_state.location_preset = current.label
+        else:
+            st.session_state.location_preset = LOCATION_CHOOSE_KEY
     if "location_text" not in st.session_state:
-        st.session_state.location_text = current.label
+        st.session_state.location_text = current.label or ""
 
     def _on_preset_change() -> None:
         picked = st.session_state.get("location_preset")
-        if picked and picked != custom_label:
-            set_user_location(make_user_location_from_text(picked, source="preset"))
+        if not picked or picked in {LOCATION_CHOOSE_KEY, custom_label}:
+            return
+        set_user_location(make_user_location_from_text(picked, source="preset"))
 
     def _on_text_change() -> None:
         typed = (st.session_state.get("location_text") or "").strip()
         if not typed:
+            set_user_location(empty_user_location(), sync_widgets=False)
+            st.session_state.location_preset = LOCATION_CHOOSE_KEY
             return
         set_user_location(make_user_location_from_text(typed, source="typed"))
-        # Free-text that isn't the active preset → mark quick-select as Custom.
-        if typed not in QUICK_SUBURBS or st.session_state.get("location_preset") != typed:
-            if typed in QUICK_SUBURBS:
-                st.session_state.location_preset = typed
-            else:
-                st.session_state.location_preset = custom_label
+        if typed in QUICK_SUBURBS:
+            st.session_state.location_preset = typed
+        else:
+            st.session_state.location_preset = custom_label
 
-    p1, p2 = st.columns([1.2, 1.8])
+    p1, p2 = st.columns([1.25, 1.75])
     with p1:
         st.selectbox(
             t("location_quick", lang),
             options=preset_options,
+            format_func=_format_preset,
             key="location_preset",
             on_change=_on_preset_change,
         )
@@ -2313,28 +2379,30 @@ def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
             on_change=_on_text_change,
         )
 
-    # Keep canonical user_location in sync every rerun (covers Enter-without-blur cases).
+    # Sync canonical user_location — never invent CBD when unset / GPS already set.
     preset = st.session_state.get("location_preset")
     typed = (st.session_state.get("location_text") or "").strip()
     prev = current_user_location()
-    if typed and (preset == custom_label or (preset in QUICK_SUBURBS and typed != preset)):
-        # Typed/custom text wins when it diverges from the quick-select value.
-        if not (prev.source in {"coords", "gps"} and typed == prev.label):
-            set_user_location(
-                make_user_location_from_text(typed, source="typed"),
-                sync_widgets=False,
-            )
-    elif preset and preset != custom_label:
+    if prev.source == "gps" and prev.has_coords:
+        pass  # GPS fix wins until user explicitly picks another suburb/text.
+    elif typed and (
+        preset in {custom_label, LOCATION_CHOOSE_KEY}
+        or (preset in QUICK_SUBURBS and typed != preset)
+    ):
+        set_user_location(
+            make_user_location_from_text(typed, source="typed"),
+            sync_widgets=False,
+        )
+    elif preset and preset not in {LOCATION_CHOOSE_KEY, custom_label}:
         set_user_location(
             make_user_location_from_text(preset, source="preset"),
             sync_widgets=False,
         )
     elif typed:
-        if not (prev.source in {"coords", "gps"} and typed == prev.label):
-            set_user_location(
-                make_user_location_from_text(typed, source="typed"),
-                sync_widgets=False,
-            )
+        set_user_location(
+            make_user_location_from_text(typed, source="typed"),
+            sync_widgets=False,
+        )
 
     with st.expander(t("location_coords", lang), expanded=False):
         c_lat, c_lng, c_btn = st.columns([1, 1, 1])
@@ -2370,51 +2438,19 @@ def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
                     label=f"{lat:.5f}, {lng:.5f}",
                     source="coords",
                 )
-                # Avoid writing widget-owned keys after number_input instantiation.
                 st.session_state.user_location = loc.as_dict()
                 st.session_state.location_text = loc.label
                 st.session_state.location_preset = custom_label
                 st.rerun()
 
-        st.caption(t("location_gps_hint", lang))
-        # Browser geolocation → query params → _ingest_gps_query_params on next load.
-        components.html(
-            f"""
-            <button id="vm-gps-btn" style="
-              font-family: Plus Jakarta Sans, sans-serif;
-              background:#0F766E;color:#fff;border:0;border-radius:10px;
-              padding:0.55rem 0.9rem;font-weight:650;cursor:pointer;width:100%;
-            ">{t("location_use_gps", lang)}</button>
-            <script>
-            const btn = document.getElementById("vm-gps-btn");
-            btn.addEventListener("click", () => {{
-              if (!navigator.geolocation) {{
-                btn.textContent = "Geolocation unavailable";
-                return;
-              }}
-              btn.textContent = "…";
-              navigator.geolocation.getCurrentPosition(
-                (pos) => {{
-                  const url = new URL(window.parent.location.href);
-                  url.searchParams.set("vm_lat", pos.coords.latitude.toFixed(6));
-                  url.searchParams.set("vm_lng", pos.coords.longitude.toFixed(6));
-                  window.parent.location.href = url.toString();
-                }},
-                (err) => {{ btn.textContent = err.message || "GPS denied"; }},
-                {{ enableHighAccuracy: true, timeout: 12000 }}
-              );
-            }});
-            </script>
-            """,
-            height=48,
-        )
-
     origin = current_user_location()
-    st.caption(
-        f"{t('location_current', lang)}: {origin.label} "
-        f"({origin.lat:.4f}, {origin.lng:.4f}) · {origin.source}"
-    )
-    st.caption(f"{t('directions_origin', lang)}: {origin.label}")
+    if origin.has_coords:
+        st.caption(
+            f"{t('location_current', lang)}: {origin.label} "
+            f"({origin.lat:.5f}, {origin.lng:.5f}) · {origin.source}"
+        )
+    else:
+        st.info(t("location_need_fix", lang))
     return origin
 
 
