@@ -98,11 +98,11 @@ UI: dict[str, dict[str, str]] = {'tagline': {'zh': '智能保健品指南 · 澳
                              '새로고침되며, 차단되면 suburb를 직접 선택하세요.'},
  'find_nearest': {'zh': '按此位置更新门店', 'en': 'Update stores for this place', 'ko': '이 위치로 매장 갱신'},
  'directions_origin': {'zh': '导航起点', 'en': 'Directions origin', 'ko': '길찾기 출발지'},
- 'nearest_no_store': {'zh': '附近暂无 {retailer} 门店映射。请先检测 GPS，或换一个 suburb / 邮编。',
-                      'en': 'No mapped {retailer} branch yet. Detect GPS or try another suburb / '
-                            'postcode.',
-                      'ko': '근처 {retailer} 매장 매핑이 없습니다. GPS를 감지하거나 다른 suburb / '
-                            '우편번호를 시도해 보세요.'},
+ 'nearest_no_store': {'zh': '请先检测 GPS 或选择 suburb / 邮编，即可显示最近的 {retailer} 门店与距离。',
+                      'en': 'Detect GPS or choose a suburb / postcode to show the nearest '
+                            '{retailer} store and distance.',
+                      'ko': 'GPS를 감지하거나 suburb / 우편번호를 선택하면 가장 가까운 {retailer} '
+                            '매장과 거리가 표시됩니다.'},
  'retailer_filter': {'zh': '零售商筛选', 'en': 'Retailer filter', 'ko': '판매처 필터'},
  'max_budget': {'zh': '最高预算 (AUD)', 'en': 'Max budget (AUD)', 'ko': '최대 예산 (AUD)'},
  'show_top': {'zh': '显示数量', 'en': 'Show top', 'ko': '표시 개수'},

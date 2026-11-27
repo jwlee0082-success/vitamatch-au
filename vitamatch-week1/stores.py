@@ -5,9 +5,12 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
 from dataclasses import dataclass
 from typing import Any, Iterable, Mapping
 from urllib.parse import quote_plus
+
+CANONICAL_RETAILERS = ("Chemist Warehouse", "Coles", "Woolworths")
 
 # Approximate speeds used for ETA copy.
 WALK_KMH = 4.8
@@ -234,6 +237,13 @@ STORES: list[dict[str, float | str]] = [
     },
     {
         "retailer": "Coles",
+        "name": "Coles Narre Warren South",
+        "address": "400 Pound Rd, Narre Warren South VIC 3805",
+        "lat": -38.0508,
+        "lng": 145.2985,
+    },
+    {
+        "retailer": "Coles",
         "name": "Coles Fountain Gate",
         "address": "25 Patrick Northeast Dr, Narre Warren VIC 3805",
         "lat": -38.0172,
@@ -245,6 +255,13 @@ STORES: list[dict[str, float | str]] = [
         "address": "80 Clyde Rd, Berwick VIC 3806",
         "lat": -38.0338,
         "lng": 145.3482,
+    },
+    {
+        "retailer": "Coles",
+        "name": "Coles Berwick Springs",
+        "address": "110 Magid Dr, Berwick VIC 3806",
+        "lat": -38.0475,
+        "lng": 145.3305,
     },
     {
         "retailer": "Coles",
@@ -332,6 +349,13 @@ STORES: list[dict[str, float | str]] = [
     },
     {
         "retailer": "Woolworths",
+        "name": "Woolworths Narre Warren South",
+        "address": "Amberly Park Dr, Narre Warren South VIC 3805",
+        "lat": -38.0522,
+        "lng": 145.3018,
+    },
+    {
+        "retailer": "Woolworths",
         "name": "Woolworths Fountain Gate",
         "address": "25 Patrick Northeast Dr, Narre Warren VIC 3805",
         "lat": -38.0185,
@@ -343,6 +367,13 @@ STORES: list[dict[str, float | str]] = [
         "address": "102 High St, Berwick VIC 3806",
         "lat": -38.0295,
         "lng": 145.3440,
+    },
+    {
+        "retailer": "Woolworths",
+        "name": "Woolworths Berwick Village",
+        "address": "1/10 Wilson St, Berwick VIC 3806",
+        "lat": -38.0318,
+        "lng": 145.3502,
     },
     {
         "retailer": "Woolworths",
@@ -437,10 +468,31 @@ STORES: list[dict[str, float | str]] = [
     },
     {
         "retailer": "Chemist Warehouse",
+        "name": "Chemist Warehouse Narre Warren",
+        "address": "14 Webb St, Narre Warren VIC 3805",
+        "lat": -38.0288,
+        "lng": 145.3085,
+    },
+    {
+        "retailer": "Chemist Warehouse",
         "name": "Chemist Warehouse Berwick",
         "address": "80 Clyde Rd, Berwick VIC 3806",
         "lat": -38.0345,
         "lng": 145.3475,
+    },
+    {
+        "retailer": "Chemist Warehouse",
+        "name": "Chemist Warehouse Berwick Village",
+        "address": "28 High St, Berwick VIC 3806",
+        "lat": -38.0302,
+        "lng": 145.3458,
+    },
+    {
+        "retailer": "Chemist Warehouse",
+        "name": "Chemist Warehouse Docklands",
+        "address": "700 Bourke St, Docklands VIC 3008",
+        "lat": -37.8188,
+        "lng": 144.9485,
     },
     {
         "retailer": "Chemist Warehouse",
@@ -699,15 +751,67 @@ def maps_directions_url(
     return f"https://www.google.com/maps/dir/?api=1&destination={dest}"
 
 
+def _fold_retailer_text(name: str | None) -> str:
+    """Lowercase + strip accents/punctuation/spaces for stable brand compares."""
+    text = unicodedata.normalize("NFKD", (name or "").strip().lower())
+    text = "".join(ch for ch in text if not unicodedata.combining(ch))
+    spaced = re.sub(r"\s+", " ", text).strip()
+    compact = re.sub(r"[^a-z0-9]+", "", spaced)
+    return spaced if spaced else compact
+
+
 def normalize_retailer(name: str | None) -> str:
-    text = (name or "").strip().lower()
-    if "chemist" in text:
+    """Map deal/store retailer labels onto canonical brand names."""
+    spaced = _fold_retailer_text(name)
+    compact = re.sub(r"[^a-z0-9]+", "", spaced)
+    if (
+        "chemist" in spaced
+        or compact in {"cw", "chemistwarehouse", "chemmart", "chemistwarehose"}
+    ):
         return "Chemist Warehouse"
-    if "woolworth" in text or text == "woolies":
+    if (
+        "woolworth" in spaced
+        or "woolies" in spaced
+        or compact in {"woolworths", "woolies", "woolworth"}
+    ):
         return "Woolworths"
-    if "coles" in text:
+    if "coles" in spaced or compact == "coles":
         return "Coles"
-    return (name or "Store").strip()
+    # Keep a readable leftover for debugging; matching will fall back to all stores.
+    return (name or "Store").strip() or "Store"
+
+
+def retailers_match(a: str | None, b: str | None) -> bool:
+    """True when two retailer labels resolve to the same canonical brand."""
+    na, nb = normalize_retailer(a), normalize_retailer(b)
+    if na in CANONICAL_RETAILERS and nb in CANONICAL_RETAILERS:
+        return na == nb
+    fa, fb = _fold_retailer_text(a), _fold_retailer_text(b)
+    ca, cb = re.sub(r"[^a-z0-9]+", "", fa), re.sub(r"[^a-z0-9]+", "", fb)
+    if not ca or not cb:
+        return False
+    return ca == cb or ca in cb or cb in ca
+
+
+def _closest_store(
+    origin_coords: tuple[float, float],
+    candidates: Iterable[dict[str, float | str]],
+) -> tuple[dict[str, float | str], float] | None:
+    best: dict[str, float | str] | None = None
+    best_km = float("inf")
+    for store in candidates:
+        try:
+            lat = float(store["lat"])
+            lng = float(store["lng"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        km = haversine_km(origin_coords, (lat, lng))
+        if km < best_km:
+            best_km = km
+            best = store
+    if best is None:
+        return None
+    return best, best_km
 
 
 def find_nearest_store(
@@ -717,31 +821,41 @@ def find_nearest_store(
     origin_text: str | None = None,
     catalog: Iterable[dict[str, float | str]] | None = None,
 ) -> NearestStore | None:
-    """Pick the closest branch for a retailer. Requires real user coords."""
+    """Pick the closest branch for a retailer (no max-distance cutoff).
+
+    When the user has real lat/lng, always returns ≥1 store if the catalog is
+    non-empty: prefer the matching brand, otherwise the nearest store of any brand.
+    """
     if origin is None and origin_text is not None:
         origin = origin_text
     user = resolve_user_location(origin)
     if not user.has_coords or user.coords is None:
         return None
 
+    pool = [s for s in (list(catalog) if catalog is not None else STORES) if s]
+    if not pool:
+        return None
+
     wanted = normalize_retailer(retailer)
-    pool = list(catalog) if catalog is not None else STORES
-    candidates = [s for s in pool if normalize_retailer(str(s["retailer"])) == wanted]
-    if not candidates:
-        candidates = [s for s in pool if wanted.lower() in str(s["retailer"]).lower()]
-    if not candidates:
+    brand_hits = [s for s in pool if retailers_match(str(s.get("retailer")), wanted)]
+    # Also accept raw substring hits after folding (covers odd deal labels).
+    if not brand_hits and wanted not in {"Store", ""}:
+        folded_wanted = _fold_retailer_text(wanted)
+        compact_wanted = re.sub(r"[^a-z0-9]+", "", folded_wanted)
+        for s in pool:
+            folded = _fold_retailer_text(str(s.get("retailer")))
+            compact = re.sub(r"[^a-z0-9]+", "", folded)
+            if compact_wanted and (compact_wanted in compact or compact in compact_wanted):
+                brand_hits.append(s)
+
+    picked = _closest_store(user.coords, brand_hits) if brand_hits else None
+    if picked is None:
+        # Always fall back to the geographically nearest store of any brand.
+        picked = _closest_store(user.coords, pool)
+    if picked is None:
         return None
 
-    best = None
-    best_km = float("inf")
-    for store in candidates:
-        km = haversine_km(user.coords, (float(store["lat"]), float(store["lng"])))
-        if km < best_km:
-            best_km = km
-            best = store
-    if best is None:
-        return None
-
+    best, best_km = picked
     dest_label = f"{best['name']}, {best['address']}"
     dest_coords = (float(best["lat"]), float(best["lng"]))
     return NearestStore(
@@ -766,7 +880,7 @@ def nearest_store_cache(
     for retailer in retailers:
         key = normalize_retailer(retailer) if retailer else "Store"
         if key not in cache:
-            cache[key] = find_nearest_store(key, origin)
+            cache[key] = find_nearest_store(retailer or key, origin)
     return cache
 
 

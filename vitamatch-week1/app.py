@@ -2122,7 +2122,9 @@ def img_src_attr(url: str) -> str:
 def nearest_store_html(nearest: NearestStore | None, retailer: str) -> str:
     lang = current_lang()
     if nearest is None:
-        meta = t("nearest_no_store", lang).format(retailer=retailer)
+        # Only shown when user_location has no coords yet (matching always returns
+        # a store once lat/lng exist). Avoid the misleading "No mapped … branch" copy.
+        meta = t("location_need_fix", lang)
         return (
             '<div class="nearest-box">'
             f'<p class="nearest-label">{esc(t("nearby", lang))}</p>'
@@ -2567,9 +2569,12 @@ def render_recommend_step() -> None:
                 range(i + 1, i + 1 + len(chunk)),
                 label_chunk + [""] * 2,
             ):
-                nearest = nearest_from_recommendation(row) or find_nearest_store(
-                    row.best_retailer or "Store",
-                    origin,
+                # Always re-resolve from live coords so NEARBY never stays empty
+                # after the user sets GPS / suburb (ignore stale null attachments).
+                nearest = (
+                    find_nearest_store(row.best_retailer or "Store", origin)
+                    if origin.has_coords
+                    else nearest_from_recommendation(row)
                 )
                 with col:
                     try:
@@ -2739,9 +2744,10 @@ def render_scan_result(scan) -> None:
 
     cols = st.columns(2, gap="medium")
     for col, row, rank in zip(cols, deals, range(1, len(deals) + 1)):
-        nearest = nearest_from_recommendation(row) or find_nearest_store(
-            row.best_retailer or "Store",
-            origin,
+        nearest = (
+            find_nearest_store(row.best_retailer or "Store", origin)
+            if origin.has_coords
+            else nearest_from_recommendation(row)
         )
         with col:
             st.markdown(
