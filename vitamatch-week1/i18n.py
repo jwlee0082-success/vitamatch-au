@@ -91,11 +91,24 @@ UI: dict[str, dict[str, str]] = {'tagline': {'zh': '智能保健品指南 · 澳
  'location_use_gps': {'zh': '📍 检测我的当前位置',
                       'en': '📍 Detect my current location',
                       'ko': '📍 내 현재 위치 감지'},
- 'location_gps_hint': {'zh': '使用手机/电脑浏览器真实 GPS（非服务器 IP）。允许定位后页面刷新；若被拦截请改选 suburb。',
-                       'en': 'Uses your phone/laptop browser GPS (not the server IP). Allow access '
-                             'and the page refreshes; if blocked, pick a suburb instead.',
-                       'ko': '서버 IP가 아니라 휴대폰/PC 브라우저의 실제 GPS를 사용합니다. 허용 시 페이지가 '
-                             '새로고침되며, 차단되면 suburb를 직접 선택하세요.'},
+ 'location_gps_hint': {'zh': '可先选 suburb / 邮编立即看附近门店。GPS 为可选项；若权限被拒或超时，按钮会恢复，请改用上方搜索。',
+                       'en': 'Pick a suburb / postcode first to see nearby stores right away. GPS is '
+                             'optional — if permission is denied or it times out, the button resets; '
+                             'use the suburb search above instead.',
+                       'ko': '먼저 suburb / 우편번호를 고르면 바로 근처 매장을 볼 수 있습니다. GPS는 선택 사항이며, '
+                             '권한이 거부되거나 시간이 초과되면 버튼이 복구되니 위의 검색을 사용하세요.'},
+ 'location_gps_waiting': {'zh': '正在请求定位…（也可直接选择 suburb）',
+                          'en': 'Requesting GPS… (you can still pick a suburb)',
+                          'ko': 'GPS 요청 중… (suburb는 바로 선택 가능)'},
+ 'location_gps_denied': {'zh': '定位被拒绝 — 请改用上方 suburb / 邮编',
+                         'en': 'Location permission denied — use suburb / postcode above',
+                         'ko': '위치 권한이 거부됨 — 위의 suburb / 우편번호를 사용하세요'},
+ 'location_gps_timeout': {'zh': '定位超时 — 请改用上方 suburb / 邮编',
+                          'en': 'GPS timed out — use suburb / postcode above',
+                          'ko': 'GPS 시간 초과 — 위의 suburb / 우편번호를 사용하세요'},
+ 'location_gps_unavailable': {'zh': '此浏览器不支持定位 — 请选择 suburb',
+                              'en': 'Geolocation unavailable — pick a suburb instead',
+                              'ko': '이 브라우저는 위치를 지원하지 않습니다 — suburb를 선택하세요'},
  'find_nearest': {'zh': '按此位置更新门店', 'en': 'Update stores for this place', 'ko': '이 위치로 매장 갱신'},
  'directions_origin': {'zh': '导航起点', 'en': 'Directions origin', 'ko': '길찾기 출발지'},
  'nearest_no_store': {'zh': '请先检测 GPS 或选择 suburb / 邮编，即可显示最近的 {retailer} 门店与距离。',

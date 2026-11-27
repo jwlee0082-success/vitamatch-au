@@ -8,6 +8,7 @@ is used only for Vision rate limits and affiliate click_logs — never name/emai
 from __future__ import annotations
 
 import html
+import json
 import os
 import re
 import sqlite3
@@ -2274,34 +2275,90 @@ def _ingest_gps_query_params() -> bool:
 
 
 def _gps_detect_button_html(lang: str) -> str:
-    """Client-side navigator.geolocation → query params (real device coords, not server IP)."""
-    label = esc(t("location_use_gps", lang))
+    """Client-side navigator.geolocation → query params (never blocks suburb widgets).
+
+    Button label always restores on deny/timeout/unavailable so the UI never sticks on “…”.
+    """
+    label_raw = t("location_use_gps", lang)
+    waiting_raw = t("location_gps_waiting", lang)
+    denied_raw = t("location_gps_denied", lang)
+    timed_out_raw = t("location_gps_timeout", lang)
+    unavailable_raw = t("location_gps_unavailable", lang)
     return f"""
-    <button id="vm-gps-btn" style="
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      background:#0F766E;color:#fff;border:0;border-radius:12px;
-      padding:0.7rem 1rem;font-weight:700;cursor:pointer;width:100%;
-      font-size:0.95rem;letter-spacing:-0.01em;
-    ">{label}</button>
+    <div style="font-family:'Plus Jakarta Sans',sans-serif;width:100%;">
+      <button id="vm-gps-btn" type="button" style="
+        background:#0F766E;color:#fff;border:0;border-radius:12px;
+        padding:0.65rem 1rem;font-weight:700;cursor:pointer;width:100%;
+        font-size:0.92rem;letter-spacing:-0.01em;
+      ">{esc(label_raw)}</button>
+      <div id="vm-gps-status" style="
+        margin-top:0.35rem;font-size:0.78rem;color:#64748B;min-height:1.1em;line-height:1.35;
+      "></div>
+    </div>
     <script>
     (function() {{
       const btn = document.getElementById("vm-gps-btn");
-      if (!btn) return;
+      const status = document.getElementById("vm-gps-status");
+      if (!btn || !status) return;
+      const LABEL = {json.dumps(label_raw, ensure_ascii=False)};
+      const WAITING = {json.dumps(waiting_raw, ensure_ascii=False)};
+      const DENIED = {json.dumps(denied_raw, ensure_ascii=False)};
+      const TIMEOUT = {json.dumps(timed_out_raw, ensure_ascii=False)};
+      const UNAVAILABLE = {json.dumps(unavailable_raw, ensure_ascii=False)};
+      let busy = false;
+
+      function restore(msg) {{
+        busy = false;
+        btn.disabled = false;
+        btn.style.opacity = "1";
+        btn.textContent = LABEL;
+        status.textContent = msg || "";
+      }}
+
       btn.addEventListener("click", () => {{
+        if (busy) return;
         if (!navigator.geolocation) {{
-          btn.textContent = "Geolocation unavailable";
+          restore(UNAVAILABLE);
           return;
         }}
-        btn.textContent = "…";
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {{
+        busy = true;
+        btn.disabled = true;
+        btn.style.opacity = "0.75";
+        // Keep the readable label — never leave a bare "…" stuck on the button.
+        btn.textContent = LABEL;
+        status.textContent = WAITING;
+
+        const finishOk = (pos) => {{
+          try {{
             const url = new URL(window.parent.location.href);
             url.searchParams.set("vm_lat", pos.coords.latitude.toFixed(6));
             url.searchParams.set("vm_lng", pos.coords.longitude.toFixed(6));
-            window.parent.location.href = url.toString();
+            status.textContent = "";
+            window.parent.location.assign(url.toString());
+          }} catch (e) {{
+            restore(String(e && e.message ? e.message : e));
+          }}
+        }};
+
+        const finishErr = (err) => {{
+          const code = err && typeof err.code === "number" ? err.code : -1;
+          if (code === 1) restore(DENIED);
+          else if (code === 3) restore(TIMEOUT);
+          else restore((err && err.message) ? err.message : TIMEOUT);
+        }};
+
+        // Fast path first (low accuracy). Avoids long high-accuracy hangs on desktop.
+        navigator.geolocation.getCurrentPosition(
+          finishOk,
+          (err) => {{
+            if (err && err.code === 1) {{ finishErr(err); return; }}
+            navigator.geolocation.getCurrentPosition(
+              finishOk,
+              finishErr,
+              {{ enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }}
+            );
           }},
-          (err) => {{ btn.textContent = err.message || "GPS denied"; }},
-          {{ enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }}
+          {{ enableHighAccuracy: false, timeout: 6000, maximumAge: 120000 }}
         );
       }});
     }})();
@@ -2310,7 +2367,7 @@ def _gps_detect_button_html(lang: str) -> str:
 
 
 def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
-    """GPS + suburb/postcode bar. Updates st.session_state['user_location'] live."""
+    """Suburb/postcode first (always usable), optional GPS second — never blocks deals."""
     lang = current_lang()
     _ingest_gps_query_params()
 
@@ -2321,10 +2378,6 @@ def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
         "</div>",
         unsafe_allow_html=True,
     )
-
-    # Prominent browser GPS control (client device — never server IP / Melbourne invent).
-    components.html(_gps_detect_button_html(lang), height=52)
-    st.caption(t("location_gps_hint", lang))
 
     choose_label = t("location_choose", lang)
     custom_label = t("location_quick_custom", lang)
@@ -2364,6 +2417,7 @@ def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
         else:
             st.session_state.location_preset = custom_label
 
+    # Suburb controls FIRST so GPS permission prompts never gate deal browsing.
     p1, p2 = st.columns([1.25, 1.75])
     with p1:
         st.selectbox(
@@ -2381,20 +2435,19 @@ def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
             on_change=_on_text_change,
         )
 
-    # Sync canonical user_location — never invent CBD when unset / GPS already set.
+    # Sync canonical user_location. Suburb/preset picks win; keep a successful GPS
+    # fix intact when the text field still shows the GPS label.
     preset = st.session_state.get("location_preset")
     typed = (st.session_state.get("location_text") or "").strip()
     prev = current_user_location()
-    if prev.source == "gps" and prev.has_coords:
-        pass  # GPS fix wins until user explicitly picks another suburb/text.
-    elif typed and (
-        preset in {custom_label, LOCATION_CHOOSE_KEY}
-        or (preset in QUICK_SUBURBS and typed != preset)
-    ):
-        set_user_location(
-            make_user_location_from_text(typed, source="typed"),
-            sync_widgets=False,
-        )
+    keep_gps = (
+        prev.source == "gps"
+        and prev.has_coords
+        and (not typed or typed == prev.label)
+        and preset in {LOCATION_CHOOSE_KEY, custom_label, prev.label}
+    )
+    if keep_gps:
+        pass
     elif preset and preset not in {LOCATION_CHOOSE_KEY, custom_label}:
         set_user_location(
             make_user_location_from_text(preset, source="preset"),
@@ -2406,7 +2459,10 @@ def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
             sync_widgets=False,
         )
 
-    with st.expander(t("location_coords", lang), expanded=False):
+    # Optional GPS — below suburb so deny/wait never blocks Quick suburb / search.
+    with st.expander(t("location_use_gps", lang), expanded=False):
+        st.caption(t("location_gps_hint", lang))
+        components.html(_gps_detect_button_html(lang), height=84)
         c_lat, c_lng, c_btn = st.columns([1, 1, 1])
         with c_lat:
             st.number_input(
