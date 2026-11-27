@@ -25,8 +25,11 @@ from database import DB_PATH, get_connection, init_db
 from i18n import (
     DEFAULT_LANG,
     LANG_EN,
+    LANG_KO,
     LANG_ZH,
+    SUPPORTED_LANGS,
     localize_nutrient,
+    localize_reason,
     localize_symptom,
     t,
 )
@@ -282,6 +285,12 @@ SYMPTOMS: list[dict[str, Any]] = [
                 "impact": "If joint comfort is a concern, cartilage-supportive nutrients are often discussed.",
                 "action": "To help improve your symptoms, getting more **Glucosamine** can be a great choice.",
             },
+            {
+                "name": "Green Lipped Mussel",
+                "query": "green lipped mussel",
+                "impact": "Green lipped mussel is often discussed alongside joint comfort routines.",
+                "action": "To help improve joint comfort, **Green Lipped Mussel** is a common AU option.",
+            },
         ],
     },
     {
@@ -333,13 +342,19 @@ OTHER_ID = "other"
 # Free-text keyword → nutrient suggestions for the Other path.
 OTHER_KEYWORD_NUTRIENTS: list[tuple[tuple[str, ...], list[dict[str, Any]]]] = [
     (
-        ("dry eye", "eye strain", "eyes", "vision"),
+        ("dry eye", "eye strain", "eyes", "vision", "눈", "시력", "루테인", "lutein", "안구"),
         [
             {
                 "name": "Omega-3 / Fish Oil",
                 "query": "omega-3",
                 "impact": "If eye comfort is low, Omega-3s are sometimes included in routines for tear film support.",
                 "action": "To help improve your symptoms, getting more **Omega-3 / Fish Oil** can be a great choice.",
+            },
+            {
+                "name": "Lutein",
+                "query": "lutein",
+                "impact": "If screen fatigue is high, lutein is often discussed for everyday eye comfort.",
+                "action": "To help improve your symptoms, getting more **Lutein** can be a great choice.",
             },
             {
                 "name": "Vitamin A",
@@ -350,7 +365,7 @@ OTHER_KEYWORD_NUTRIENTS: list[tuple[tuple[str, ...], list[dict[str, Any]]]] = [
         ],
     ),
     (
-        ("bloat", "gut", "digest", "stomach", "ibs"),
+        ("bloat", "gut", "digest", "stomach", "ibs", "장", "프로바이오틱", "유산균", "소화"),
         [
             {
                 "name": "Probiotics",
@@ -361,7 +376,7 @@ OTHER_KEYWORD_NUTRIENTS: list[tuple[tuple[str, ...], list[dict[str, Any]]]] = [
         ],
     ),
     (
-        ("hair", "thinning", "nail", "skin"),
+        ("hair", "thinning", "nail", "skin", "탈모", "피부", "손톱"),
         [
             {
                 "name": "Collagen",
@@ -378,7 +393,7 @@ OTHER_KEYWORD_NUTRIENTS: list[tuple[tuple[str, ...], list[dict[str, Any]]]] = [
         ],
     ),
     (
-        ("heart", "circulation", "cholesterol"),
+        ("heart", "circulation", "cholesterol", "혈행", "혈관", "콜레스테롤", "coq10", "코큐텐"),
         [
             {
                 "name": "Omega-3 / Fish Oil",
@@ -391,6 +406,62 @@ OTHER_KEYWORD_NUTRIENTS: list[tuple[tuple[str, ...], list[dict[str, Any]]]] = [
                 "query": "coq10",
                 "impact": "If cellular energy in high-demand tissues is a concern, CoQ10 is often discussed.",
                 "action": "To help improve your symptoms, getting more **CoQ10** can be a great choice.",
+            },
+        ],
+    ),
+    (
+        ("liver", "milk thistle", "간", "밀크씨슬", "실리마린", "간건강"),
+        [
+            {
+                "name": "Milk Thistle",
+                "query": "milk thistle",
+                "impact": "Milk thistle (silymarin) is often discussed for everyday liver-care routines.",
+                "action": "To help support your goals, **Milk Thistle** is a popular AU pharmacy pick.",
+            },
+        ],
+    ),
+    (
+        ("joint", "green lipped", "mussell", "mussel", "관절", "초록입홍합", "초록입"),
+        [
+            {
+                "name": "Green Lipped Mussel",
+                "query": "green lipped mussel",
+                "impact": "Green lipped mussel is often discussed alongside joint comfort routines.",
+                "action": "To help improve joint comfort, **Green Lipped Mussel** is a common AU option.",
+            },
+            {
+                "name": "Glucosamine",
+                "query": "glucosamine",
+                "impact": "If joint comfort is a concern, cartilage-supportive nutrients are often discussed.",
+                "action": "To help improve your symptoms, getting more **Glucosamine** can be a great choice.",
+            },
+        ],
+    ),
+    (
+        ("fatigue", "tired", "피로", "피로회복", "비타민b", "비타b", "활력"),
+        [
+            {
+                "name": "B-Complex / Multivitamin",
+                "query": "b-complex / multivitamin",
+                "impact": "If B-vitamin intake is low, everyday energy balance may feel off.",
+                "action": "A **B-Complex / Multivitamin** is a common pick for fatigue recovery support.",
+            },
+            {
+                "name": "Vitamin B12",
+                "query": "vitamin b12",
+                "impact": "If you lack Vitamin B12, fatigue and brain fog can linger.",
+                "action": "Getting more **Vitamin B12** can be a practical next step.",
+            },
+        ],
+    ),
+    (
+        ("sleep", "muscle", "수면", "근육", "마그네슘", "경련"),
+        [
+            {
+                "name": "Magnesium",
+                "query": "magnesium",
+                "impact": "If sleep or muscle tension feels off, magnesium is often discussed.",
+                "action": "Getting more **Magnesium** can be a great choice for sleep and muscle comfort.",
             },
         ],
     ),
@@ -1423,19 +1494,24 @@ def init_state() -> None:
     # Ensure typed_keys is a set after Streamlit serialization quirks
     if not isinstance(st.session_state.typed_keys, set):
         st.session_state.typed_keys = set(st.session_state.typed_keys or [])
-    if st.session_state.lang not in (LANG_ZH, LANG_EN):
+    if st.session_state.lang not in SUPPORTED_LANGS:
         st.session_state.lang = DEFAULT_LANG
 
 
 def current_lang() -> str:
-    return st.session_state.get("lang") or DEFAULT_LANG
+    lang = st.session_state.get("lang") or DEFAULT_LANG
+    return lang if lang in SUPPORTED_LANGS else DEFAULT_LANG
 
 
 def set_lang(lang: str) -> None:
+    if lang not in SUPPORTED_LANGS:
+        return
     if lang == st.session_state.get("lang"):
         return
     st.session_state.lang = lang
     # Re-run typewriter in the new language.
+    # Do not write lang_seg here — the segmented_control widget owns that key
+    # after it is instantiated; it already holds the selected value.
     typed = set(st.session_state.get("typed_keys") or [])
     st.session_state.typed_keys = {k for k in typed if not str(k).startswith("step")}
 
@@ -1467,17 +1543,21 @@ def render_brand_header() -> None:
     )
     st.markdown(header, unsafe_allow_html=True)
 
-    # Language + mode as compact horizontal segmented tabs (layout/CSS only).
-    lang_col, mode_col = st.columns(2, gap="small")
+    # Language (zh / ko / en) + mode as compact horizontal segmented tabs.
+    lang_col, mode_col = st.columns([1.45, 1], gap="small")
     with lang_col:
         # Marker must live inside the columns block so CSS :has() can target the row.
         st.markdown('<div class="vm-top-controls"></div>', unsafe_allow_html=True)
-        lang_labels = {LANG_ZH: t("lang_zh", lang), LANG_EN: t("lang_en", lang)}
-        if "lang_seg" not in st.session_state:
+        lang_labels = {
+            LANG_ZH: t("lang_zh", lang),
+            LANG_KO: t("lang_ko", lang),
+            LANG_EN: t("lang_en", lang),
+        }
+        if "lang_seg" not in st.session_state or st.session_state.lang_seg not in SUPPORTED_LANGS:
             st.session_state.lang_seg = lang
         picked_lang = st.segmented_control(
             "Language",
-            options=[LANG_ZH, LANG_EN],
+            options=[LANG_ZH, LANG_KO, LANG_EN],
             format_func=lambda code: lang_labels.get(code, code),
             key="lang_seg",
             label_visibility="collapsed",
@@ -1943,14 +2023,20 @@ def img_src_attr(url: str) -> str:
 def nearest_store_html(nearest: NearestStore | None, retailer: str) -> str:
     lang = current_lang()
     if nearest is None:
-        meta = (
-            f"暂无映射到附近的 {esc(retailer)} 门店。可试 Docklands VIC 3008 或 Melbourne VIC 3000。"
-            if lang == LANG_ZH
-            else (
+        if lang == LANG_ZH:
+            meta = (
+                f"暂无映射到附近的 {esc(retailer)} 门店。可试 Docklands VIC 3008 或 Melbourne VIC 3000。"
+            )
+        elif lang == LANG_KO:
+            meta = (
+                f"근처 {esc(retailer)} 매장 매핑이 아직 없습니다. "
+                "Docklands VIC 3008 또는 Melbourne VIC 3000을 시도해 보세요."
+            )
+        else:
+            meta = (
                 f"No mapped {esc(retailer)} branch near this suburb yet. "
                 "Try Docklands VIC 3008 or Melbourne VIC 3000."
             )
-        )
         return (
             '<div class="nearest-box">'
             f'<p class="nearest-label">{esc(t("nearby", lang))}</p>'
@@ -1962,6 +2048,12 @@ def nearest_store_html(nearest: NearestStore | None, retailer: str) -> str:
             f"{nearest.distance_km:.1f} 公里 · 步行约 {nearest.walk_minutes} 分钟"
             if nearest.distance_km >= 0.1
             else f"不到 100 米 · 步行约 {nearest.walk_minutes} 分钟"
+        )
+    elif lang == LANG_KO:
+        dist = (
+            f"{nearest.distance_km:.1f} km · 도보 약 {nearest.walk_minutes}분"
+            if nearest.distance_km >= 0.1
+            else f"100m 미만 · 도보 약 {nearest.walk_minutes}분"
         )
     else:
         dist = (
@@ -2007,20 +2099,20 @@ def render_deal_card(
         if row.unit_price is not None
         else "Unit price n/a"
     )
+    lang = current_lang()
     why = (row.reason or "Matched to your recommended nutrients and current AU deals.").split(";")[0].strip()
-    why = re.sub(r"\s+", " ", why)
+    why = localize_reason(re.sub(r"\s+", " ", why), lang)
     if len(why) > 140:
         why = why[:137] + "…"
     rank_cls = "rank best" if rank == 1 else "rank"
-    lang = current_lang()
     if rank == 1:
         rank_label = t("lowest_price", lang)
+    elif lang == LANG_EN:
+        rank_label = f"{t('by_price', lang)}{rank}"
+    elif lang == LANG_KO:
+        rank_label = f"가격 {rank}위"
     else:
-        rank_label = (
-            f"{t('by_price', lang)}{rank}"
-            if lang == LANG_EN
-            else f"第 {rank} 低价"
-        )
+        rank_label = f"第 {rank} 低价"
     aff_url = resolve_deal_url(
         getattr(row, "product_url", None),
         getattr(row, "affiliate_url", None),
@@ -2031,7 +2123,7 @@ def render_deal_card(
         f'{esc(t("view_deal", lang))}</a>'
         f'<p class="aff-note">{esc(t("affiliate_note", lang))}</p>'
         if href
-        else f'<span class="deal-cta" style="opacity:.5">{"暂无链接" if lang == LANG_ZH else "Link unavailable"}</span>'
+        else f'<span class="deal-cta" style="opacity:.5">{esc(t("link_unavailable", lang))}</span>'
     )
     nearest_block = nearest_store_html(nearest, store)
     # CSS layered backgrounds: real photo on top, branded bottle underneath.
@@ -2111,7 +2203,7 @@ def render_tracked_deal_button(
     meta = deal_link_meta(row)
     url = resolve_deal_url(meta.get("product_url"), meta.get("affiliate_url"))
     if not url:
-        st.caption("暂无链接" if lang == LANG_ZH else "Link unavailable")
+        st.caption(t("link_unavailable", lang))
         return
     btn_label = label or t("view_deal", lang)
     if st.button(btn_label, key=key, use_container_width=True, type="primary"):
@@ -2323,7 +2415,7 @@ def render_scan_result(scan) -> None:
             "<div>"
             f"<h3>{esc(scan.brand)} · {esc(scan.product_name)}</h3>"
             f"<p>{esc(scan.main_ingredient)} · "
-            f"{'每日' if lang == LANG_ZH else 'Daily'} {scan.daily_dose:g} · "
+            f"{'每日' if lang == LANG_ZH else ('하루' if lang == LANG_KO else 'Daily')} {scan.daily_dose:g} · "
             f"{scan.total_count} {esc(scan.form)}"
             f" · <b>{esc(source_label)}</b></p>"
             "</div></div>"
@@ -2334,18 +2426,19 @@ def render_scan_result(scan) -> None:
     if str(source_label).startswith("demo") or source_label == "demo":
         reason = (st.session_state.get("scan_demo_reason") or "").strip()
         if not reason:
-            reason = (
-                "Vision 未返回可用结果，因此使用演示瓶"
-                if lang == LANG_ZH
-                else "Vision did not return a usable result, so a demo bottle is shown"
-            )
+            reason = t("demo_vision_unusable", lang)
         st.info(t("scan_demo_why", lang).format(reason=reason))
         st.caption(t("scan_pick_replace", lang))
+    gift_body = guide["gift"]
+    if lang == LANG_KO:
+        tip = t("scan_gift_customs_tip", lang)
+        if tip and tip not in gift_body:
+            gift_body = f"{gift_body} {tip}"
     cards = [
         (t("scan_who", lang), guide["who"]),
         (t("scan_dose", lang), guide["dose"]),
         (t("scan_duration", lang), guide["duration"]),
-        (t("scan_gift", lang), guide["gift"]),
+        (t("scan_gift", lang), gift_body),
     ]
     st.markdown(
         '<div class="guide-grid">'
@@ -2415,9 +2508,7 @@ def render_scan_mode() -> None:
         f"GEMINI={'✓' if env_info.get('GEMINI_API_KEY') == 'set' or env_info.get('GOOGLE_API_KEY') == 'set' else '✗'} · "
         f"OPENAI={'✓' if env_info.get('OPENAI_API_KEY') == 'set' else '✗'}"
     )
-    st.caption(
-        ("Vision Key 状态： " if lang == LANG_ZH else "Vision key status: ") + key_state
-    )
+    st.caption(t("vision_key_status", lang) + key_state)
 
     cam_col, up_col = st.columns(2)
     with cam_col:
@@ -2458,6 +2549,7 @@ def render_scan_mode() -> None:
                     session_id=ensure_anon_session_id(),
                     use_vision=has_key,
                     filename_hint=filename_hint,
+                    lang=lang,
                 )
             _persist_scan(result.scan)
             st.session_state.scan_inline_result = True
@@ -2516,23 +2608,24 @@ def render_scan_mode() -> None:
                 _persist_scan(found)
                 st.rerun()
             else:
-                st.warning("未找到匹配产品" if lang == LANG_ZH else "No matching product found")
+                st.warning(t("no_match_product", lang))
 
     st.caption(t("scan_demo_hint", lang))
     # Keep sample picker usable even after a fallback so users can replace the result.
     demo_cols = st.columns(min(4, len(SAMPLE_BOTTLES)))
     for idx, sample in enumerate(SAMPLE_BOTTLES):
-        label = sample["label_zh"] if lang == LANG_ZH else sample["label_en"]
+        if lang == LANG_ZH:
+            label = sample.get("label_zh") or sample.get("label_en")
+        elif lang == LANG_KO:
+            label = sample.get("label_ko") or sample.get("label_en")
+        else:
+            label = sample.get("label_en") or sample.get("label_zh")
         with demo_cols[idx % len(demo_cols)]:
             if st.button(label, key=f"demo_{sample['id']}", use_container_width=True):
                 demo = sample_by_id(sample["id"])
                 if demo:
                     st.session_state.scan_inline_result = False
-                    st.session_state.scan_demo_reason = (
-                        "你手动选择了演示样例"
-                        if lang == LANG_ZH
-                        else "You manually selected a demo sample"
-                    )
+                    st.session_state.scan_demo_reason = t("demo_manual_pick", lang)
                     _persist_scan(demo)
                     st.rerun()
 

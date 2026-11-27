@@ -1,396 +1,394 @@
-"""Simplified Chinese / English UI strings for VitaMatch AU."""
-
+"""Simplified Chinese / Korean / English UI strings for VitaMatch AU."""
 from __future__ import annotations
 
 from typing import Any
 
 LANG_ZH = "zh"
+LANG_KO = "ko"
 LANG_EN = "en"
 DEFAULT_LANG = LANG_ZH
+SUPPORTED_LANGS = (LANG_ZH, LANG_KO, LANG_EN)
 
-UI: dict[str, dict[str, str]] = {
-    "tagline": {
-        "zh": "智能保健品指南 · 澳洲最低价匹配",
-        "en": "Smart supplement guide & lowest AU prices",
-    },
-    "mode_guide": {"zh": "症状匹配", "en": "Symptoms Guide"},
-    "mode_scan": {"zh": "拍照识保健品", "en": "Scan Bottle"},
-    "lang_zh": {"zh": "简体中文", "en": "简体中文"},
-    "lang_en": {"zh": "English", "en": "English"},
-    "step_symptoms": {"zh": "1. 症状", "en": "1. Symptoms"},
-    "step_solution": {"zh": "2. 方案", "en": "2. Solution"},
-    "step_recommend": {"zh": "3. 推荐", "en": "3. Recommend"},
-    "step1_question": {
-        "zh": "我们吃保健品是为了维持健康。你现在有哪些不适或关注点？",
-        "en": "We take supplements to maintain and stay healthy. What symptoms are you experiencing right now?",
-    },
-    "choice_hint": {
-        "zh": "点击卡片即可多选 — 可同时选择多项",
-        "en": "Tap any card to select — multi-select stays on.",
-    },
-    "other_placeholder": {
-        "zh": "描述你的症状… 例如：眼睛干涩、腹胀、掉发",
-        "en": "Describe your symptoms… e.g. dry eyes, bloating, hair thinning",
-    },
-    "continue_solution": {"zh": "继续查看方案 →", "en": "Continue to Solution →"},
-    "need_selection": {
-        "zh": "请至少选择一项。若选择「其他」，请补充简短说明。",
-        "en": "Select at least one concern. If you choose Other, add a short note.",
-    },
-    "selected": {"zh": "已选", "en": "Selected"},
-    "other_title": {"zh": "其他", "en": "Other"},
-    "other_tag": {"zh": "自定义", "en": "Custom"},
-    "step2_intro": {
-        "zh": "根据你分享的情况，以下是常见营养缺口的表现，以及往往值得优先考虑的补充方向。",
-        "en": "Based on what you shared, here is how common nutrient gaps can show up — and which options are often a smart next step.",
-    },
-    "nutrient_kicker": {"zh": "营养素", "en": "Nutrient"},
-    "back": {"zh": "← 返回", "en": "← Back"},
-    "show_deals": {"zh": "查看最低价门店 →", "en": "Show Cheapest Stores →"},
-    "step3_intro": {
-        "zh": "以下是匹配你推荐营养素的澳洲最低价优惠：先看每种营养素的最低价，再浏览全部比价列表。",
-        "en": "Lowest-priced AU deals for your selected nutrients — best price per nutrient first, then the full cheapest-first list.",
-    },
-    "best_per_nutrient": {
-        "zh": "各营养素最低价（Best Price per Selected Nutrient）",
-        "en": "Best Price per Selected Nutrient",
-    },
-    "best_per_nutrient_blurb": {
-        "zh": "你选中的每一种营养素至少对应一条当前最低价优惠，便于横向对比。",
-        "en": "At least one current best-price deal for each nutrient you selected — easy side-by-side comparison.",
-    },
-    "all_deals_title": {
-        "zh": "全部匹配优惠（按价格从低到高）",
-        "en": "All matching deals (lowest price first)",
-    },
-    "nutrient_tag": {"zh": "营养素", "en": "Nutrient"},
-    "no_deal_for_nutrient": {
-        "zh": "目录中暂无该营养素的在售优惠",
-        "en": "No in-stock deal for this nutrient in the catalog yet",
-    },
-    "nearest_title": {
-        "zh": "附近门店 & Google 地图导航",
-        "en": "Nearest Store & Google Maps Directions",
-    },
-    "nearest_blurb": {
-        "zh": "输入你的 suburb 或邮编（可选浏览器定位）。我们用内置墨尔本门店数据匹配 Coles、Woolworths、Chemist Warehouse — 无需 API Key。",
-        "en": "Enter your suburb or postcode (browser geolocation is optional). We match Coles, Woolworths, and Chemist Warehouse branches near Melbourne using built-in locations — no API key required.",
-    },
-    "location_label": {"zh": "你的 suburb / 邮编", "en": "Your suburb / postcode"},
-    "location_placeholder": {
-        "zh": "例如 Docklands VIC 3008 或 Melbourne VIC 3000",
-        "en": "e.g. Docklands VIC 3008 or Melbourne VIC 3000",
-    },
-    "find_nearest": {"zh": "查找最近门店", "en": "Find Nearest Store"},
-    "directions_origin": {"zh": "导航起点", "en": "Directions origin"},
-    "retailer_filter": {"zh": "零售商筛选", "en": "Retailer filter"},
-    "max_budget": {"zh": "最高预算 (AUD)", "en": "Max budget (AUD)"},
-    "show_top": {"zh": "显示数量", "en": "Show top"},
-    "lowest_price": {"zh": "最低价", "en": "Lowest price"},
-    "by_price": {"zh": "按价格 #", "en": "# by price"},
-    "view_deal": {"zh": "查看优惠 ↗", "en": "View Deal ↗"},
-    "affiliate_note": {
-        "zh": "联盟合作链接 · 价格已核对",
-        "en": "Affiliate partner link · Price verified",
-    },
-    "gift_buy_2": {"zh": "按建议买 2 瓶（联盟价）↗", "en": "Buy 2 bottles (affiliate) ↗"},
-    "gift_buy_3": {"zh": "按建议买 3 瓶（联盟价）↗", "en": "Buy 3 bottles (affiliate) ↗"},
-    "open_tracked": {"zh": "打开联盟优惠", "en": "Open affiliate deal"},
-    "vision_too_large": {
-        "zh": "图片超过 4MB，请压缩后再上传。",
-        "en": "Image exceeds 4MB. Please compress and try again.",
-    },
-    "vision_session_limit": {
-        "zh": "本会话 Vision 识别次数已达上限，请改用样例扫描或产品名搜索。",
-        "en": "Session Vision limit reached — use a sample scan or product-name search.",
-    },
-    "vision_daily_limit": {
-        "zh": "今日 Vision 识别次数已达上限，请改用样例扫描或产品名搜索。",
-        "en": "Daily Vision limit reached — use a sample scan or product-name search.",
-    },
-    "vision_cache_hit": {
-        "zh": "已命中本地扫描缓存（未调用 Vision API）。",
-        "en": "Served from local scan cache (no Vision API call).",
-    },
-    "maps_cta": {"zh": "打开 Google 地图 ↗", "en": "Open in Google Maps ↗"},
-    "nearby": {"zh": "附近", "en": "Nearby"},
-    "start_over": {"zh": "重新开始", "en": "Start Over"},
-    "back_solution": {"zh": "← 返回方案", "en": "← Back to Solution"},
-    "empty_deals": {
-        "zh": "暂无匹配优惠。可尝试提高预算、清除零售商筛选，或调整症状。",
-        "en": "No matching deals for this combination. Try raising your budget, clearing the retailer filter, or adjusting symptoms.",
-    },
-    "empty_db": {
-        "zh": "尚未找到优惠数据。请先运行爬虫与 normalize_products.py，然后刷新页面。",
-        "en": "No deal data found yet. Run the scrapers and normalize_products.py first, then refresh this page.",
-    },
-    "disclaimer": {
-        "zh": "非医疗建议。开始补充前请咨询合格医师，尤其是怀孕、服药或患有慢性病时。",
-        "en": "Not medical advice. Speak with a qualified clinician before starting supplements, especially if you are pregnant, taking medication, or managing a condition.",
-    },
-    "privacy_summary": {
-        "zh": "无需登录 · 不收集个人身份信息。仅作信息参考与比价/门店导航，不构成医疗建议；服用前请核对标签并咨询专业人士。部分链接为联盟推广链接，不额外增加购买价格。",
-        "en": "No account required · No personal data collected. For general information and price/store comparison only—not medical advice. Check labels and consult a healthcare professional. Affiliate links may earn a commission at no extra cost to you.",
-    },
-    "privacy_expander_title": {
-        "zh": "隐私与免责声明",
-        "en": "Privacy & Disclaimer",
-    },
-    "privacy_anon_title": {
-        "zh": "匿名会话（Anonymous Session）",
-        "en": "Anonymous Session",
-    },
-    "privacy_anon_body": {
-        "zh": "本应用无需登录。我们仅生成随机 UUID 会话标识（session_id），用于限制扫描次数与记录联盟点击，不收集姓名、邮箱、账号或其他可识别个人身份的信息。",
-        "en": "No login is required. We only create a random UUID session_id to enforce scan limits and log affiliate clicks—never your name, email, account, or other personally identifiable information.",
-    },
-    "privacy_health_title": {
-        "zh": "健康信息免责（Health Disclaimer）",
-        "en": "Health Disclaimer",
-    },
-    "privacy_health_body": {
-        "zh": "内容仅供一般信息与比价/门店导航参考，不构成诊断、处方或医疗建议。服用任何保健品前请核对标签，并咨询合格医疗专业人士，尤其是在怀孕、服药或有慢性病时。",
-        "en": "Content is for general information and price/store comparison only—not diagnosis, prescription, or medical advice. Check labels and consult a qualified healthcare professional before use, especially if pregnant, on medication, or managing a condition.",
-    },
-    "privacy_affiliate_title": {
-        "zh": "联盟链接说明（Affiliate Disclosure）",
-        "en": "Affiliate Disclosure",
-    },
-    "privacy_affiliate_body": {
-        "zh": "部分“查看优惠 / 购买”链接为联盟推广链接。您点击后我们可能获得佣金，不会额外增加您的购买价格。价格以零售商页面最终显示为准。",
-        "en": "Some View Deal / buy links are affiliate partner links. We may earn a commission if you click through, at no extra cost to you. Final prices are always those shown on the retailer’s page.",
-    },
-    # Scan mode
-    "scan_title": {"zh": "拍照识保健品", "en": "Scan Bottle"},
-    "scan_blurb": {
-        "zh": "在 Chemist Warehouse、Coles 或 Woolworths 拍下瓶身，或从相册上传。我们会解读品牌、成分与服用量，并给出送礼瓶数建议与附近最低价。",
-        "en": "Snap a bottle at Chemist Warehouse, Coles or Woolworths — or upload from your gallery. We read brand, ingredients and dose, then suggest gift pack size plus nearby lowest prices.",
-    },
-    "scan_camera": {"zh": "拍照识别", "en": "Take a photo"},
-    "scan_upload": {"zh": "上传瓶身照片", "en": "Upload bottle photo"},
-    "scan_analyze_btn": {"zh": "分析瓶身", "en": "Analyze Bottle"},
-    "scan_analyze_hint": {
-        "zh": "上传或拍照后点击下方按钮，立即查看产品名、成分、服用量、送礼瓶数与最低价联盟链接。",
-        "en": "After uploading or taking a photo, tap below to show product name, ingredient, daily dose, gift bottles, and lowest affiliate deals.",
-    },
-    "scan_fallback_note": {
-        "zh": "已切换到免费样例 / 文本搜索路径（未计费调用 Vision）。",
-        "en": "Fell back to free sample / text search (no billable Vision call).",
-    },
-    "scan_vision_ok": {
-        "zh": "Vision 识别成功",
-        "en": "Vision analysis succeeded",
-    },
-    "scan_demo_why": {
-        "zh": "demo 说明：当前显示演示结果 — {reason}。可用下方样例或产品名搜索立即替换。",
-        "en": "demo note: showing a demo result — {reason}. Use a sample or product search below to replace it.",
-    },
-    "scan_pick_replace": {
-        "zh": "不满意？选择样例或搜索产品名即可替换当前结果。",
-        "en": "Not right? Pick a sample or search a product name to replace this result.",
-    },
-    "scan_search": {"zh": "或按产品名搜索", "en": "Or search by product name"},
-    "scan_search_ph": {
-        "zh": "例如：Swisse Magnesium / 澳佳宝 维生素D",
-        "en": "e.g. Swisse Magnesium / Blackmores Vitamin D",
-    },
-    "scan_search_btn": {"zh": "搜索并分析", "en": "Search & analyse"},
-    "scan_demo": {"zh": "试用样例扫描（演示瓶）", "en": "Try Sample Scan (demo bottle)"},
-    "scan_demo_hint": {
-        "zh": "没有 API Key 也能演示：选择一款样例瓶立即查看完整指南。",
-        "en": "Works offline without an API key — pick a demo bottle for a full guide.",
-    },
-    "scan_analyzing": {"zh": "正在识别瓶身…", "en": "Reading the bottle…"},
-    "scan_api_note": {
-        "zh": "已配置 Vision API 时将自动识图；否则使用样例 / 搜索结果。",
-        "en": "Uses Vision API when a key is set; otherwise falls back to sample / search.",
-    },
-    "scan_who": {"zh": "适合人群与功效", "en": "Who it’s for & benefits"},
-    "scan_dose": {"zh": "每日服用方法", "en": "Daily serving"},
-    "scan_duration": {"zh": "一瓶吃多久", "en": "How long one bottle lasts"},
-    "scan_gift": {"zh": "送礼买几瓶合适", "en": "Gift pack suggestion"},
-    "scan_deal": {"zh": "当前澳洲最低价", "en": "Lowest AU price now"},
-    "scan_no_deal": {
-        "zh": "数据库中暂无完全匹配的在售优惠，可改用症状匹配查看相近营养素。",
-        "en": "No exact deal in the catalog yet — try the Symptoms Guide for related nutrients.",
-    },
-}
+UI: dict[str, dict[str, str]] = {'tagline': {'zh': '智能保健品指南 · 澳洲最低价匹配',
+             'en': 'Smart supplement guide & lowest AU prices',
+             'ko': '스마트 건강기능식품 가이드 · 호주 최저가 매칭'},
+ 'mode_guide': {'zh': '症状匹配', 'en': 'Symptoms Guide', 'ko': '증상 매칭'},
+ 'mode_scan': {'zh': '拍照识保健品', 'en': 'Scan Bottle', 'ko': '병 촬영 인식'},
+ 'lang_zh': {'zh': '简体中文', 'en': '简体中文', 'ko': '简体中文'},
+ 'lang_en': {'zh': 'English', 'en': 'English', 'ko': 'English'},
+ 'step_symptoms': {'zh': '1. 症状', 'en': '1. Symptoms', 'ko': '1. 증상'},
+ 'step_solution': {'zh': '2. 方案', 'en': '2. Solution', 'ko': '2. 플랜'},
+ 'step_recommend': {'zh': '3. 推荐', 'en': '3. Recommend', 'ko': '3. 추천'},
+ 'step1_question': {'zh': '我们吃保健品是为了维持健康。你现在有哪些不适或关注点？',
+                    'en': 'We take supplements to maintain and stay healthy. What symptoms are you '
+                          'experiencing right now?',
+                    'ko': '건강기능식품은 건강을 지키기 위해 먹습니다. 지금 어떤 불편함이나 관심사가 있나요?'},
+ 'choice_hint': {'zh': '点击卡片即可多选 — 可同时选择多项',
+                 'en': 'Tap any card to select — multi-select stays on.',
+                 'ko': '카드를 눌러 다중 선택하세요 — 여러 항목을 함께 고를 수 있습니다'},
+ 'other_placeholder': {'zh': '描述你的症状… 例如：眼睛干涩、腹胀、掉发',
+                       'en': 'Describe your symptoms… e.g. dry eyes, bloating, hair thinning',
+                       'ko': '증상을 적어 주세요… 예: 눈 건조, 더부룩함, 탈모'},
+ 'continue_solution': {'zh': '继续查看方案 →', 'en': 'Continue to Solution →', 'ko': '플랜 보기 →'},
+ 'need_selection': {'zh': '请至少选择一项。若选择「其他」，请补充简短说明。',
+                    'en': 'Select at least one concern. If you choose Other, add a short note.',
+                    'ko': '하나 이상 선택해 주세요. 「기타」를 고르면 짧은 설명을 적어 주세요.'},
+ 'selected': {'zh': '已选', 'en': 'Selected', 'ko': '선택됨'},
+ 'other_title': {'zh': '其他', 'en': 'Other', 'ko': '기타'},
+ 'other_tag': {'zh': '自定义', 'en': 'Custom', 'ko': '직접 입력'},
+ 'step2_intro': {'zh': '根据你分享的情况，以下是常见营养缺口的表现，以及往往值得优先考虑的补充方向。',
+                 'en': 'Based on what you shared, here is how common nutrient gaps can show up — '
+                       'and which options are often a smart next step.',
+                 'ko': '말씀해 주신 내용을 바탕으로, 흔히 부족한 영양소와 우선 살펴볼 방향을 정리했습니다.'},
+ 'nutrient_kicker': {'zh': '营养素', 'en': 'Nutrient', 'ko': '영양소'},
+ 'back': {'zh': '← 返回', 'en': '← Back', 'ko': '← 뒤로'},
+ 'show_deals': {'zh': '查看最低价门店 →', 'en': 'Show Cheapest Stores →', 'ko': '최저가 매장 보기 →'},
+ 'step3_intro': {'zh': '以下是匹配你推荐营养素的澳洲最低价优惠：先看每种营养素的最低价，再浏览全部比价列表。',
+                 'en': 'Lowest-priced AU deals for your selected nutrients — best price per '
+                       'nutrient first, then the full cheapest-first list.',
+                 'ko': '선택한 영양소에 맞는 호주 최저가 딜입니다. 영양소별 최저가를 먼저 본 뒤, 전체 가격순 목록을 확인하세요.'},
+ 'best_per_nutrient': {'zh': '各营养素最低价（Best Price per Selected Nutrient）',
+                       'en': 'Best Price per Selected Nutrient',
+                       'ko': '선택 영양소별 최저가 (Best Price per Selected Nutrient)'},
+ 'best_per_nutrient_blurb': {'zh': '你选中的每一种营养素至少对应一条当前最低价优惠，便于横向对比。',
+                             'en': 'At least one current best-price deal for each nutrient you '
+                                   'selected — easy side-by-side comparison.',
+                             'ko': '선택한 각 영양소마다 현재 최저가 딜을 최소 1개씩 보여 드려 비교하기 쉽습니다.'},
+ 'all_deals_title': {'zh': '全部匹配优惠（按价格从低到高）',
+                     'en': 'All matching deals (lowest price first)',
+                     'ko': '전체 매칭 딜 (낮은 가격순)'},
+ 'nutrient_tag': {'zh': '营养素', 'en': 'Nutrient', 'ko': '영양소'},
+ 'no_deal_for_nutrient': {'zh': '目录中暂无该营养素的在售优惠',
+                          'en': 'No in-stock deal for this nutrient in the catalog yet',
+                          'ko': '카탈로그에 해당 영양소의 판매 중 딜이 아직 없습니다'},
+ 'nearest_title': {'zh': '附近门店 & Google 地图导航',
+                   'en': 'Nearest Store & Google Maps Directions',
+                   'ko': '근처 매장 & Google 지도 길찾기'},
+ 'nearest_blurb': {'zh': '输入你的 suburb 或邮编（可选浏览器定位）。我们用内置墨尔本门店数据匹配 Coles、Woolworths、Chemist '
+                         'Warehouse — 无需 API Key。',
+                   'en': 'Enter your suburb or postcode (browser geolocation is optional). We '
+                         'match Coles, Woolworths, and Chemist Warehouse branches near Melbourne '
+                         'using built-in locations — no API key required.',
+                   'ko': 'suburb 또는 우편번호를 입력하세요(브라우저 위치 선택). 내장 멜버른 매장 데이터로 Coles, Woolworths, '
+                         'Chemist Warehouse를 매칭합니다 — API Key 불필요.'},
+ 'location_label': {'zh': '你的 suburb / 邮编', 'en': 'Your suburb / postcode', 'ko': 'suburb / 우편번호'},
+ 'location_placeholder': {'zh': '例如 Docklands VIC 3008 或 Melbourne VIC 3000',
+                          'en': 'e.g. Docklands VIC 3008 or Melbourne VIC 3000',
+                          'ko': '예: Docklands VIC 3008 또는 Melbourne VIC 3000'},
+ 'find_nearest': {'zh': '查找最近门店', 'en': 'Find Nearest Store', 'ko': '가장 가까운 매장 찾기'},
+ 'directions_origin': {'zh': '导航起点', 'en': 'Directions origin', 'ko': '길찾기 출발지'},
+ 'retailer_filter': {'zh': '零售商筛选', 'en': 'Retailer filter', 'ko': '판매처 필터'},
+ 'max_budget': {'zh': '最高预算 (AUD)', 'en': 'Max budget (AUD)', 'ko': '최대 예산 (AUD)'},
+ 'show_top': {'zh': '显示数量', 'en': 'Show top', 'ko': '표시 개수'},
+ 'lowest_price': {'zh': '最低价', 'en': 'Lowest price', 'ko': '최저가'},
+ 'by_price': {'zh': '按价格 #', 'en': '# by price', 'ko': '가격순 #'},
+ 'view_deal': {'zh': '查看优惠 ↗', 'en': 'View Deal ↗', 'ko': '딜 보기 ↗'},
+ 'affiliate_note': {'zh': '联盟合作链接 · 价格已核对',
+                    'en': 'Affiliate partner link · Price verified',
+                    'ko': '제휴 파트너 링크 · 가격 확인됨'},
+ 'gift_buy_2': {'zh': '按建议买 2 瓶（联盟价）↗',
+                'en': 'Buy 2 bottles (affiliate) ↗',
+                'ko': '추천 2병 구매 (제휴가) ↗'},
+ 'gift_buy_3': {'zh': '按建议买 3 瓶（联盟价）↗',
+                'en': 'Buy 3 bottles (affiliate) ↗',
+                'ko': '추천 3병 구매 (제휴가) ↗'},
+ 'open_tracked': {'zh': '打开联盟优惠', 'en': 'Open affiliate deal', 'ko': '제휴 딜 열기'},
+ 'vision_too_large': {'zh': '图片超过 4MB，请压缩后再上传。',
+                      'en': 'Image exceeds 4MB. Please compress and try again.',
+                      'ko': '이미지가 4MB를 초과합니다. 압축 후 다시 올려 주세요.'},
+ 'vision_session_limit': {'zh': '本会话 Vision 识别次数已达上限，请改用样例扫描或产品名搜索。',
+                          'en': 'Session Vision limit reached — use a sample scan or product-name '
+                                'search.',
+                          'ko': '이 세션의 Vision 인식 한도에 도달했습니다. 샘플 스캔이나 제품명 검색을 이용해 주세요.'},
+ 'vision_daily_limit': {'zh': '今日 Vision 识别次数已达上限，请改用样例扫描或产品名搜索。',
+                        'en': 'Daily Vision limit reached — use a sample scan or product-name '
+                              'search.',
+                        'ko': '오늘 Vision 인식 한도에 도달했습니다. 샘플 스캔이나 제품명 검색을 이용해 주세요.'},
+ 'vision_cache_hit': {'zh': '已命中本地扫描缓存（未调用 Vision API）。',
+                      'en': 'Served from local scan cache (no Vision API call).',
+                      'ko': '로컬 스캔 캐시에서 불러왔습니다 (Vision API 미호출).'},
+ 'maps_cta': {'zh': '打开 Google 地图 ↗', 'en': 'Open in Google Maps ↗', 'ko': 'Google 지도 열기 ↗'},
+ 'nearby': {'zh': '附近', 'en': 'Nearby', 'ko': '근처'},
+ 'start_over': {'zh': '重新开始', 'en': 'Start Over', 'ko': '다시 시작'},
+ 'back_solution': {'zh': '← 返回方案', 'en': '← Back to Solution', 'ko': '← 플랜으로'},
+ 'empty_deals': {'zh': '暂无匹配优惠。可尝试提高预算、清除零售商筛选，或调整症状。',
+                 'en': 'No matching deals for this combination. Try raising your budget, clearing '
+                       'the retailer filter, or adjusting symptoms.',
+                 'ko': '맞는 딜이 없습니다. 예산을 높이거나 판매처 필터를 끄거나 증상을 바꿔 보세요.'},
+ 'empty_db': {'zh': '尚未找到优惠数据。请先运行爬虫与 normalize_products.py，然后刷新页面。',
+              'en': 'No deal data found yet. Run the scrapers and normalize_products.py first, '
+                    'then refresh this page.',
+              'ko': '딜 데이터가 아직 없습니다. 스크래퍼와 normalize_products.py를 실행한 뒤 새로고침하세요.'},
+ 'disclaimer': {'zh': '非医疗建议。开始补充前请咨询合格医师，尤其是怀孕、服药或患有慢性病时。',
+                'en': 'Not medical advice. Speak with a qualified clinician before starting '
+                      'supplements, especially if you are pregnant, taking medication, or managing '
+                      'a condition.',
+                'ko': '의료 조언이 아닙니다. 특히 임신·복약·만성질환이 있다면 보충 전에 전문의와 상담하세요.'},
+ 'privacy_summary': {'zh': '无需登录 · '
+                           '不收集个人身份信息。仅作信息参考与比价/门店导航，不构成医疗建议；服用前请核对标签并咨询专业人士。部分链接为联盟推广链接，不额外增加购买价格。',
+                     'en': 'No account required · No personal data collected. For general '
+                           'information and price/store comparison only—not medical advice. Check '
+                           'labels and consult a healthcare professional. Affiliate links may earn '
+                           'a commission at no extra cost to you.',
+                     'ko': '로그인 불필요 · 개인 식별 정보 미수집. 일반 정보와 가격/매장 비교용이며 의료 조언이 아닙니다. 복용 전 라벨을 확인하고 '
+                           '전문가와 상담하세요. 일부 링크는 제휴 링크이며 추가 비용은 없습니다.'},
+ 'privacy_expander_title': {'zh': '隐私与免责声明', 'en': 'Privacy & Disclaimer', 'ko': '개인정보 및 면책 고지'},
+ 'privacy_anon_title': {'zh': '匿名会话（Anonymous Session）',
+                        'en': 'Anonymous Session',
+                        'ko': '익명 세션 (Anonymous Session)'},
+ 'privacy_anon_body': {'zh': '本应用无需登录。我们仅生成随机 UUID '
+                             '会话标识（session_id），用于限制扫描次数与记录联盟点击，不收集姓名、邮箱、账号或其他可识别个人身份的信息。',
+                       'en': 'No login is required. We only create a random UUID session_id to '
+                             'enforce scan limits and log affiliate clicks—never your name, email, '
+                             'account, or other personally identifiable information.',
+                       'ko': '로그인이 필요 없습니다. 스캔 한도와 제휴 클릭 기록용으로 무작위 UUID session_id만 만들며, 이름·이메일·계정 '
+                             '등 개인 식별 정보는 수집하지 않습니다.'},
+ 'privacy_health_title': {'zh': '健康信息免责（Health Disclaimer）',
+                          'en': 'Health Disclaimer',
+                          'ko': '건강 정보 면책 (Health Disclaimer)'},
+ 'privacy_health_body': {'zh': '内容仅供一般信息与比价/门店导航参考，不构成诊断、处方或医疗建议。服用任何保健品前请核对标签，并咨询合格医疗专业人士，尤其是在怀孕、服药或有慢性病时。',
+                         'en': 'Content is for general information and price/store comparison '
+                               'only—not diagnosis, prescription, or medical advice. Check labels '
+                               'and consult a qualified healthcare professional before use, '
+                               'especially if pregnant, on medication, or managing a condition.',
+                         'ko': '내용은 일반 정보와 가격/매장 비교용이며 진단·처방·의료 조언이 아닙니다. 복용 전 라벨을 확인하고, '
+                               '임신·복약·만성질환 시 전문의와 상담하세요.'},
+ 'privacy_affiliate_title': {'zh': '联盟链接说明（Affiliate Disclosure）',
+                             'en': 'Affiliate Disclosure',
+                             'ko': '제휴 링크 고지 (Affiliate Disclosure)'},
+ 'privacy_affiliate_body': {'zh': '部分“查看优惠 / '
+                                  '购买”链接为联盟推广链接。您点击后我们可能获得佣金，不会额外增加您的购买价格。价格以零售商页面最终显示为准。',
+                            'en': 'Some View Deal / buy links are affiliate partner links. We may '
+                                  'earn a commission if you click through, at no extra cost to '
+                                  'you. Final prices are always those shown on the retailer’s '
+                                  'page.',
+                            'ko': '일부 「딜 보기 / 구매」 링크는 제휴 파트너 링크입니다. 클릭 시 수수료가 발생할 수 있으나 구매 가격은 '
+                                  '추가되지 않습니다. 최종 가격은 판매처 페이지 표시가 기준입니다.'},
+ 'scan_title': {'zh': '拍照识保健品', 'en': 'Scan Bottle', 'ko': '병 촬영 인식'},
+ 'scan_blurb': {'zh': '在 Chemist Warehouse、Coles 或 Woolworths '
+                      '拍下瓶身，或从相册上传。我们会解读品牌、成分与服用量，并给出送礼瓶数建议与附近最低价。',
+                'en': 'Snap a bottle at Chemist Warehouse, Coles or Woolworths — or upload from '
+                      'your gallery. We read brand, ingredients and dose, then suggest gift pack '
+                      'size plus nearby lowest prices.',
+                'ko': 'Chemist Warehouse, Coles 또는 Woolworths에서 병을 찍거나 앨범에서 업로드하세요. 브랜드·성분·복용량을 읽고 '
+                      '선물용 병 수와 근처 최저가를 안내합니다.'},
+ 'scan_camera': {'zh': '拍照识别', 'en': 'Take a photo', 'ko': '사진 촬영'},
+ 'scan_upload': {'zh': '上传瓶身照片', 'en': 'Upload bottle photo', 'ko': '병 사진 업로드'},
+ 'scan_analyze_btn': {'zh': '分析瓶身', 'en': 'Analyze Bottle', 'ko': '병 분석하기'},
+ 'scan_analyze_hint': {'zh': '上传或拍照后点击下方按钮，立即查看产品名、成分、服用量、送礼瓶数与最低价联盟链接。',
+                       'en': 'After uploading or taking a photo, tap below to show product name, '
+                             'ingredient, daily dose, gift bottles, and lowest affiliate deals.',
+                       'ko': '업로드 또는 촬영 후 아래 버튼을 누르면 제품명·성분·복용량·선물 병 수·최저가 제휴 링크가 바로 표시됩니다.'},
+ 'scan_fallback_note': {'zh': '已切换到免费样例 / 文本搜索路径（未计费调用 Vision）。',
+                        'en': 'Fell back to free sample / text search (no billable Vision call).',
+                        'ko': '무료 샘플 / 텍스트 검색 경로로 전환했습니다 (Vision 과금 호출 없음).'},
+ 'scan_vision_ok': {'zh': 'Vision 识别成功', 'en': 'Vision analysis succeeded', 'ko': 'Vision 인식 성공'},
+ 'scan_demo_why': {'zh': 'demo 说明：当前显示演示结果 — {reason}。可用下方样例或产品名搜索立即替换。',
+                   'en': 'demo note: showing a demo result — {reason}. Use a sample or product '
+                         'search below to replace it.',
+                   'ko': 'demo 안내: 지금 보이는 결과는 데모입니다 — {reason}. 아래 샘플이나 제품명 검색으로 바로 바꿀 수 있습니다.'},
+ 'scan_pick_replace': {'zh': '不满意？选择样例或搜索产品名即可替换当前结果。',
+                       'en': 'Not right? Pick a sample or search a product name to replace this '
+                             'result.',
+                       'ko': '결과가 맞지 않나요? 샘플을 고르거나 제품명을 검색해 바꾸세요.'},
+ 'scan_search': {'zh': '或按产品名搜索', 'en': 'Or search by product name', 'ko': '또는 제품명으로 검색'},
+ 'scan_search_ph': {'zh': '例如：Swisse Magnesium / 澳佳宝 维生素D',
+                    'en': 'e.g. Swisse Magnesium / Blackmores Vitamin D',
+                    'ko': '예: Swisse Magnesium / Blackmores Vitamin D / 밀크씨슬'},
+ 'scan_search_btn': {'zh': '搜索并分析', 'en': 'Search & analyse', 'ko': '검색 및 분석'},
+ 'scan_demo': {'zh': '试用样例扫描（演示瓶）', 'en': 'Try Sample Scan (demo bottle)', 'ko': '샘플 스캔 체험 (데모 병)'},
+ 'scan_demo_hint': {'zh': '没有 API Key 也能演示：选择一款样例瓶立即查看完整指南。',
+                    'en': 'Works offline without an API key — pick a demo bottle for a full guide.',
+                    'ko': 'API Key 없이도 체험 가능 — 데모 병을 고르면 전체 가이드가 표시됩니다.'},
+ 'scan_analyzing': {'zh': '正在识别瓶身…', 'en': 'Reading the bottle…', 'ko': '병 라벨을 읽는 중…'},
+ 'scan_api_note': {'zh': '已配置 Vision API 时将自动识图；否则使用样例 / 搜索结果。',
+                   'en': 'Uses Vision API when a key is set; otherwise falls back to sample / '
+                         'search.',
+                   'ko': 'Vision API 키가 있으면 자동 인식하고, 없으면 샘플/검색 결과로 안내합니다.'},
+ 'scan_who': {'zh': '适合人群与功效', 'en': 'Who it’s for & benefits', 'ko': '대상 & 효능'},
+ 'scan_dose': {'zh': '每日服用方法', 'en': 'Daily serving', 'ko': '하루 복용법'},
+ 'scan_duration': {'zh': '一瓶吃多久', 'en': 'How long one bottle lasts', 'ko': '한 병 소진 기간'},
+ 'scan_gift': {'zh': '送礼买几瓶合适', 'en': 'Gift pack suggestion', 'ko': '선물 추천 병 수'},
+ 'scan_deal': {'zh': '当前澳洲最低价', 'en': 'Lowest AU price now', 'ko': '현재 호주 최저가'},
+ 'scan_no_deal': {'zh': '数据库中暂无完全匹配的在售优惠，可改用症状匹配查看相近营养素。',
+                  'en': 'No exact deal in the catalog yet — try the Symptoms Guide for related '
+                        'nutrients.',
+                  'ko': '카탈로그에 정확히 맞는 판매 딜이 없습니다 — 증상 매칭으로 비슷한 영양소를 확인해 보세요.'},
+ 'lang_ko': {'zh': '한국어', 'en': '한국어', 'ko': '한국어'},
+ 'scan_gift_customs_tip': {'zh': '参考：入境韩国时，保健食品一般建议总计不超过 6 瓶以免税通关。',
+                           'en': 'Note: When entering Korea, health supplements are commonly '
+                                 'advised within a total of 6 bottles for duty-free clearance.',
+                           'ko': '참고: 한국 입국 시 건강기능식품은 일반적으로 총 6병 이내 면세 통관이 권장됩니다.'},
+ 'vision_key_status': {'zh': 'Vision Key 状态： ', 'en': 'Vision key status: ', 'ko': 'Vision 키 상태: '},
+ 'link_unavailable': {'zh': '暂无链接', 'en': 'Link unavailable', 'ko': '링크 없음'},
+ 'no_match_product': {'zh': '未找到匹配产品',
+                      'en': 'No matching product found',
+                      'ko': '일치하는 제품을 찾지 못했습니다'},
+ 'demo_manual_pick': {'zh': '你手动选择了演示样例',
+                      'en': 'You manually selected a demo sample',
+                      'ko': '직접 데모 샘플을 선택했습니다'},
+ 'demo_vision_unusable': {'zh': 'Vision 未返回可用结果，因此使用演示瓶',
+                          'en': 'Vision did not return a usable result, so a demo bottle is shown',
+                          'ko': 'Vision이 사용 가능한 결과를 반환하지 않아 데모 병을 표시합니다'}}
 
-SYMPTOM_I18N: dict[str, dict[str, dict[str, str]]] = {
-    "tiredness": {
-        "tag": {"zh": "精力", "en": "Energy"},
-        "title": {"zh": "疲劳 & 精力不足", "en": "Tired & Low Energy"},
-    },
-    "energy": {
-        "tag": {"zh": "精力", "en": "Energy"},
-        "title": {"zh": "疲劳 & 精力不足", "en": "Tired & Low Energy"},
-    },
-    "immunity": {
-        "tag": {"zh": "免疫", "en": "Immunity"},
-        "title": {"zh": "免疫力低 & 易感冒", "en": "Low Immunity & Frequent Colds"},
-    },
-    "bone_joint": {
-        "tag": {"zh": "骨骼关节", "en": "Mobility"},
-        "title": {"zh": "关节、骨骼 & 肌肉酸痛", "en": "Joint, Bone & Muscle Aches"},
-    },
-    "sleep_stress": {
-        "tag": {"zh": "休息", "en": "Rest"},
-        "title": {"zh": "睡眠差 & 压力大", "en": "Poor Sleep & Stress"},
-    },
-    "focus": {
-        "tag": {"zh": "专注", "en": "Focus"},
-        "title": {"zh": "脑雾 & 注意力差", "en": "Brain Fog & Low Focus"},
-    },
-}
+SYMPTOM_I18N: dict[str, dict[str, dict[str, str]]] = {'tiredness': {'tag': {'zh': '精力', 'en': 'Energy', 'ko': '에너지'},
+               'title': {'zh': '疲劳 & 精力不足', 'en': 'Tired & Low Energy', 'ko': '피로 & 기운 없음'}},
+ 'energy': {'tag': {'zh': '精力', 'en': 'Energy', 'ko': '에너지'},
+            'title': {'zh': '疲劳 & 精力不足', 'en': 'Tired & Low Energy', 'ko': '피로 & 기운 없음'}},
+ 'immunity': {'tag': {'zh': '免疫', 'en': 'Immunity', 'ko': '면역'},
+              'title': {'zh': '免疫力低 & 易感冒',
+                        'en': 'Low Immunity & Frequent Colds',
+                        'ko': '면역력 저하 & 잦은 감기'}},
+ 'bone_joint': {'tag': {'zh': '骨骼关节', 'en': 'Mobility', 'ko': '관절·뼈'},
+                'title': {'zh': '关节、骨骼 & 肌肉酸痛',
+                          'en': 'Joint, Bone & Muscle Aches',
+                          'ko': '관절·뼈 & 근육통'}},
+ 'sleep_stress': {'tag': {'zh': '休息', 'en': 'Rest', 'ko': '휴식'},
+                  'title': {'zh': '睡眠差 & 压力大', 'en': 'Poor Sleep & Stress', 'ko': '수면 부족 & 스트레스'}},
+ 'focus': {'tag': {'zh': '专注', 'en': 'Focus', 'ko': '집중'},
+           'title': {'zh': '脑雾 & 注意力差', 'en': 'Brain Fog & Low Focus', 'ko': '브레인 포그 & 집중력 저하'}}}
 
-NUTRIENT_I18N: dict[str, dict[str, dict[str, str]]] = {
-    "Vitamin B12": {
-        "impact": {
-            "zh": "缺乏维生素 B12 时，容易感到疲劳、无力，并伴有脑雾感。",
-            "en": "If you lack Vitamin B12, it can lead to fatigue, weakness, and lingering brain fog.",
-        },
-        "action": {
-            "zh": "为改善相关不适，适当补充**维生素 B12** 往往是实用选择。",
-            "en": "To help improve your symptoms, getting more **Vitamin B12** can be a great choice.",
-        },
-    },
-    "Iron": {
-        "impact": {
-            "zh": "缺铁时，携氧能力下降，日常容易觉得没劲、头晕。",
-            "en": "If you lack Iron, oxygen delivery can feel lower — leaving you drained or light-headed.",
-        },
-        "action": {
-            "zh": "在合适情况下补充**铁**，有助于改善相关精力问题。",
-            "en": "To help improve your symptoms, getting more **Iron** (when appropriate) can be a practical next step.",
-        },
-    },
-    "CoQ10": {
-        "impact": {
-            "zh": "辅酶 Q10 不足时，细胞能量代谢可能感觉「跟不上」。",
-            "en": "If CoQ10 is low, cellular energy pathways can feel under-supported.",
-        },
-        "action": {
-            "zh": "补充**辅酶 Q10** 可作为提升日常能量感的方向之一。",
-            "en": "To help improve your symptoms, getting more **CoQ10** can be a great choice.",
-        },
-    },
-    "Vitamin C": {
-        "impact": {
-            "zh": "缺乏维生素 C 时，免疫细胞功能与恢复节奏可能变慢。",
-            "en": "If you lack Vitamin C, immune cell function and recovery can feel slower.",
-        },
-        "action": {
-            "zh": "适当增加**维生素 C** 摄入，有助于支持免疫相关需求。",
-            "en": "To help improve your symptoms, getting more **Vitamin C** can be a great choice.",
-        },
-    },
-    "Vitamin D": {
-        "impact": {
-            "zh": "缺乏维生素 D 时，骨骼密度、肌肉疲劳与季节性免疫力都可能受影响。",
-            "en": "If you lack Vitamin D, it can lead to low bone density, muscle fatigue, and weaker seasonal immune resilience.",
-        },
-        "action": {
-            "zh": "补充**维生素 D** 常被作为骨骼与免疫支持的优先选项。",
-            "en": "To help improve your symptoms, getting more **Vitamin D** can be a great choice.",
-        },
-    },
-    "Zinc": {
-        "impact": {
-            "zh": "缺锌时，免疫信号与组织修复支持可能不足。",
-            "en": "If you lack Zinc, immune signalling and tissue repair may be less supported.",
-        },
-        "action": {
-            "zh": "适量补充**锌**，有助于支持免疫相关机能。",
-            "en": "To help improve your symptoms, getting more **Zinc** can be a great choice.",
-        },
-    },
-    "Calcium": {
-        "impact": {
-            "zh": "缺钙时，骨骼矿化与长期骨强度支持可能不足。",
-            "en": "If you lack Calcium, bone mineralisation and long-term bone strength can be under-supported.",
-        },
-        "action": {
-            "zh": "补充**钙**有助于支持骨骼相关目标。",
-            "en": "To help improve your symptoms, getting more **Calcium** can be a great choice.",
-        },
-    },
-    "Magnesium": {
-        "impact": {
-            "zh": "缺镁时，肌肉紧绷、恢复慢与睡眠不安更常见。",
-            "en": "If you lack Magnesium, muscle tightness, slower recovery, and restless sleep can feel more common.",
-        },
-        "action": {
-            "zh": "补充**镁**常用于放松与睡眠支持。",
-            "en": "To help improve your symptoms, getting more **Magnesium** can be a great choice.",
-        },
-    },
-    "Glucosamine": {
-        "impact": {
-            "zh": "关节舒适度不佳时，人们常关注软骨支持类营养素。",
-            "en": "If joint comfort is a concern, cartilage-supportive nutrients are often discussed.",
-        },
-        "action": {
-            "zh": "可考虑补充**氨基葡萄糖（Glucosamine）**。",
-            "en": "To help improve your symptoms, getting more **Glucosamine** can be a great choice.",
-        },
-    },
-    "B-Complex / Multivitamin": {
-        "impact": {
-            "zh": "B 族维生素摄入不足时，抗压与日常能量平衡可能受影响。",
-            "en": "If B-vitamin intake is low, stress resilience and daily energy balance may feel off.",
-        },
-        "action": {
-            "zh": "**复合 B 族 / 多种维生素**可帮助覆盖日常缺口。",
-            "en": "To help improve your symptoms, a **B-Complex / Multivitamin** can be a great choice.",
-        },
-    },
-    "Omega-3 / Fish Oil": {
-        "impact": {
-            "zh": "缺乏 Omega-3（EPA/DHA）时，大脑与神经功能支持可能不足。",
-            "en": "If you lack Omega-3 (EPA/DHA), normal brain and nerve function may be less supported.",
-        },
-        "action": {
-            "zh": "补充**Omega-3 / 鱼油**是常见的认知与心血管支持选择。",
-            "en": "To help improve your symptoms, getting more **Omega-3 / Fish Oil** can be a great choice.",
-        },
-    },
-    "Vitamin A": {
-        "impact": {
-            "zh": "长时间用眼疲劳时，人们常把维生素 A / 护眼组合与休息习惯一起讨论。",
-            "en": "If screen fatigue is high, Vitamin A / eye-support blends are often discussed alongside rest habits.",
-        },
-        "action": {
-            "zh": "可考虑补充**维生素 A**（并结合用眼休息）。",
-            "en": "To help improve your symptoms, getting more **Vitamin A** can be a great choice.",
-        },
-    },
-    "Probiotics": {
-        "impact": {
-            "zh": "肠道菌群失衡时，日常舒适与规律感可能变差。",
-            "en": "If gut balance is off, comfort and regularity can feel harder day to day.",
-        },
-        "action": {
-            "zh": "补充**益生菌**可作为肠道支持方向。",
-            "en": "To help improve your symptoms, getting more **Probiotics** can be a great choice.",
-        },
-    },
-    "Collagen": {
-        "impact": {
-            "zh": "头发、皮肤或指甲状态变弱时，常会考虑胶原蛋白相关方案。",
-            "en": "If hair, skin, or nails feel weaker, collagen-supportive routines are commonly explored.",
-        },
-        "action": {
-            "zh": "可考虑补充**胶原蛋白**。",
-            "en": "To help improve your symptoms, getting more **Collagen** can be a great choice.",
-        },
-    },
-}
+NUTRIENT_I18N: dict[str, dict[str, dict[str, str]]] = {'Vitamin B12': {'impact': {'zh': '缺乏维生素 B12 时，容易感到疲劳、无力，并伴有脑雾感。',
+                            'en': 'If you lack Vitamin B12, it can lead to fatigue, weakness, and '
+                                  'lingering brain fog.',
+                            'ko': '비타민 B12가 부족하면 피로·무력감과 브레인 포그가 이어질 수 있습니다.'},
+                 'action': {'zh': '为改善相关不适，适当补充**维生素 B12** 往往是实用选择。',
+                            'en': 'To help improve your symptoms, getting more **Vitamin B12** can '
+                                  'be a great choice.',
+                            'ko': '증상 개선을 위해 **비타민 B12**를 챙기는 것이 실용적인 선택일 수 있습니다.'}},
+ 'Iron': {'impact': {'zh': '缺铁时，携氧能力下降，日常容易觉得没劲、头晕。',
+                     'en': 'If you lack Iron, oxygen delivery can feel lower — leaving you drained '
+                           'or light-headed.',
+                     'ko': '철분이 부족하면 산소 운반이 떨어져 쉽게 지치거나 어지러울 수 있습니다.'},
+          'action': {'zh': '在合适情况下补充**铁**，有助于改善相关精力问题。',
+                     'en': 'To help improve your symptoms, getting more **Iron** (when '
+                           'appropriate) can be a practical next step.',
+                     'ko': '적절한 경우 **철분**을 보충하면 에너지 관련 불편에 도움이 될 수 있습니다.'}},
+ 'CoQ10': {'impact': {'zh': '辅酶 Q10 不足时，细胞能量代谢可能感觉「跟不上」。',
+                      'en': 'If CoQ10 is low, cellular energy pathways can feel under-supported.',
+                      'ko': '코엔자임 Q10이 부족하면 세포 에너지 대사가 따라가지 못하는 느낌이 날 수 있습니다.'},
+           'action': {'zh': '补充**辅酶 Q10** 可作为提升日常能量感的方向之一。',
+                      'en': 'To help improve your symptoms, getting more **CoQ10** can be a great '
+                            'choice.',
+                      'ko': '**코엔자임 Q10(CoQ10)** 보충은 일상 활력 지원 방향 중 하나입니다.'}},
+ 'Vitamin C': {'impact': {'zh': '缺乏维生素 C 时，免疫细胞功能与恢复节奏可能变慢。',
+                          'en': 'If you lack Vitamin C, immune cell function and recovery can feel '
+                                'slower.',
+                          'ko': '비타민 C가 부족하면 면역 세포 기능과 회복 리듬이 더딜 수 있습니다.'},
+               'action': {'zh': '适当增加**维生素 C** 摄入，有助于支持免疫相关需求。',
+                          'en': 'To help improve your symptoms, getting more **Vitamin C** can be '
+                                'a great choice.',
+                          'ko': '**비타민 C**를 충분히 챙기면 면역 관련 요구에 도움이 될 수 있습니다.'}},
+ 'Vitamin D': {'impact': {'zh': '缺乏维生素 D 时，骨骼密度、肌肉疲劳与季节性免疫力都可能受影响。',
+                          'en': 'If you lack Vitamin D, it can lead to low bone density, muscle '
+                                'fatigue, and weaker seasonal immune resilience.',
+                          'ko': '비타민 D가 부족하면 골밀도·근육 피로·계절성 면역력이 영향받을 수 있습니다.'},
+               'action': {'zh': '补充**维生素 D** 常被作为骨骼与免疫支持的优先选项。',
+                          'en': 'To help improve your symptoms, getting more **Vitamin D** can be '
+                                'a great choice.',
+                          'ko': '**비타민 D**는 뼈와 면역 지원을 위해 자주 우선 고려됩니다.'}},
+ 'Zinc': {'impact': {'zh': '缺锌时，免疫信号与组织修复支持可能不足。',
+                     'en': 'If you lack Zinc, immune signalling and tissue repair may be less '
+                           'supported.',
+                     'ko': '아연이 부족하면 면역 신호와 조직 회복 지원이 약해질 수 있습니다.'},
+          'action': {'zh': '适量补充**锌**，有助于支持免疫相关机能。',
+                     'en': 'To help improve your symptoms, getting more **Zinc** can be a great '
+                           'choice.',
+                     'ko': '**아연**을 적절히 보충하면 면역 관련 기능 지원에 도움이 될 수 있습니다.'}},
+ 'Calcium': {'impact': {'zh': '缺钙时，骨骼矿化与长期骨强度支持可能不足。',
+                        'en': 'If you lack Calcium, bone mineralisation and long-term bone '
+                              'strength can be under-supported.',
+                        'ko': '칼슘이 부족하면 뼈 무기질화와 장기 골강도 지원이 부족해질 수 있습니다.'},
+             'action': {'zh': '补充**钙**有助于支持骨骼相关目标。',
+                        'en': 'To help improve your symptoms, getting more **Calcium** can be a '
+                              'great choice.',
+                        'ko': '**칼슘** 보충은 뼈 건강 목표에 도움이 될 수 있습니다.'}},
+ 'Magnesium': {'impact': {'zh': '缺镁时，肌肉紧绷、恢复慢与睡眠不安更常见。',
+                          'en': 'If you lack Magnesium, muscle tightness, slower recovery, and '
+                                'restless sleep can feel more common.',
+                          'ko': '마그네슘이 부족하면 근육 긴장·회복 지연·불안한 수면이 더 흔할 수 있습니다.'},
+               'action': {'zh': '补充**镁**常用于放松与睡眠支持。',
+                          'en': 'To help improve your symptoms, getting more **Magnesium** can be '
+                                'a great choice.',
+                          'ko': '**마그네슘**은 이완과 수면 지원에 자주 쓰입니다.'}},
+ 'Glucosamine': {'impact': {'zh': '关节舒适度不佳时，人们常关注软骨支持类营养素。',
+                            'en': 'If joint comfort is a concern, cartilage-supportive nutrients '
+                                  'are often discussed.',
+                            'ko': '관절이 불편할 때 연골 지원 영양소를 많이 살펴봅니다.'},
+                 'action': {'zh': '可考虑补充**氨基葡萄糖（Glucosamine）**。',
+                            'en': 'To help improve your symptoms, getting more **Glucosamine** can '
+                                  'be a great choice.',
+                            'ko': '**글루코사민** 보충을 고려해 볼 수 있습니다.'}},
+ 'B-Complex / Multivitamin': {'impact': {'zh': 'B 族维生素摄入不足时，抗压与日常能量平衡可能受影响。',
+                                         'en': 'If B-vitamin intake is low, stress resilience and '
+                                               'daily energy balance may feel off.',
+                                         'ko': '비타민 B군이 부족하면 스트레스 대응과 하루 에너지 균형이 흔들릴 수 있습니다.'},
+                              'action': {'zh': '**复合 B 族 / 多种维生素**可帮助覆盖日常缺口。',
+                                         'en': 'To help improve your symptoms, a **B-Complex / '
+                                               'Multivitamin** can be a great choice.',
+                                         'ko': '**B콤플렉스 / 종합비타민**은 일상 결핍을 넓게 보완하는 데 도움이 될 수 '
+                                               '있습니다.'}},
+ 'Omega-3 / Fish Oil': {'impact': {'zh': '缺乏 Omega-3（EPA/DHA）时，大脑与神经功能支持可能不足。',
+                                   'en': 'If you lack Omega-3 (EPA/DHA), normal brain and nerve '
+                                         'function may be less supported.',
+                                   'ko': '오메가3(EPA/DHA)가 부족하면 뇌·신경 기능 지원이 약해질 수 있습니다.'},
+                        'action': {'zh': '补充**Omega-3 / 鱼油**是常见的认知与心血管支持选择。',
+                                   'en': 'To help improve your symptoms, getting more **Omega-3 / '
+                                         'Fish Oil** can be a great choice.',
+                                   'ko': '**오메가3 / 피쉬오일**은 인지·혈행 지원에 흔히 선택됩니다.'}},
+ 'Vitamin A': {'impact': {'zh': '长时间用眼疲劳时，人们常把维生素 A / 护眼组合与休息习惯一起讨论。',
+                          'en': 'If screen fatigue is high, Vitamin A / eye-support blends are '
+                                'often discussed alongside rest habits.',
+                          'ko': '장시간 화면 피로가 있을 때 비타민 A·눈 건강 조합과 휴식을 함께 이야기합니다.'},
+               'action': {'zh': '可考虑补充**维生素 A**（并结合用眼休息）。',
+                          'en': 'To help improve your symptoms, getting more **Vitamin A** can be '
+                                'a great choice.',
+                          'ko': '**비타민 A**(및 눈 휴식)를 고려해 볼 수 있습니다.'}},
+ 'Probiotics': {'impact': {'zh': '肠道菌群失衡时，日常舒适与规律感可能变差。',
+                           'en': 'If gut balance is off, comfort and regularity can feel harder '
+                                 'day to day.',
+                           'ko': '장내 균총이 흔들리면 일상 편안함과 규칙성이 떨어질 수 있습니다.'},
+                'action': {'zh': '补充**益生菌**可作为肠道支持方向。',
+                           'en': 'To help improve your symptoms, getting more **Probiotics** can '
+                                 'be a great choice.',
+                           'ko': '**프로바이오틱스**는 장 건강 지원 방향이 될 수 있습니다.'}},
+ 'Collagen': {'impact': {'zh': '头发、皮肤或指甲状态变弱时，常会考虑胶原蛋白相关方案。',
+                         'en': 'If hair, skin, or nails feel weaker, collagen-supportive routines '
+                               'are commonly explored.',
+                         'ko': '모발·피부·손톱 상태가 약해질 때 콜라겐 관련 루틴을 자주 살펴봅니다.'},
+              'action': {'zh': '可考虑补充**胶原蛋白**。',
+                         'en': 'To help improve your symptoms, getting more **Collagen** can be a '
+                               'great choice.',
+                         'ko': '**콜라겐** 보충을 고려해 볼 수 있습니다.'}},
+ 'Milk Thistle': {'impact': {'zh': '关注肝脏保养时，人们常会提到奶蓟草（水飞蓟素）。',
+                             'en': 'Milk thistle (silymarin) is often discussed for everyday '
+                                   'liver-care routines.',
+                             'ko': '간 건강을 챙길 때 밀크씨슬(실리마린)을 자주 찾습니다.'},
+                  'action': {'zh': '**奶蓟草（Milk Thistle）**是澳洲药房常见的肝健康选择。',
+                             'en': 'Milk thistle is a popular Chemist Warehouse pick for liver '
+                                   'support.',
+                             'ko': '**밀크씨슬**은 호주 약국에서 간 케어로 많이 고르는 성분입니다.'}},
+ 'Lutein': {'impact': {'zh': '用眼疲劳、蓝光暴露多时，常会讨论叶黄素护理。',
+                       'en': 'Lutein is often discussed for eye comfort with screen time and blue '
+                             'light.',
+                       'ko': '눈 피로·블루라이트 노출이 많을 때 루테인 케어를 자주 이야기합니다.'},
+            'action': {'zh': '**叶黄素（Lutein）**是澳洲常见的护眼选择。',
+                       'en': 'Lutein is a popular AU pharmacy choice for eye support.',
+                       'ko': '**루테인**은 눈 건강 지원으로 호주에서 인기 있는 선택입니다.'}},
+ 'Green Lipped Mussel': {'impact': {'zh': '关节不适时，人们常把绿唇贻贝与关节舒适支持一起讨论。',
+                                    'en': 'Green lipped mussel is often discussed alongside joint '
+                                          'comfort routines.',
+                                    'ko': '관절 불편이 있을 때 초록입홍합(Green Lipped Mussel)을 함께 살펴봅니다.'},
+                         'action': {'zh': '**绿唇贻贝**是关节支持的常见选项。',
+                                    'en': 'Green lipped mussel is a common AU option for joint '
+                                          'support.',
+                                    'ko': '**초록입홍합**은 관절 편안함 지원으로 자주 추천됩니다.'}}}
 
 
 def t(key: str, lang: str | None = None) -> str:
     lang = lang or DEFAULT_LANG
     row = UI.get(key) or {}
-    return row.get(lang) or row.get(LANG_EN) or key
+    return row.get(lang) or row.get(LANG_EN) or row.get(LANG_ZH) or key
 
 
 def symptom_label(symptom_id: str, field: str, lang: str) -> str | None:
@@ -425,3 +423,56 @@ def localize_nutrient(nutrient: dict[str, Any], lang: str) -> dict[str, Any]:
     out["impact"] = nutrient_copy(name, "impact", lang, str(nutrient.get("impact") or ""))
     out["action"] = nutrient_copy(name, "action", lang, str(nutrient.get("action") or ""))
     return out
+
+
+_REASON_PREFIX = {
+    "Contains preferred nutrients:": {
+        "zh": "含所选营养素：",
+        "ko": "선택한 영양소 포함:",
+        "en": "Contains preferred nutrients:",
+    },
+    "Best price for": {
+        "zh": "当前最低价：",
+        "ko": "현재 최저가:",
+        "en": "Best price for",
+    },
+    "Within budget": {
+        "zh": "预算内",
+        "ko": "예산 이내",
+        "en": "Within budget",
+    },
+    "Matched to your recommended nutrients": {
+        "zh": "匹配你推荐的营养素与当前澳洲优惠",
+        "ko": "추천 영양소와 현재 호주 딜에 매칭됨",
+        "en": "Matched to your recommended nutrients",
+    },
+    "Matches your goals:": {
+        "zh": "匹配你的目标：",
+        "ko": "목표와 일치:",
+        "en": "Matches your goals:",
+    },
+    "Strong discount": {
+        "zh": "高折扣",
+        "ko": "높은 할인",
+        "en": "Strong discount",
+    },
+    "Good discount": {
+        "zh": "优惠折扣",
+        "ko": "좋은 할인",
+        "en": "Good discount",
+    },
+}
+
+
+def localize_reason(reason: str, lang: str) -> str:
+    """Light localization for recommendation reason snippets shown in deal cards."""
+    text = (reason or "").strip()
+    if not text or lang == LANG_EN:
+        return text
+    for en_prefix, row in _REASON_PREFIX.items():
+        if text.startswith(en_prefix):
+            rest = text[len(en_prefix) :]
+            return f"{row.get(lang) or en_prefix}{rest}"
+        if en_prefix in text and lang in (LANG_ZH, LANG_KO):
+            return text.replace(en_prefix, row.get(lang) or en_prefix, 1)
+    return text

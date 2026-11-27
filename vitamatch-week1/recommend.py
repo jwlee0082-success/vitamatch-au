@@ -18,16 +18,18 @@ DEFAULT_CSV = BASE_DIR / "recommendations.csv"
 
 # Common AU-Asian shopper goals ↔ master health_tags / ingredients
 GOAL_ALIASES: dict[str, set[str]] = {
-    "피로": {"피로", "energy", "fatigue", "tired"},
-    "면역": {"면역", "immune", "immunity", "cold", "flu"},
-    "뼈건강": {"뼈건강", "bone", "bones", "vitamin d", "calcium"},
-    "혈행": {"혈행", "heart", "circulation", "omega", "cholesterol"},
-    "수면": {"수면", "sleep", "calm", "relax", "magnesium"},
-    "관절": {"관절", "joint", "glucosamine", "turmeric"},
-    "피부": {"피부", "skin", "hair", "nails", "collagen", "beauty"},
-    "두뇌": {"두뇌", "brain", "focus", "memory"},
+    "피로": {"피로", "피로회복", "energy", "fatigue", "tired", "활력"},
+    "면역": {"면역", "immune", "immunity", "cold", "flu", "감기"},
+    "뼈건강": {"뼈건강", "bone", "bones", "vitamin d", "calcium", "골밀도"},
+    "혈행": {"혈행", "혈관", "heart", "circulation", "omega", "cholesterol", "콜레스테롤"},
+    "수면": {"수면", "sleep", "calm", "relax", "magnesium", "근육", "경련"},
+    "관절": {"관절", "joint", "glucosamine", "turmeric", "초록입홍합", "green lipped"},
+    "피부": {"피부", "skin", "hair", "nails", "collagen", "beauty", "탈모"},
+    "두뇌": {"두뇌", "brain", "focus", "memory", "집중", "브레인포그"},
     "임신": {"임신", "pregnancy", "prenatal", "folate", "folic"},
-    "장건강": {"장건강", "gut", "probiotic", "digest"},
+    "장건강": {"장건강", "장", "gut", "probiotic", "digest", "유산균", "소화"},
+    "간건강": {"간건강", "간", "liver", "milk thistle", "밀크씨슬", "실리마린"},
+    "눈건강": {"눈건강", "눈", "시력", "lutein", "루테인", "eye", "vision"},
     "여성건강": {"여성건강", "women", "womens", "female"},
     "남성건강": {"남성건강", "men", "mens", "male"},
 }
@@ -160,6 +162,33 @@ INGREDIENT_ALIASES: dict[str, set[str]] = {
         "글루코사민",
     },
     "zinc": {"zinc", "zinc picolinate", "zinc citrate", "아연"},
+    "milk thistle": {
+        "milk thistle",
+        "milkthistle",
+        "silymarin",
+        "silybum",
+        "밀크씨슬",
+        "밀크시슬",
+        "실리마린",
+        "奶蓟草",
+    },
+    "lutein": {
+        "lutein",
+        "zeaxanthin",
+        "eye health",
+        "루테인",
+        "지아잔틴",
+        "叶黄素",
+    },
+    "green lipped mussel": {
+        "green lipped mussel",
+        "green-lipped mussel",
+        "greenlip",
+        "perna canaliculus",
+        "초록입홍합",
+        "초록입 홍합",
+        "绿唇贻贝",
+    },
 }
 
 # Display / UI nutrient labels → one or more canonical INGREDIENT_ALIASES keys.
@@ -182,6 +211,9 @@ NUTRIENT_QUERY_MAP: dict[str, tuple[str, ...]] = {
     "multivitamin": ("multivitamin", "b-complex"),
     "b-complex": ("b-complex", "multivitamin"),
     "b-complex / multivitamin": ("b-complex", "multivitamin"),
+    "milk thistle": ("milk thistle",),
+    "lutein": ("lutein",),
+    "green lipped mussel": ("green lipped mussel",),
 }
 
 
@@ -228,8 +260,12 @@ def normalize_token(text: str) -> str:
 
 
 def normalize_match_blob(text: str | None) -> str:
-    """Lowercase alphanumeric blob for synonym matching (keeps spaces)."""
-    return re.sub(r"[^a-z0-9]+", " ", (text or "").lower()).strip()
+    """Lowercase alphanumeric + CJK/Hangul blob for synonym matching (keeps spaces)."""
+    return re.sub(
+        r"[^a-z0-9\u4e00-\u9fff\uac00-\ud7a3]+",
+        " ",
+        (text or "").lower(),
+    ).strip()
 
 
 def alias_in_blob(alias: str, blob: str) -> bool:

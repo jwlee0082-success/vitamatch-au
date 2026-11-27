@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from database import BASE_DIR, DB_PATH, get_connection, init_db
-from i18n import LANG_EN, LANG_ZH
+from i18n import LANG_EN, LANG_KO, LANG_ZH
 from recommend import Recommendation, load_catalog, recommend_supplements
 
 MAX_UPLOAD_BYTES = 4 * 1024 * 1024
@@ -65,12 +65,15 @@ class BottleScan:
     who_zh: str
     who_en: str
     source: str  # vision_gemini | vision_openai | demo | search
+    who_ko: str = ""
+    dose_note_ko: str = ""
 
 
 SAMPLE_BOTTLES: list[dict[str, Any]] = [
     {
         "id": "demo_swisse_mag",
         "label_zh": "样例 · Swisse 镁",
+        "label_ko": "샘플 · Swisse 마그네슘",
         "label_en": "Sample · Swisse Magnesium",
         "keywords": ("magnesium", "swisse", "镁"),
         "scan": BottleScan(
@@ -90,6 +93,7 @@ SAMPLE_BOTTLES: list[dict[str, Any]] = [
     {
         "id": "demo_blackmores_d",
         "label_zh": "样例 · 澳佳宝 维生素 D",
+        "label_ko": "샘플 · Blackmores 비타민 D3",
         "label_en": "Sample · Blackmores Vitamin D3",
         "keywords": ("vitamin d", "d3", "blackmores", "澳佳宝"),
         "scan": BottleScan(
@@ -109,6 +113,7 @@ SAMPLE_BOTTLES: list[dict[str, Any]] = [
     {
         "id": "demo_natures_omega",
         "label_zh": "样例 · Nature's Own 鱼油",
+        "label_ko": "샘플 · Nature's Own 피쉬오일",
         "label_en": "Sample · Nature's Own Fish Oil",
         "keywords": ("omega", "fish oil", "鱼油"),
         "scan": BottleScan(
@@ -128,6 +133,7 @@ SAMPLE_BOTTLES: list[dict[str, Any]] = [
     {
         "id": "demo_swisse_iron",
         "label_zh": "样例 · Swisse 铁",
+        "label_ko": "샘플 · Swisse 철분",
         "label_en": "Sample · Swisse Iron",
         "keywords": ("iron", "ferrous", "铁", "철분"),
         "scan": BottleScan(
@@ -147,6 +153,7 @@ SAMPLE_BOTTLES: list[dict[str, Any]] = [
     {
         "id": "demo_blackmores_b12",
         "label_zh": "样例 · 澳佳宝 维生素 B12",
+        "label_ko": "샘플 · Blackmores 비타민 B12",
         "label_en": "Sample · Blackmores Vitamin B12",
         "keywords": ("b12", "b-12", "cobalamin", "blackmores"),
         "scan": BottleScan(
@@ -166,6 +173,7 @@ SAMPLE_BOTTLES: list[dict[str, Any]] = [
     {
         "id": "demo_blackmores_coq10",
         "label_zh": "样例 · 澳佳宝 CoQ10",
+        "label_ko": "샘플 · Blackmores CoQ10",
         "label_en": "Sample · Blackmores CoQ10",
         "keywords": ("coq10", "coenzyme", "ubiquinol"),
         "scan": BottleScan(
@@ -185,6 +193,7 @@ SAMPLE_BOTTLES: list[dict[str, Any]] = [
     {
         "id": "demo_inner_health_probiotic",
         "label_zh": "样例 · Inner Health 益生菌",
+        "label_ko": "샘플 · Inner Health 프로바이오틱스",
         "label_en": "Sample · Inner Health Probiotic",
         "keywords": ("probiotic", "lactobacillus", "bifido", "益生菌"),
         "scan": BottleScan(
@@ -212,57 +221,74 @@ class AnalyzeResult:
     status: str
     detail: str = ""
     detail_zh: str = ""
+    detail_ko: str = ""
     matched_hint: str | None = None
     provider: str | None = None
 
     def message(self, lang: str = LANG_EN) -> str:
         if lang == LANG_ZH and self.detail_zh:
             return self.detail_zh
-        return self.detail or self.detail_zh or self.status
+        if lang == LANG_KO and self.detail_ko:
+            return self.detail_ko
+        return self.detail or self.detail_zh or self.detail_ko or self.status
 
 
 INGREDIENT_GUIDES: dict[str, dict[str, str]] = {
     "magnesium": {
         "who_zh": "适合肌肉紧张、易疲劳或睡眠浅的人；有助于放松与能量代谢。",
         "who_en": "Helpful for muscle tension, everyday fatigue or light sleep — supports relaxation and energy metabolism.",
+        "who_ko": "근육 긴장·피로·얕은 수면에 관심 있는 분에게 도움이 될 수 있으며, 이완과 에너지 대사를 지원합니다.",
         "dose_zh": "每日 1–2 粒，随餐服用；晚上服用更利于放松。",
         "dose_en": "Take 1–2 tablets daily with food; evening use often feels more relaxing.",
+        "dose_ko": "하루 1–2정, 식사와 함께; 저녁 복용이 이완에 도움이 되는 경우가 많습니다.",
     },
     "vitamin d": {
         "who_zh": "适合日照不足、关注骨骼与免疫的人群。",
         "who_en": "Useful when sun exposure is low and bone / immune support matters.",
+        "who_ko": "일조량이 적고 뼈·면역을 챙기는 분에게 자주 권장됩니다.",
         "dose_zh": "每日 1 粒，建议随餐。",
         "dose_en": "Take 1 capsule daily with food.",
+        "dose_ko": "하루 1캡슐, 식사와 함께 복용하세요.",
     },
     "omega": {
         "who_zh": "适合关注心脏、大脑与眼睛舒适度的成年人。",
         "who_en": "Popular for heart, brain and eye comfort in adults.",
+        "who_ko": "심장·뇌·눈 편안함을 챙기는 성인에게 인기 있습니다.",
         "dose_zh": "每日 1–2 粒，随餐服用。",
         "dose_en": "Take 1–2 capsules daily with meals.",
+        "dose_ko": "하루 1–2캡슐, 식사와 함께 복용하세요.",
     },
     "iron": {
         "who_zh": "适合经医生评估后需要补铁、易乏力的人群（请勿自行大剂量）。",
         "who_en": "For people advised to supplement iron — do not megadose without clinician guidance.",
+        "who_ko": "전문의 평가 후 철분 보충이 필요한 분에게 해당합니다. 임의 고용량은 피하세요.",
         "dose_zh": "每日 1 粒，常建议空腹或遵医嘱；可与维生素 C 同服。",
         "dose_en": "Usually 1 tablet daily as directed; vitamin C can aid absorption.",
+        "dose_ko": "보통 하루 1정(지시대로). 비타민 C와 함께 흡수에 도움이 될 수 있습니다.",
     },
     "vitamin c": {
         "who_zh": "适合换季、免疫支持与日常抗氧化需求。",
         "who_en": "Common for seasonal immune support and everyday antioxidant routines.",
+        "who_ko": "환절기 면역·일상 항산화 케어에 흔히 쓰입니다.",
         "dose_zh": "每日 1–2 粒，随餐服用。",
         "dose_en": "Take 1–2 tablets daily with food.",
+        "dose_ko": "하루 1–2정, 식사와 함께 복용하세요.",
     },
     "b12": {
         "who_zh": "适合素食者或感脑雾、疲劳的人群。",
         "who_en": "Often relevant for vegetarians or people with brain fog and low energy.",
+        "who_ko": "채식인이나 브레인 포그·피로를 느끼는 분에게 자주 관련됩니다.",
         "dose_zh": "每日 1 粒，可随餐。",
         "dose_en": "Take 1 tablet daily with or without food.",
+        "dose_ko": "하루 1정, 식사와 관계없이 복용 가능합니다.",
     },
     "default": {
         "who_zh": "适合日常营养支持；具体是否适合请结合自身情况与医嘱。",
         "who_en": "A general wellness support option — confirm suitability with a clinician if unsure.",
+        "who_ko": "일상 영양 지원용입니다. 본인 상태와 전문의 상담을 함께 고려하세요.",
         "dose_zh": "每日 1–2 粒，随餐服用（以瓶身说明为准）。",
         "dose_en": "Take 1–2 serves daily with food (follow the label).",
+        "dose_ko": "하루 1–2회, 식사와 함께(병 라벨 기준).",
     },
 }
 
@@ -283,6 +309,12 @@ def months_label(days: float, lang: str) -> str:
         if months < 1.8:
             return "约 1 个半月"
         return f"约 {months:.0f} 个月"
+    if lang == LANG_KO:
+        if months < 1.2:
+            return "1개월 미만"
+        if months < 1.8:
+            return "약 1.5개월"
+        return f"약 {months:.0f}개월"
     if months < 1.2:
         return "under 1 month"
     if months < 1.8:
@@ -296,6 +328,8 @@ def build_guide_card(scan: BottleScan, lang: str) -> dict[str, str]:
     days = (total / daily) if total else 0
     form_zh = {"tablets": "粒", "capsules": "粒", "softgels": "粒"}.get(scan.form, "份")
     form_en = scan.form or "serves"
+    form_ko = {"tablets": "정", "capsules": "캡슐", "softgels": "소프트젤"}.get(scan.form, "회분")
+    guide = _guide_for(scan.main_ingredient)
 
     month_bit = months_label(days, lang) if days else ""
     if lang == LANG_ZH:
@@ -310,8 +344,32 @@ def build_guide_card(scan: BottleScan, lang: str) -> dict[str, str]:
             if days
             else "送礼可先买 2 瓶：一瓶自用试吃、一瓶备用或转送。"
         )
-        dose = scan.dose_note_zh or f"每日 {daily:g} {form_zh}，随餐服用"
-        who = scan.who_zh
+        dose = scan.dose_note_zh or guide.get("dose_zh") or f"每日 {daily:g} {form_zh}，随餐服用"
+        who = scan.who_zh or guide.get("who_zh") or ""
+    elif lang == LANG_KO:
+        duration = (
+            f"총 {total}{form_ko} · 약 {days:.0f}일분（{month_bit}）"
+            if total
+            else "병 라벨의 총 수량을 확인하세요"
+        )
+        gift = (
+            f"한 병은 {month_bit} 분량입니다. "
+            "선물·가족용으로는 2–3병(약 4–6개월)이 실용적입니다."
+            if days
+            else "선물용으로 먼저 2병을 권합니다(체험 1 + 여분 1)."
+        )
+        dose = (
+            getattr(scan, "dose_note_ko", None)
+            or guide.get("dose_ko")
+            or scan.dose_note_en
+            or f"하루 {daily:g}{form_ko}, 식사와 함께"
+        )
+        who = (
+            getattr(scan, "who_ko", None)
+            or guide.get("who_ko")
+            or scan.who_en
+            or ""
+        )
     else:
         duration = (
             f"{total} {form_en} total · lasts {month_bit}"
@@ -324,8 +382,8 @@ def build_guide_card(scan: BottleScan, lang: str) -> dict[str, str]:
             if days
             else "A practical gift start is 2 bottles — one to try, one as backup."
         )
-        dose = scan.dose_note_en or f"Take {daily:g} {form_en} daily with food"
-        who = scan.who_en
+        dose = scan.dose_note_en or guide.get("dose_en") or f"Take {daily:g} {form_en} daily with food"
+        who = scan.who_en or guide.get("who_en") or ""
 
     return {
         "who": who,
@@ -416,7 +474,7 @@ def clone_scan(scan: BottleScan, *, source: str | None = None) -> BottleScan:
 
 def match_sample_from_hint(hint: str | None) -> tuple[BottleScan | None, str | None]:
     """Pick a demo bottle from filename / text hints — never default Magnesium blindly."""
-    blob = re.sub(r"[^a-z0-9\u4e00-\u9fff]+", " ", (hint or "").lower()).strip()
+    blob = re.sub(r"[^a-z0-9\u4e00-\u9fff\uac00-\ud7a3]+", " ", (hint or "").lower()).strip()
     if not blob:
         return None, None
     for keywords, sample_id in HINT_TO_SAMPLE:
@@ -492,15 +550,38 @@ def _scan_from_dict(data: dict[str, Any], source: str) -> BottleScan:
         who_zh=str(data.get("who_zh") or guide["who_zh"]),
         who_en=str(data.get("who_en") or guide["who_en"]),
         source=source,
+        who_ko=str(data.get("who_ko") or guide.get("who_ko") or ""),
+        dose_note_ko=str(data.get("dose_note_ko") or guide.get("dose_ko") or ""),
     )
 
 
-VISION_PROMPT = (
-    "You are reading an Australian supplement bottle label photo. "
-    "Return ONLY compact JSON with keys: brand, product_name, main_ingredient, "
-    "daily_dose (number of tablets/capsules per day), total_count (integer), "
-    "form (tablets|capsules|softgels). If unsure, make a best estimate."
-)
+def vision_prompt(lang: str = LANG_EN) -> str:
+    """Vision JSON schema; when lang=ko also request Korean who/dose notes."""
+    base = (
+        "You are reading an Australian supplement bottle label photo. "
+        "Return ONLY compact JSON with keys: brand, product_name, main_ingredient, "
+        "daily_dose (number of tablets/capsules per day), total_count (integer), "
+        "form (tablets|capsules|softgels)"
+    )
+    if lang == LANG_KO:
+        return (
+            base
+            + ", who_ko (1 short Korean sentence: who it suits / benefits), "
+            "dose_note_ko (1 short Korean sentence: daily serving tip), "
+            "gift_bottles (integer 2 or 3 recommended gift pack size). "
+            "Write who_ko and dose_note_ko in natural Korean. If unsure, make a best estimate."
+        )
+    if lang == LANG_ZH:
+        return (
+            base
+            + ", who_zh (1 short Chinese sentence), dose_note_zh (1 short Chinese serving tip). "
+            "If unsure, make a best estimate."
+        )
+    return base + ". If unsure, make a best estimate."
+
+
+# Back-compat alias for older call sites.
+VISION_PROMPT = vision_prompt(LANG_EN)
 
 
 class VisionLimitError(Exception):
@@ -729,7 +810,12 @@ def _classify_http_error(exc: BaseException) -> tuple[str, str, str]:
     )
 
 
-def analyze_with_openai(image_bytes: bytes, mime: str = "image/jpeg") -> tuple[BottleScan | None, str, str, str]:
+def analyze_with_openai(
+    image_bytes: bytes,
+    mime: str = "image/jpeg",
+    *,
+    lang: str = LANG_EN,
+) -> tuple[BottleScan | None, str, str, str]:
     """Returns (scan, status, detail_en, detail_zh)."""
     api_key = _env_key("OPENAI_API_KEY")
     if not api_key:
@@ -752,7 +838,7 @@ def analyze_with_openai(image_bytes: bytes, mime: str = "image/jpeg") -> tuple[B
                 {
                     "role": "user",
                     "content": [
-                        {"type": "text", "text": VISION_PROMPT},
+                        {"type": "text", "text": vision_prompt(lang)},
                         {
                             "type": "image_url",
                             "image_url": {"url": f"data:{mime};base64,{b64}"},
@@ -784,7 +870,12 @@ def analyze_with_openai(image_bytes: bytes, mime: str = "image/jpeg") -> tuple[B
         return None, status if status != "sdk_error" else "sdk_error", f"OpenAI error: {msg}", f"OpenAI 调用失败：{exc.__class__.__name__}"
 
 
-def analyze_with_gemini(image_bytes: bytes, mime: str = "image/jpeg") -> tuple[BottleScan | None, str, str, str]:
+def analyze_with_gemini(
+    image_bytes: bytes,
+    mime: str = "image/jpeg",
+    *,
+    lang: str = LANG_EN,
+) -> tuple[BottleScan | None, str, str, str]:
     """Returns (scan, status, detail_en, detail_zh). Tries GEMINI_MODEL then fallbacks."""
     api_key = _env_key("GEMINI_API_KEY", "GOOGLE_API_KEY")
     if not api_key:
@@ -801,6 +892,7 @@ def analyze_with_gemini(image_bytes: bytes, mime: str = "image/jpeg") -> tuple[B
             models.append(name)
 
     last_status, last_en, last_zh = "http_error", "Gemini call failed.", "Gemini 调用失败。"
+    prompt = vision_prompt(lang)
     for model in models:
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -810,7 +902,7 @@ def analyze_with_gemini(image_bytes: bytes, mime: str = "image/jpeg") -> tuple[B
             "contents": [
                 {
                     "parts": [
-                        {"text": VISION_PROMPT},
+                        {"text": prompt},
                         {
                             "inline_data": {
                                 "mime_type": mime,
@@ -880,6 +972,7 @@ def analyze_bottle_image(
     *,
     session_id: str = "",
     session_calls: int | None = None,
+    lang: str = LANG_EN,
 ) -> tuple[BottleScan | None, str, str, str, str | None]:
     """
     Cost-controlled Vision path.
@@ -913,7 +1006,7 @@ def analyze_bottle_image(
 
     notes_en: list[str] = []
     notes_zh: list[str] = []
-    gemini_scan, g_status, g_en, g_zh = analyze_with_gemini(prepared, prep_mime)
+    gemini_scan, g_status, g_en, g_zh = analyze_with_gemini(prepared, prep_mime, lang=lang)
     if gemini_scan is not None:
         bump_daily_vision_count()
         if anon:
@@ -923,7 +1016,7 @@ def analyze_bottle_image(
     notes_en.append(g_en)
     notes_zh.append(g_zh)
 
-    openai_scan, o_status, o_en, o_zh = analyze_with_openai(prepared, prep_mime)
+    openai_scan, o_status, o_en, o_zh = analyze_with_openai(prepared, prep_mime, lang=lang)
     if openai_scan is not None:
         bump_daily_vision_count()
         if anon:
@@ -944,6 +1037,27 @@ def analyze_bottle_image(
     return None, status, detail_en, detail_zh, None
 
 
+def _ko_status_line(status: str, hint: str | None = None, extra: str = "") -> str:
+    """Korean one-liner for Vision / demo fallback status."""
+    hint_bit = f" 파일명 힌트 “{hint}” 매칭." if hint else " 아래 샘플·검색으로 바꿀 수 있습니다."
+    mapping = {
+        "too_large": "이미지가 4MB를 초과해 데모 결과로 안내합니다." + hint_bit,
+        "no_key": ".env 로드 후에도 Vision API 키를 인식하지 못해 데모로 안내합니다." + hint_bit,
+        "fallback": "Vision 결과가 없어 데모로 안내합니다." + hint_bit,
+        "auth_error": "Vision 인증/권한 오류로 데모로 안내합니다." + hint_bit,
+        "quota_error": "Vision 할당량/한도 오류로 데모로 안내합니다." + hint_bit,
+        "http_error": "Vision HTTP 오류로 데모로 안내합니다." + hint_bit,
+        "network_error": "Vision 네트워크 오류로 데모로 안내합니다." + hint_bit,
+        "session_limit": "세션 Vision 한도에 도달해 데모로 안내합니다." + hint_bit,
+        "daily_limit": "일일 Vision 한도에 도달해 데모로 안내합니다." + hint_bit,
+        "error": "Vision 예외로 데모로 안내합니다." + hint_bit,
+        "cache": "로컬 스캔 캐시에서 불러왔습니다 (Vision 미호출).",
+        "vision": "Vision 인식에 성공했습니다.",
+    }
+    base = mapping.get(status, "데모 결과를 표시합니다." + hint_bit)
+    return f"{extra} {base}".strip() if extra else base
+
+
 def analyze_upload_or_fallback(
     image_bytes: bytes,
     mime: str = "image/jpeg",
@@ -951,17 +1065,42 @@ def analyze_upload_or_fallback(
     session_id: str = "",
     use_vision: bool | None = None,
     filename_hint: str | None = None,
+    lang: str = LANG_EN,
 ) -> AnalyzeResult:
-    """Run Vision when possible; hint-aware demo fallback (not always Magnesium)."""
+    """Run Vision when possible; hint-aware demo fallback (not always Magnesium).
+
+    lang controls Vision prompt narrative language (ko → Korean who/dose fields)
+    and AnalyzeResult.message() detail language.
+    """
     load_vision_env()
     if use_vision is None:
         use_vision = vision_keys_present()
 
-    if len(image_bytes) > MAX_UPLOAD_BYTES:
-        scan, hint = fallback_scan_from_hint(filename_hint)
+    def _pack(
+        scan: BottleScan,
+        status: str,
+        *,
+        detail: str,
+        detail_zh: str,
+        detail_ko: str = "",
+        hint: str | None = None,
+        provider: str | None = None,
+    ) -> AnalyzeResult:
         return AnalyzeResult(
             scan=scan,
-            status="too_large",
+            status=status,
+            detail=detail,
+            detail_zh=detail_zh,
+            detail_ko=detail_ko or _ko_status_line(status, hint),
+            matched_hint=hint,
+            provider=provider,
+        )
+
+    if len(image_bytes) > MAX_UPLOAD_BYTES:
+        scan, hint = fallback_scan_from_hint(filename_hint)
+        return _pack(
+            scan,
+            "too_large",
             detail=(
                 f"Image exceeds 4MB — demo fallback"
                 + (f" matched “{hint}”." if hint else " (no filename keyword; pick a sample or search).")
@@ -970,7 +1109,7 @@ def analyze_upload_or_fallback(
                 "图片超过 4MB，已使用演示回退"
                 + (f"（按文件名匹配到 “{hint}”）。" if hint else "（未识别文件名关键词，请改选样例或搜索）。")
             ),
-            matched_hint=hint,
+            hint=hint,
         )
 
     if use_vision:
@@ -979,6 +1118,7 @@ def analyze_upload_or_fallback(
                 image_bytes,
                 mime=mime,
                 session_id=session_id,
+                lang=lang,
             )
             if scan is not None:
                 brand_l = (scan.brand or "").strip().lower()
@@ -987,32 +1127,44 @@ def analyze_upload_or_fallback(
                 if weak and filename_hint:
                     fb, hint = fallback_scan_from_hint(filename_hint)
                     if hint:
-                        return AnalyzeResult(
-                            scan=fb,
-                            status="fallback",
+                        return _pack(
+                            fb,
+                            "fallback",
                             detail=(
                                 f"{en} Label was unreadable, so demo matched filename hint “{hint}”."
                             ),
                             detail_zh=(
                                 f"{zh} 但瓶身无法辨认，已按文件名提示匹配 “{hint}” 的演示结果。"
                             ),
-                            matched_hint=hint,
+                            detail_ko=_ko_status_line(
+                                "fallback",
+                                hint,
+                                extra="Vision은 응답했지만 라벨을 읽지 못했습니다.",
+                            ),
+                            hint=hint,
                             provider=provider,
                         )
-                return AnalyzeResult(
-                    scan=scan,
-                    status=status,
+                return _pack(
+                    scan,
+                    status,
                     detail=en,
                     detail_zh=zh,
+                    detail_ko=(
+                        "Vision 인식에 성공했습니다."
+                        if status == "vision"
+                        else "로컬 스캔 캐시에서 불러왔습니다 (Vision 미호출)."
+                        if status == "cache"
+                        else _ko_status_line(status)
+                    ),
                     provider=provider,
                 )
             # Vision attempted but failed → hint-aware demo
             fb, hint = fallback_scan_from_hint(filename_hint)
             why = en or status
             why_zh = zh or status
-            return AnalyzeResult(
-                scan=fb,
-                status="fallback",
+            return _pack(
+                fb,
+                "fallback",
                 detail=(
                     f"Vision failed ({why}). Showing demo"
                     + (f" matched from “{hint}”." if hint else " placeholder — choose a sample or search below.")
@@ -1021,15 +1173,16 @@ def analyze_upload_or_fallback(
                     f"Vision 失败（{why_zh}）。已显示演示结果"
                     + (f"，按提示匹配 “{hint}”。" if hint else "，请在下方选择样例或搜索替换。")
                 ),
-                matched_hint=hint,
+                detail_ko=_ko_status_line("fallback", hint, extra=f"Vision 실패 사유: {why}"),
+                hint=hint,
                 provider=provider,
             )
         except VisionLimitError as err:
             code = "too_large" if err.code == "file_too_large" else err.code
             fb, hint = fallback_scan_from_hint(filename_hint)
-            return AnalyzeResult(
-                scan=fb,
-                status=code if code in {"too_large", "session_limit", "daily_limit"} else "fallback",
+            return _pack(
+                fb,
+                code if code in {"too_large", "session_limit", "daily_limit"} else "fallback",
                 detail=(
                     f"{err.message} Demo"
                     + (f" matched “{hint}”." if hint else " — pick a sample or search to change.")
@@ -1038,13 +1191,14 @@ def analyze_upload_or_fallback(
                     f"{err.message} 已使用演示回退"
                     + (f"（匹配 “{hint}”）。" if hint else "，可改选样例或搜索。")
                 ),
-                matched_hint=hint,
+                detail_ko=_ko_status_line(code, hint),
+                hint=hint,
             )
         except Exception as exc:  # noqa: BLE001
             fb, hint = fallback_scan_from_hint(filename_hint)
-            return AnalyzeResult(
-                scan=fb,
-                status="error",
+            return _pack(
+                fb,
+                "error",
                 detail=(
                     f"Unexpected Vision error ({exc.__class__.__name__}: {exc}). Demo"
                     + (f" matched “{hint}”." if hint else " — pick a sample or search.")
@@ -1053,15 +1207,16 @@ def analyze_upload_or_fallback(
                     f"Vision 异常（{exc.__class__.__name__}）。已回退演示"
                     + (f"（匹配 “{hint}”）。" if hint else "，请改选样例或搜索。")
                 ),
-                matched_hint=hint,
+                detail_ko=_ko_status_line("error", hint, extra=exc.__class__.__name__),
+                hint=hint,
             )
 
     # Vision skipped or no key — still hint-match instead of hardcoding Magnesium.
     fb, hint = fallback_scan_from_hint(filename_hint)
     if vision_keys_present():
-        return AnalyzeResult(
-            scan=fb,
-            status="fallback",
+        return _pack(
+            fb,
+            "fallback",
             detail=(
                 "Vision call skipped. Demo"
                 + (f" matched “{hint}” from filename/text." if hint else " placeholder — choose a sample or search below.")
@@ -1070,11 +1225,12 @@ def analyze_upload_or_fallback(
                 "已跳过 Vision 调用。演示回退"
                 + (f"按文件名/文本匹配 “{hint}”。" if hint else "占位结果，请在下方选择样例或搜索替换。")
             ),
-            matched_hint=hint,
+            detail_ko=_ko_status_line("fallback", hint, extra="Vision 호출을 건너뛰었습니다."),
+            hint=hint,
         )
-    return AnalyzeResult(
-        scan=fb,
-        status="no_key",
+    return _pack(
+        fb,
+        "no_key",
         detail=(
             "No Vision API key recognized after loading .env. Demo"
             + (f" matched “{hint}” from filename/text." if hint else " placeholder — choose a sample or search below.")
@@ -1083,7 +1239,8 @@ def analyze_upload_or_fallback(
             "加载 .env 后仍未识别到 Vision API Key。已使用演示回退"
             + (f"（按文件名/文本匹配 “{hint}”）。" if hint else "，请在下方选择样例或搜索替换。")
         ),
-        matched_hint=hint,
+        detail_ko=_ko_status_line("no_key", hint),
+        hint=hint,
     )
 
 
@@ -1138,6 +1295,8 @@ def search_catalog_scan(query: str) -> BottleScan | None:
         dose_note_en=guide["dose_en"],
         who_zh=guide["who_zh"],
         who_en=guide["who_en"],
+        who_ko=guide.get("who_ko") or "",
+        dose_note_ko=guide.get("dose_ko") or "",
         source="search",
     )
 
