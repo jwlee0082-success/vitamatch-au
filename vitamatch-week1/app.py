@@ -18,6 +18,7 @@ from typing import Any
 from urllib.parse import quote
 
 import streamlit as st
+import streamlit.components.v1 as components
 from dotenv import load_dotenv
 
 from affiliate import deal_link_meta, log_click, resolve_deal_url
@@ -33,7 +34,13 @@ from i18n import (
     localize_symptom,
     t,
 )
-from recommend import Recommendation, load_catalog, recommend_for_selected_nutrients
+from recommend import (
+    Recommendation,
+    attach_nearest_store,
+    load_catalog,
+    nearest_from_recommendation,
+    recommend_for_selected_nutrients,
+)
 from scan_bottle import (
     SAMPLE_BOTTLES,
     analyze_upload_or_fallback,
@@ -46,7 +53,17 @@ from scan_bottle import (
     search_catalog_scan,
     vision_keys_present,
 )
-from stores import DEFAULT_ORIGIN_LABEL, NearestStore, find_nearest_store
+from stores import (
+    DEFAULT_ORIGIN_LABEL,
+    QUICK_SUBURBS,
+    NearestStore,
+    UserLocation,
+    default_user_location,
+    find_nearest_store,
+    make_user_location_from_coords,
+    make_user_location_from_text,
+    resolve_user_location,
+)
 
 _ENV_FILE = Path(__file__).resolve().parent / ".env"
 load_dotenv(_ENV_FILE, override=True)
@@ -1474,8 +1491,12 @@ def init_state() -> None:
         "typed_keys": set(),
         "result_retailer": "All",
         "result_budget": 80,
-        "user_location": DEFAULT_ORIGIN_LABEL,
-        "location_resolved": DEFAULT_ORIGIN_LABEL,
+        # Canonical origin for nearest-store matching (label + lat/lng).
+        "user_location": default_user_location().as_dict(),
+        "location_text": DEFAULT_ORIGIN_LABEL,
+        "location_preset": DEFAULT_ORIGIN_LABEL,
+        "coord_input_lat": default_user_location().lat,
+        "coord_input_lng": default_user_location().lng,
         "lang": DEFAULT_LANG,
         "app_mode": "guide",  # guide | scan
         "scan_result": None,
@@ -1496,6 +1517,37 @@ def init_state() -> None:
         st.session_state.typed_keys = set(st.session_state.typed_keys or [])
     if st.session_state.lang not in SUPPORTED_LANGS:
         st.session_state.lang = DEFAULT_LANG
+    # Migrate legacy string user_location → structured dict.
+    raw_loc = st.session_state.get("user_location")
+    if isinstance(raw_loc, str):
+        migrated = make_user_location_from_text(raw_loc, source="typed")
+        st.session_state.user_location = migrated.as_dict()
+        st.session_state.location_text = migrated.label
+        st.session_state.location_preset = (
+            migrated.label if migrated.label in QUICK_SUBURBS else QUICK_SUBURBS[0]
+        )
+        st.session_state.coord_input_lat = migrated.lat
+        st.session_state.coord_input_lng = migrated.lng
+    elif not isinstance(raw_loc, dict):
+        st.session_state.user_location = default_user_location().as_dict()
+
+
+def current_user_location() -> UserLocation:
+    """Read the live session origin used by deal cards / nearest-store matching."""
+    return resolve_user_location(st.session_state.get("user_location"))
+
+
+def set_user_location(loc: UserLocation, *, sync_widgets: bool = True) -> None:
+    """Persist origin and optionally keep text/preset/coord widgets in sync."""
+    st.session_state.user_location = loc.as_dict()
+    # Always mirror into coord editor defaults (safe before those widgets instantiate).
+    st.session_state.coord_input_lat = float(loc.lat)
+    st.session_state.coord_input_lng = float(loc.lng)
+    if not sync_widgets:
+        return
+    st.session_state.location_text = loc.label
+    if loc.label in QUICK_SUBURBS:
+        st.session_state.location_preset = loc.label
 
 
 def current_lang() -> str:
@@ -2023,41 +2075,32 @@ def img_src_attr(url: str) -> str:
 def nearest_store_html(nearest: NearestStore | None, retailer: str) -> str:
     lang = current_lang()
     if nearest is None:
-        if lang == LANG_ZH:
-            meta = (
-                f"暂无映射到附近的 {esc(retailer)} 门店。可试 Docklands VIC 3008 或 Melbourne VIC 3000。"
-            )
-        elif lang == LANG_KO:
-            meta = (
-                f"근처 {esc(retailer)} 매장 매핑이 아직 없습니다. "
-                "Docklands VIC 3008 또는 Melbourne VIC 3000을 시도해 보세요."
-            )
-        else:
-            meta = (
-                f"No mapped {esc(retailer)} branch near this suburb yet. "
-                "Try Docklands VIC 3008 or Melbourne VIC 3000."
-            )
+        meta = t("nearest_no_store", lang).format(retailer=retailer)
         return (
             '<div class="nearest-box">'
             f'<p class="nearest-label">{esc(t("nearby", lang))}</p>'
-            f'<p class="nearest-meta">{meta}</p>'
+            f'<p class="nearest-meta">{esc(meta)}</p>'
             "</div>"
         )
+    drive = getattr(nearest, "drive_minutes", None) or max(1, int(round(nearest.distance_km / 28.0 * 60)))
     if lang == LANG_ZH:
         dist = (
             f"{nearest.distance_km:.1f} 公里 · 步行约 {nearest.walk_minutes} 分钟"
+            f" · 驾车约 {drive} 分钟"
             if nearest.distance_km >= 0.1
             else f"不到 100 米 · 步行约 {nearest.walk_minutes} 分钟"
         )
     elif lang == LANG_KO:
         dist = (
             f"{nearest.distance_km:.1f} km · 도보 약 {nearest.walk_minutes}분"
+            f" · 차량 약 {drive}분"
             if nearest.distance_km >= 0.1
             else f"100m 미만 · 도보 약 {nearest.walk_minutes}분"
         )
     else:
         dist = (
             f"{nearest.distance_km:.1f} km · ~{nearest.walk_minutes} min walk"
+            f" · ~{drive} min drive"
             if nearest.distance_km >= 0.1
             else f"Under 100 m · ~{nearest.walk_minutes} min walk"
         )
@@ -2156,8 +2199,37 @@ def render_deal_card(
     )
 
 
-def render_location_panel(*, key_prefix: str = "rec") -> str:
+def _ingest_gps_query_params() -> bool:
+    """If GPS HTML set ?vm_lat=&vm_lng=, adopt those coords into user_location."""
+    try:
+        params = st.query_params
+        lat_raw = params.get("vm_lat")
+        lng_raw = params.get("vm_lng")
+    except Exception:  # noqa: BLE001
+        return False
+    if lat_raw is None or lng_raw is None:
+        return False
+    try:
+        lat = float(lat_raw if not isinstance(lat_raw, list) else lat_raw[0])
+        lng = float(lng_raw if not isinstance(lng_raw, list) else lng_raw[0])
+    except (TypeError, ValueError):
+        return False
+    loc = make_user_location_from_coords(lat, lng, source="gps")
+    set_user_location(loc)
+    # Clear once consumed so refresh doesn't re-apply forever.
+    try:
+        del st.query_params["vm_lat"]
+        del st.query_params["vm_lng"]
+    except Exception:  # noqa: BLE001
+        pass
+    return True
+
+
+def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
+    """Suburb/postcode + coords/GPS panel. Updates st.session_state['user_location'] live."""
     lang = current_lang()
+    _ingest_gps_query_params()
+
     st.markdown(
         '<div class="location-panel">'
         f"<h3>{esc(t('nearest_title', lang))}</h3>"
@@ -2165,29 +2237,152 @@ def render_location_panel(*, key_prefix: str = "rec") -> str:
         "</div>",
         unsafe_allow_html=True,
     )
-    c1, c2 = st.columns([2.4, 1])
-    with c1:
+
+    custom_label = t("location_quick_custom", lang)
+    preset_options = [*QUICK_SUBURBS, custom_label]
+    current = current_user_location()
+    if "location_preset" not in st.session_state:
+        st.session_state.location_preset = (
+            current.label if current.label in QUICK_SUBURBS else custom_label
+        )
+    if "location_text" not in st.session_state:
+        st.session_state.location_text = current.label
+
+    def _on_preset_change() -> None:
+        picked = st.session_state.get("location_preset")
+        if picked and picked != custom_label:
+            set_user_location(make_user_location_from_text(picked, source="preset"))
+
+    def _on_text_change() -> None:
+        typed = (st.session_state.get("location_text") or "").strip()
+        if not typed:
+            return
+        set_user_location(make_user_location_from_text(typed, source="typed"))
+        # Free-text that isn't the active preset → mark quick-select as Custom.
+        if typed not in QUICK_SUBURBS or st.session_state.get("location_preset") != typed:
+            if typed in QUICK_SUBURBS:
+                st.session_state.location_preset = typed
+            else:
+                st.session_state.location_preset = custom_label
+
+    p1, p2 = st.columns([1.2, 1.8])
+    with p1:
+        st.selectbox(
+            t("location_quick", lang),
+            options=preset_options,
+            key="location_preset",
+            on_change=_on_preset_change,
+        )
+    with p2:
         st.text_input(
             t("location_label", lang),
-            key="user_location",
+            key="location_text",
             placeholder=t("location_placeholder", lang),
-        )
-    with c2:
-        st.write("")
-        st.write("")
-        find = st.button(
-            t("find_nearest", lang),
-            key=f"{key_prefix}_find_nearest",
-            use_container_width=True,
+            on_change=_on_text_change,
         )
 
-    typed = (st.session_state.get("user_location") or "").strip()
-    if find or not st.session_state.get("location_resolved"):
-        st.session_state.location_resolved = typed or DEFAULT_ORIGIN_LABEL
-    origin = (st.session_state.get("location_resolved") or typed or DEFAULT_ORIGIN_LABEL).strip()
-    if find:
-        st.rerun()
-    st.caption(f"{t('directions_origin', lang)}: {origin}")
+    # Keep canonical user_location in sync every rerun (covers Enter-without-blur cases).
+    preset = st.session_state.get("location_preset")
+    typed = (st.session_state.get("location_text") or "").strip()
+    prev = current_user_location()
+    if typed and (preset == custom_label or (preset in QUICK_SUBURBS and typed != preset)):
+        # Typed/custom text wins when it diverges from the quick-select value.
+        if not (prev.source in {"coords", "gps"} and typed == prev.label):
+            set_user_location(
+                make_user_location_from_text(typed, source="typed"),
+                sync_widgets=False,
+            )
+    elif preset and preset != custom_label:
+        set_user_location(
+            make_user_location_from_text(preset, source="preset"),
+            sync_widgets=False,
+        )
+    elif typed:
+        if not (prev.source in {"coords", "gps"} and typed == prev.label):
+            set_user_location(
+                make_user_location_from_text(typed, source="typed"),
+                sync_widgets=False,
+            )
+
+    with st.expander(t("location_coords", lang), expanded=False):
+        c_lat, c_lng, c_btn = st.columns([1, 1, 1])
+        with c_lat:
+            st.number_input(
+                "lat",
+                key="coord_input_lat",
+                format="%.6f",
+                step=0.0001,
+                label_visibility="visible",
+            )
+        with c_lng:
+            st.number_input(
+                "lng",
+                key="coord_input_lng",
+                format="%.6f",
+                step=0.0001,
+                label_visibility="visible",
+            )
+        with c_btn:
+            st.write("")
+            st.write("")
+            if st.button(
+                t("location_apply_coords", lang),
+                key=f"{key_prefix}_apply_coords",
+                use_container_width=True,
+            ):
+                lat = float(st.session_state.get("coord_input_lat") or 0)
+                lng = float(st.session_state.get("coord_input_lng") or 0)
+                loc = make_user_location_from_coords(
+                    lat,
+                    lng,
+                    label=f"{lat:.5f}, {lng:.5f}",
+                    source="coords",
+                )
+                # Avoid writing widget-owned keys after number_input instantiation.
+                st.session_state.user_location = loc.as_dict()
+                st.session_state.location_text = loc.label
+                st.session_state.location_preset = custom_label
+                st.rerun()
+
+        st.caption(t("location_gps_hint", lang))
+        # Browser geolocation → query params → _ingest_gps_query_params on next load.
+        components.html(
+            f"""
+            <button id="vm-gps-btn" style="
+              font-family: Plus Jakarta Sans, sans-serif;
+              background:#0F766E;color:#fff;border:0;border-radius:10px;
+              padding:0.55rem 0.9rem;font-weight:650;cursor:pointer;width:100%;
+            ">{t("location_use_gps", lang)}</button>
+            <script>
+            const btn = document.getElementById("vm-gps-btn");
+            btn.addEventListener("click", () => {{
+              if (!navigator.geolocation) {{
+                btn.textContent = "Geolocation unavailable";
+                return;
+              }}
+              btn.textContent = "…";
+              navigator.geolocation.getCurrentPosition(
+                (pos) => {{
+                  const url = new URL(window.parent.location.href);
+                  url.searchParams.set("vm_lat", pos.coords.latitude.toFixed(6));
+                  url.searchParams.set("vm_lng", pos.coords.longitude.toFixed(6));
+                  window.parent.location.href = url.toString();
+                }},
+                (err) => {{ btn.textContent = err.message || "GPS denied"; }},
+                {{ enableHighAccuracy: true, timeout: 12000 }}
+              );
+            }});
+            </script>
+            """,
+            height=48,
+        )
+
+    origin = current_user_location()
+    st.caption(
+        f"{t('location_current', lang)}: {origin.label} "
+        f"({origin.lat:.4f}, {origin.lng:.4f}) · {origin.source}"
+    )
+    st.caption(f"{t('directions_origin', lang)}: {origin.label}")
     return origin
 
 
@@ -2283,11 +2478,10 @@ def render_recommend_step() -> None:
             retailer=retailer_filter,
             limit=int(limit),
             catalog=catalog,
+            user_location=origin.as_dict(),
         )
     except Exception as exc:  # noqa: BLE001
         st.error(f"Could not load recommendations: {exc}")
-
-    nearest_by_retailer: dict[str, NearestStore | None] = {}
 
     def _render_deal_grid(
         deal_rows: list[Recommendation],
@@ -2305,12 +2499,10 @@ def render_recommend_step() -> None:
                 range(i + 1, i + 1 + len(chunk)),
                 label_chunk + [""] * 2,
             ):
-                retailer_key = row.best_retailer or "Store"
-                if retailer_key not in nearest_by_retailer:
-                    nearest_by_retailer[retailer_key] = find_nearest_store(
-                        retailer_key,
-                        origin,
-                    )
+                nearest = nearest_from_recommendation(row) or find_nearest_store(
+                    row.best_retailer or "Store",
+                    origin,
+                )
                 with col:
                     try:
                         if nlabel:
@@ -2323,7 +2515,7 @@ def render_recommend_step() -> None:
                             render_deal_card(
                                 rank,
                                 row,
-                                nearest=nearest_by_retailer[retailer_key],
+                                nearest=nearest,
                             ),
                             unsafe_allow_html=True,
                         )
@@ -2388,8 +2580,7 @@ def render_recommend_step() -> None:
             st.session_state.selected_nutrients = []
             st.session_state.result_retailer = "All"
             st.session_state.result_budget = 80
-            st.session_state.user_location = DEFAULT_ORIGIN_LABEL
-            st.session_state.location_resolved = DEFAULT_ORIGIN_LABEL
+            # Keep the user's chosen location across a restart of the symptom flow.
             st.session_state.typed_keys = set()
             st.rerun()
 
@@ -2457,6 +2648,9 @@ def render_scan_result(scan) -> None:
         st.info(t("scan_no_deal", lang))
         return
 
+    for row in deals:
+        attach_nearest_store(row, origin.as_dict())
+
     best = deals[0]
     g1, g2 = st.columns(2)
     with g1:
@@ -2477,7 +2671,10 @@ def render_scan_result(scan) -> None:
 
     cols = st.columns(2, gap="medium")
     for col, row, rank in zip(cols, deals, range(1, len(deals) + 1)):
-        nearest = find_nearest_store(row.best_retailer or "Store", origin)
+        nearest = nearest_from_recommendation(row) or find_nearest_store(
+            row.best_retailer or "Store",
+            origin,
+        )
         with col:
             st.markdown(
                 render_deal_card(rank, row, nearest=nearest),

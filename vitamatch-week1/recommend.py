@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Iterable, Sequence
 
 from database import BASE_DIR, DB_PATH, get_connection, init_db
+from stores import NearestStore, find_nearest_store, resolve_user_location
 
 DEFAULT_JSON = BASE_DIR / "recommendations.json"
 DEFAULT_CSV = BASE_DIR / "recommendations.csv"
@@ -235,6 +236,13 @@ class Recommendation:
     reason: str
     raw_title: str | None = None
     affiliate_url: str | None = None
+    # Nearest physical branch for best_retailer vs current user_location.
+    nearest_store_name: str | None = None
+    nearest_store_address: str | None = None
+    nearest_distance_km: float | None = None
+    nearest_walk_minutes: int | None = None
+    nearest_drive_minutes: int | None = None
+    nearest_maps_url: str | None = None
 
 
 def clean(text: str | None) -> str:
@@ -504,6 +512,56 @@ def _to_recommendation(product: dict[str, Any], score: float, reasons: list[str]
     )
 
 
+def nearest_from_recommendation(row: Recommendation) -> NearestStore | None:
+    """Rebuild a NearestStore from fields already attached to a Recommendation."""
+    if not row.nearest_store_name or row.nearest_distance_km is None:
+        return None
+    return NearestStore(
+        retailer=row.best_retailer or "Store",
+        name=row.nearest_store_name,
+        address=row.nearest_store_address or "",
+        distance_km=float(row.nearest_distance_km),
+        walk_minutes=int(row.nearest_walk_minutes or 1),
+        drive_minutes=int(row.nearest_drive_minutes or 1),
+        maps_url=row.nearest_maps_url or "",
+    )
+
+
+def attach_nearest_store(
+    row: Recommendation,
+    user_location: Any,
+    *,
+    cache: dict[str, NearestStore | None] | None = None,
+) -> Recommendation:
+    """Attach the closest real branch for this deal's retailer to the recommendation."""
+    resolve_user_location(user_location)  # validate / normalize
+    retailer_key = row.best_retailer or "Store"
+    nearest: NearestStore | None
+    if cache is not None and retailer_key in cache:
+        nearest = cache[retailer_key]
+    else:
+        nearest = find_nearest_store(retailer_key, user_location)
+        if cache is not None:
+            cache[retailer_key] = nearest
+    if nearest is None:
+        return row
+    row.nearest_store_name = nearest.name
+    row.nearest_store_address = nearest.address
+    row.nearest_distance_km = nearest.distance_km
+    row.nearest_walk_minutes = nearest.walk_minutes
+    row.nearest_drive_minutes = nearest.drive_minutes
+    row.nearest_maps_url = nearest.maps_url
+    return row
+
+
+def attach_nearest_stores(
+    rows: Iterable[Recommendation],
+    user_location: Any,
+) -> list[Recommendation]:
+    cache: dict[str, NearestStore | None] = {}
+    return [attach_nearest_store(row, user_location, cache=cache) for row in rows]
+
+
 def score_product(
     product: dict[str, Any],
     *,
@@ -757,10 +815,14 @@ def recommend_for_selected_nutrients(
     limit: int = 12,
     catalog: list[dict[str, Any]] | None = None,
     db_path: Path = DB_PATH,
+    user_location: Any = None,
 ) -> tuple[list[tuple[str, Recommendation]], list[Recommendation]]:
     """
     Guarantee ≥1 cheapest deal per selected nutrient (when catalog coverage exists),
     then fill remaining slots with other matching deals sorted by sale price.
+
+    When user_location is provided, each deal is annotated with the nearest real
+    branch (distance km + walk/drive ETA) for its retailer.
     """
     products = catalog if catalog is not None else load_catalog(db_path)
     queries = [clean(q) for q in nutrient_queries if clean(q)]
@@ -822,7 +884,16 @@ def recommend_for_selected_nutrients(
     if len(combined) < len(per_nutrient):
         combined = [rec for _, rec in per_nutrient]
 
-    return per_nutrient, combined[: max(limit, len(per_nutrient))]
+    combined = combined[: max(limit, len(per_nutrient))]
+    if user_location is not None:
+        cache: dict[str, NearestStore | None] = {}
+        per_nutrient = [
+            (label, attach_nearest_store(rec, user_location, cache=cache))
+            for label, rec in per_nutrient
+        ]
+        combined = attach_nearest_stores(combined, user_location)
+
+    return per_nutrient, combined
 
 
 def recommendations_to_dicts(rows: Iterable[Recommendation]) -> list[dict[str, Any]]:

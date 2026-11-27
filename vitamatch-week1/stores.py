@@ -6,11 +6,12 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
-from typing import Iterable
+from typing import Any, Iterable, Mapping
 from urllib.parse import quote_plus
 
-# Approximate walking speed used for ETA copy.
+# Approximate speeds used for ETA copy.
 WALK_KMH = 4.8
+DRIVE_KMH = 28.0  # urban average for short hops
 
 # Known suburbs / postcodes → lat,lng (Melbourne-focused, with a few AU fallbacks).
 ORIGIN_COORDS: dict[str, tuple[float, float]] = {
@@ -36,21 +37,56 @@ ORIGIN_COORDS: dict[str, tuple[float, float]] = {
     "carlton": (-37.8001, 144.9671),
     "3053": (-37.8001, 144.9671),
     "fitzroy vic 3065": (-37.7986, 144.9785),
+    "fitzroy 3065": (-37.7986, 144.9785),
     "fitzroy": (-37.7986, 144.9785),
+    "3065": (-37.7986, 144.9785),
     "richmond vic 3121": (-37.8197, 145.0021),
+    "richmond 3121": (-37.8197, 145.0021),
     "richmond": (-37.8197, 145.0021),
+    "3121": (-37.8197, 145.0021),
     "st kilda vic 3182": (-37.8676, 144.9810),
+    "st kilda 3182": (-37.8676, 144.9810),
     "st kilda": (-37.8676, 144.9810),
+    "3182": (-37.8676, 144.9810),
+    "brunswick vic 3056": (-37.7665, 144.9610),
+    "brunswick": (-37.7665, 144.9610),
+    "3056": (-37.7665, 144.9610),
+    "footscray vic 3011": (-37.7997, 144.8996),
+    "footscray": (-37.7997, 144.8996),
+    "3011": (-37.7997, 144.8996),
+    "box hill vic 3128": (-37.8190, 145.1215),
+    "box hill": (-37.8190, 145.1215),
+    "3128": (-37.8190, 145.1215),
     "sydney nsw 2000": (-33.8688, 151.2093),
     "sydney": (-33.8688, 151.2093),
+    "2000": (-33.8688, 151.2093),
     "brisbane qld 4000": (-27.4698, 153.0251),
     "brisbane": (-27.4698, 153.0251),
+    "4000": (-27.4698, 153.0251),
 }
 
-DEFAULT_ORIGIN_LABEL = "Docklands VIC 3008"
-DEFAULT_ORIGIN_COORDS = ORIGIN_COORDS["docklands vic 3008"]
+# Quick-pick labels shown in the location UI (canonical suburb/postcode strings).
+QUICK_SUBURBS: list[str] = [
+    "Melbourne VIC 3000",
+    "Docklands VIC 3008",
+    "Southbank VIC 3006",
+    "Carlton VIC 3053",
+    "Fitzroy VIC 3065",
+    "Richmond VIC 3121",
+    "South Melbourne VIC 3205",
+    "St Kilda VIC 3182",
+    "Brunswick VIC 3056",
+    "Footscray VIC 3011",
+    "Box Hill VIC 3128",
+    "Sydney NSW 2000",
+    "Brisbane QLD 4000",
+]
 
-# Built-in retailer branches near Melbourne CBD / Docklands corridor.
+# Soft default when the user has not chosen a place yet (not a hard lock).
+DEFAULT_ORIGIN_LABEL = "Melbourne VIC 3000"
+DEFAULT_ORIGIN_COORDS = ORIGIN_COORDS["melbourne vic 3000"]
+
+# Built-in retailer branches across inner Melbourne (+ a few interstate anchors).
 STORES: list[dict[str, float | str]] = [
     # Coles
     {
@@ -88,6 +124,41 @@ STORES: list[dict[str, float | str]] = [
         "lat": -37.8018,
         "lng": 144.9665,
     },
+    {
+        "retailer": "Coles",
+        "name": "Coles Richmond",
+        "address": "122 Bridge Rd, Richmond VIC 3121",
+        "lat": -37.8178,
+        "lng": 144.9965,
+    },
+    {
+        "retailer": "Coles",
+        "name": "Coles St Kilda",
+        "address": "33 Fitzroy St, St Kilda VIC 3182",
+        "lat": -37.8608,
+        "lng": 144.9789,
+    },
+    {
+        "retailer": "Coles",
+        "name": "Coles Brunswick",
+        "address": "420 Sydney Rd, Brunswick VIC 3056",
+        "lat": -37.7705,
+        "lng": 144.9602,
+    },
+    {
+        "retailer": "Coles",
+        "name": "Coles Footscray",
+        "address": "1 Hopkins St, Footscray VIC 3011",
+        "lat": -37.8005,
+        "lng": 144.9008,
+    },
+    {
+        "retailer": "Coles",
+        "name": "Coles Box Hill",
+        "address": "1 Main St, Box Hill VIC 3128",
+        "lat": -37.8198,
+        "lng": 145.1232,
+    },
     # Woolworths
     {
         "retailer": "Woolworths",
@@ -123,6 +194,34 @@ STORES: list[dict[str, float | str]] = [
         "address": "140 Smith St, Fitzroy VIC 3065",
         "lat": -37.8030,
         "lng": 144.9835,
+    },
+    {
+        "retailer": "Woolworths",
+        "name": "Woolworths Richmond",
+        "address": "180 Swan St, Richmond VIC 3121",
+        "lat": -37.8235,
+        "lng": 144.9972,
+    },
+    {
+        "retailer": "Woolworths",
+        "name": "Woolworths St Kilda",
+        "address": "166 Acland St, St Kilda VIC 3182",
+        "lat": -37.8682,
+        "lng": 144.9801,
+    },
+    {
+        "retailer": "Woolworths",
+        "name": "Woolworths Brunswick",
+        "address": "100 Lygon St, Brunswick East VIC 3057",
+        "lat": -37.7690,
+        "lng": 144.9705,
+    },
+    {
+        "retailer": "Woolworths",
+        "name": "Woolworths Box Hill",
+        "address": "17 Market St, Box Hill VIC 3128",
+        "lat": -37.8192,
+        "lng": 145.1220,
     },
     # Chemist Warehouse
     {
@@ -160,7 +259,71 @@ STORES: list[dict[str, float | str]] = [
         "lat": -37.8182,
         "lng": 144.9978,
     },
+    {
+        "retailer": "Chemist Warehouse",
+        "name": "Chemist Warehouse Fitzroy",
+        "address": "197 Smith St, Fitzroy VIC 3065",
+        "lat": -37.8012,
+        "lng": 144.9830,
+    },
+    {
+        "retailer": "Chemist Warehouse",
+        "name": "Chemist Warehouse St Kilda",
+        "address": "147 Barkly St, St Kilda VIC 3182",
+        "lat": -37.8670,
+        "lng": 144.9808,
+    },
+    {
+        "retailer": "Chemist Warehouse",
+        "name": "Chemist Warehouse Footscray",
+        "address": "85 Hopkins St, Footscray VIC 3011",
+        "lat": -37.7992,
+        "lng": 144.9015,
+    },
+    {
+        "retailer": "Chemist Warehouse",
+        "name": "Chemist Warehouse Box Hill",
+        "address": "17 Market St, Box Hill VIC 3128",
+        "lat": -37.8195,
+        "lng": 145.1218,
+    },
+    {
+        "retailer": "Chemist Warehouse",
+        "name": "Chemist Warehouse Sydney CBD",
+        "address": "70 Pitt St, Sydney NSW 2000",
+        "lat": -33.8675,
+        "lng": 151.2085,
+    },
+    {
+        "retailer": "Chemist Warehouse",
+        "name": "Chemist Warehouse Brisbane CBD",
+        "address": "100 Queen St, Brisbane QLD 4000",
+        "lat": -27.4705,
+        "lng": 153.0235,
+    },
 ]
+
+
+@dataclass(frozen=True)
+class UserLocation:
+    """Canonical user origin used for nearest-store matching."""
+
+    label: str
+    lat: float
+    lng: float
+    source: str = "typed"  # preset | typed | coords | gps | default
+
+    @property
+    def coords(self) -> tuple[float, float]:
+        return (self.lat, self.lng)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "label": self.label,
+            "lat": self.lat,
+            "lng": self.lng,
+            "source": self.source,
+        }
 
 
 @dataclass(frozen=True)
@@ -170,7 +333,10 @@ class NearestStore:
     address: str
     distance_km: float
     walk_minutes: int
+    drive_minutes: int
     maps_url: str
+    lat: float = 0.0
+    lng: float = 0.0
 
 
 def normalize_place(text: str) -> str:
@@ -178,29 +344,95 @@ def normalize_place(text: str) -> str:
     return re.sub(r"\s+", " ", cleaned).strip()
 
 
+def default_user_location() -> UserLocation:
+    lat, lng = DEFAULT_ORIGIN_COORDS
+    return UserLocation(
+        label=DEFAULT_ORIGIN_LABEL,
+        lat=lat,
+        lng=lng,
+        source="default",
+    )
+
+
+def user_location_from_mapping(data: Mapping[str, Any] | None) -> UserLocation | None:
+    if not data:
+        return None
+    try:
+        lat = float(data["lat"])
+        lng = float(data["lng"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not (-90.0 <= lat <= 90.0 and -180.0 <= lng <= 180.0):
+        return None
+    label = str(data.get("label") or "").strip() or f"{lat:.5f}, {lng:.5f}"
+    source = str(data.get("source") or "coords")
+    return UserLocation(label=label, lat=lat, lng=lng, source=source)
+
+
 def resolve_origin(text: str | None) -> tuple[str, tuple[float, float]]:
-    """Map free-text suburb/postcode to coordinates with safe Melbourne fallback."""
+    """Map free-text suburb/postcode to coordinates (Melbourne CBD fallback)."""
     label = (text or "").strip() or DEFAULT_ORIGIN_LABEL
     key = normalize_place(label)
 
     if key in ORIGIN_COORDS:
         return label, ORIGIN_COORDS[key]
 
-    # Postcode-only match
     m = re.search(r"\b(\d{4})\b", key)
     if m and m.group(1) in ORIGIN_COORDS:
         return label, ORIGIN_COORDS[m.group(1)]
 
-    # Substring / token match against known suburbs
     for known, coords in ORIGIN_COORDS.items():
         if known in key or key in known:
             return label, coords
         known_tokens = set(known.split())
         key_tokens = set(key.split())
-        if known_tokens & key_tokens and any(t.isalpha() and len(t) > 3 for t in (known_tokens & key_tokens)):
+        if known_tokens & key_tokens and any(
+            t.isalpha() and len(t) > 3 for t in (known_tokens & key_tokens)
+        ):
             return label, coords
 
     return label, DEFAULT_ORIGIN_COORDS
+
+
+def resolve_user_location(
+    location: UserLocation | Mapping[str, Any] | str | None,
+) -> UserLocation:
+    """Accept a UserLocation, session dict, suburb string, or None → UserLocation."""
+    if isinstance(location, UserLocation):
+        return location
+    if isinstance(location, Mapping):
+        parsed = user_location_from_mapping(location)
+        if parsed is not None:
+            return parsed
+        label = str(location.get("label") or "").strip()
+        if label:
+            resolved_label, (lat, lng) = resolve_origin(label)
+            return UserLocation(
+                label=resolved_label,
+                lat=lat,
+                lng=lng,
+                source=str(location.get("source") or "typed"),
+            )
+    if isinstance(location, str) and location.strip():
+        label, (lat, lng) = resolve_origin(location)
+        return UserLocation(label=label, lat=lat, lng=lng, source="typed")
+    return default_user_location()
+
+
+def make_user_location_from_text(text: str | None, *, source: str = "typed") -> UserLocation:
+    label, (lat, lng) = resolve_origin(text)
+    return UserLocation(label=label, lat=lat, lng=lng, source=source)
+
+
+def make_user_location_from_coords(
+    lat: float,
+    lng: float,
+    *,
+    label: str | None = None,
+    source: str = "coords",
+) -> UserLocation:
+    nice = (label or "").strip() or f"{lat:.5f}, {lng:.5f}"
+    return UserLocation(label=nice, lat=float(lat), lng=float(lng), source=source)
 
 
 def haversine_km(a: tuple[float, float], b: tuple[float, float]) -> float:
@@ -219,10 +451,24 @@ def walk_minutes_for(km: float) -> int:
     return max(1, minutes)
 
 
-def maps_directions_url(origin_label: str, destination: str) -> str:
+def drive_minutes_for(km: float) -> int:
+    minutes = int(round((km / DRIVE_KMH) * 60))
+    return max(1, minutes)
+
+
+def maps_directions_url(
+    origin_label: str,
+    destination: str,
+    *,
+    origin_coords: tuple[float, float] | None = None,
+) -> str:
+    if origin_coords is not None:
+        origin = f"{origin_coords[0]:.6f},{origin_coords[1]:.6f}"
+    else:
+        origin = quote_plus(origin_label)
     return (
         "https://www.google.com/maps/dir/?api=1"
-        f"&origin={quote_plus(origin_label)}"
+        f"&origin={origin}"
         f"&destination={quote_plus(destination)}"
         "&travelmode=walking"
     )
@@ -241,11 +487,15 @@ def normalize_retailer(name: str | None) -> str:
 
 def find_nearest_store(
     retailer: str | None,
-    origin_text: str | None,
+    origin: UserLocation | Mapping[str, Any] | str | None = None,
     *,
+    origin_text: str | None = None,
     catalog: Iterable[dict[str, float | str]] | None = None,
 ) -> NearestStore | None:
-    origin_label, origin_coords = resolve_origin(origin_text)
+    """Pick the closest branch for a retailer from the built-in store catalog."""
+    if origin is None and origin_text is not None:
+        origin = origin_text
+    user = resolve_user_location(origin)
     wanted = normalize_retailer(retailer)
     pool = list(catalog) if catalog is not None else STORES
     candidates = [s for s in pool if normalize_retailer(str(s["retailer"])) == wanted]
@@ -257,7 +507,7 @@ def find_nearest_store(
     best = None
     best_km = float("inf")
     for store in candidates:
-        km = haversine_km(origin_coords, (float(store["lat"]), float(store["lng"])))
+        km = haversine_km(user.coords, (float(store["lat"]), float(store["lng"])))
         if km < best_km:
             best_km = km
             best = store
@@ -271,5 +521,21 @@ def find_nearest_store(
         address=str(best["address"]),
         distance_km=round(best_km, 2),
         walk_minutes=walk_minutes_for(best_km),
-        maps_url=maps_directions_url(origin_label, dest),
+        drive_minutes=drive_minutes_for(best_km),
+        maps_url=maps_directions_url(user.label, dest, origin_coords=user.coords),
+        lat=float(best["lat"]),
+        lng=float(best["lng"]),
     )
+
+
+def nearest_store_cache(
+    retailers: Iterable[str | None],
+    origin: UserLocation | Mapping[str, Any] | str | None,
+) -> dict[str, NearestStore | None]:
+    """Resolve nearest store once per retailer for a deal grid."""
+    cache: dict[str, NearestStore | None] = {}
+    for retailer in retailers:
+        key = normalize_retailer(retailer) if retailer else "Store"
+        if key not in cache:
+            cache[key] = find_nearest_store(key, origin)
+    return cache

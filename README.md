@@ -13,7 +13,7 @@ Week 1 lives in `vitamatch-week1/` (Streamlit + SQLite).
 - Hero typewriter question and 2-column symptom tiles (5 concerns + Other)
 - Nutrient solution cards from selected symptoms
 - Lowest-price deal ranking with product images
-- Nearest Coles / Woolworths / Chemist Warehouse branch + Google Maps link
+- Location-aware nearest Coles / Woolworths / Chemist Warehouse (suburb / postcode / GPS / lat·lng) with live km + walk/drive ETA — not locked to Docklands
 - Optional Vision APIs via `GEMINI_API_KEY` or `OPENAI_API_KEY` (demo works without keys; responses follow selected language)
 - Affiliate links (`AFFILIATE_TAG`, default `vitamatch_au`) + anonymous `click_logs`
 - Anonymous UUID `session_id` (no login / no PII) for scan limits + click tracking
