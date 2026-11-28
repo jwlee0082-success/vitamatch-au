@@ -317,6 +317,23 @@ _CHECKUP_CAPTURE_COPY: dict[str, dict[str, str]] = {
         LANG_ZH: "上传已打码报告（图片或 PDF）",
         LANG_KO: "가린 결과지 업로드 (이미지 또는 PDF)",
     },
+    "checkup_inapp_browser": {
+        LANG_EN: (
+            "In-app browsers (KakaoTalk, WeChat, etc.) often block the camera. "
+            "Tap ⋯ → Open in browser (Chrome / Safari), or use Upload on the right "
+            "to pick from your gallery."
+        ),
+        LANG_ZH: (
+            "KakaoTalk / WeChat 等内置浏览器常会拦截摄像头。"
+            "请点右上角 ⋯ 选择「在浏览器中打开」（Chrome / Safari），"
+            "或直接使用右侧 Upload 从相册选图。"
+        ),
+        LANG_KO: (
+            "카카오톡·위챗 등 인앱 브라우저는 카메라 권한을 막을 수 있습니다. "
+            "오른쪽 상단 ⋯ → 브라우저에서 열기(Chrome/Safari)를 쓰거나, "
+            "오른쪽 Upload로 갤러리 사진을 선택하세요."
+        ),
+    },
 }
 
 

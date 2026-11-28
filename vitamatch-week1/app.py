@@ -748,51 +748,51 @@ st.markdown(
     display: flex !important;
     flex-direction: row !important;
     flex-wrap: nowrap !important;
-    align-items: center !important;
+    align-items: stretch !important;
     justify-content: space-between !important;
-    gap: 0.55rem !important;
+    gap: 0.5rem !important;
     margin: 0.2rem 0 0.65rem !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) > div[data-testid="stColumn"] {
     width: auto !important;
-    flex: 0 1 auto !important;
+    flex: 1 1 0 !important;
     min-width: 0 !important;
-    max-width: calc(50% - 0.3rem) !important;
+    max-width: none !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"] {
-    width: auto !important;
+    width: 100% !important;
     max-width: 100% !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"] > div {
-    width: auto !important;
+    width: 100% !important;
     max-width: 100% !important;
-    display: inline-flex !important;
+    display: flex !important;
     flex-wrap: nowrap !important;
     align-items: stretch !important;
-    gap: 0.15rem !important;
-    padding: 0.18rem !important;
+    gap: 0.12rem !important;
+    padding: 0.16rem !important;
     background: rgba(255,255,255,0.94) !important;
     border: 1px solid #E2E8F0 !important;
     border-radius: 999px !important;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"] button {
-    flex: 0 1 auto !important;
+    flex: 1 1 0 !important;
     min-width: 0 !important;
-    height: 2.05rem !important;
-    min-height: 2.05rem !important;
-    padding: 0 0.65rem !important;
+    height: 2.15rem !important;
+    min-height: 2.15rem !important;
+    padding: 0 0.4rem !important;
     border-radius: 999px !important;
     border: 1px solid transparent !important;
     box-shadow: none !important;
     font-family: var(--font-ui) !important;
-    font-size: 0.74rem !important;
+    font-size: 0.78rem !important;
     font-weight: 650 !important;
     letter-spacing: 0 !important;
-    line-height: 1.25 !important;
+    line-height: 1.2 !important;
     white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
     color: #64748B !important;
     background: transparent !important;
     transition: background 0.15s ease, color 0.15s ease !important;
@@ -809,17 +809,23 @@ st.markdown(
     box-shadow: 0 3px 8px rgba(13, 148, 136, 0.2) !important;
     font-weight: 750 !important;
   }
-  @media (max-width: 520px) {
+  /* Phone widths: stack language + mode so labels never truncate to "En…" */
+  @media (max-width: 480px) {
+    div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) {
+      flex-direction: column !important;
+      flex-wrap: nowrap !important;
+      gap: 0.4rem !important;
+    }
     div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) > div[data-testid="stColumn"] {
       flex: 1 1 auto !important;
-    }
-    div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"],
-    div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"] > div {
       width: 100% !important;
+      max-width: 100% !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"] button {
-      flex: 1 1 0 !important;
-      padding: 0 0.45rem !important;
+      font-size: 0.8rem !important;
+      padding: 0 0.35rem !important;
+      overflow: visible !important;
+      text-overflow: clip !important;
     }
   }
 
@@ -1229,22 +1235,31 @@ st.markdown(
 
   .progress {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.45rem;
     margin: 1.15rem 0 1.35rem;
+    align-items: stretch;
   }
   .step-pill {
     background: rgba(255,255,255,0.72);
     border: 1px solid #E2E8F0;
     border-radius: 999px;
-    padding: 0.48rem 0.65rem;
+    padding: 0.4rem 0.45rem;
+    min-height: 2.55rem;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     text-align: center;
     font-family: var(--font-ui) !important;
     font-size: 0.72rem;
     font-weight: 600;
     letter-spacing: 0;
-    line-height: 1.3;
+    line-height: 1.2;
     color: #94A3B8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .step-pill.active {
     background: linear-gradient(180deg, #0F766E 0%, #0D9488 100%);
@@ -1358,9 +1373,12 @@ st.markdown(
     background: #FFFFFF;
     border: 1px solid #E5E7EB;
     border-radius: 16px;
-    padding: 1.05rem 1.15rem 1.15rem;
-    min-height: 7.1rem;
+    padding: 0.9rem 0.85rem 0.95rem;
+    min-height: 8.25rem;
+    height: 100%;
     box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
     transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
     pointer-events: none;
   }
@@ -1401,22 +1419,34 @@ st.markdown(
   }
   .sym-tile.on .sym-tile-title { color: #064E3B; }
   .sym-tile-check {
-    display: none;
-    margin-top: 0.65rem;
-    font-size: 0.72rem;
+    display: block;
+    visibility: hidden;
+    margin-top: auto;
+    padding-top: 0.55rem;
+    min-height: 1.05rem;
+    font-size: 0.68rem;
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: #059669;
   }
-  .sym-tile.on .sym-tile-check { display: block; }
+  .sym-tile.on .sym-tile-check { visibility: visible; }
 
-  /*
-    Desktop/tablet: keep symptom / solution / deal cards in a 2-up grid.
-    Mobile (≤768px): fall back to full-width single column below.
-  */
+  /* Symptom tiles stay 2-up on phones; deal/solution go 1-up below. */
+  div[data-testid="stHorizontalBlock"]:has(.sym-tile) {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.65rem !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
+  }
+  div[data-testid="stHorizontalBlock"]:has(.sym-tile) > div[data-testid="stColumn"] {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    flex: none !important;
+  }
   @media (min-width: 769px) {
-    div[data-testid="stHorizontalBlock"]:has(.sym-tile),
     div[data-testid="stHorizontalBlock"]:has(.solution-card),
     div[data-testid="stHorizontalBlock"]:has(.deal-card) {
       display: grid !important;
@@ -1425,7 +1455,6 @@ st.markdown(
       flex-wrap: nowrap !important;
       align-items: stretch !important;
     }
-    div[data-testid="stHorizontalBlock"]:has(.sym-tile) > div[data-testid="stColumn"],
     div[data-testid="stHorizontalBlock"]:has(.solution-card) > div[data-testid="stColumn"],
     div[data-testid="stHorizontalBlock"]:has(.deal-card) > div[data-testid="stColumn"] {
       width: auto !important;
@@ -1515,6 +1544,10 @@ st.markdown(
     border-radius: 16px;
     padding: 1.15rem 1.2rem;
     margin: 0.7rem 0;
+    height: 100%;
+    box-sizing: border-box;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
   }
   .solution-card .sol-kicker {
     font-size: 0.7rem;
@@ -1667,17 +1700,19 @@ st.markdown(
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
+    overflow-wrap: anywhere;
+    word-break: keep-all;
   }
   .deal-title {
-    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Inter', 'Noto Sans KR', 'Noto Sans SC', sans-serif;
     font-weight: 750;
     font-size: 0.92rem;
-    line-height: 1.35;
+    line-height: 1.4;
     margin: 0;
-    min-height: 2.5em;
+    min-height: 2.6em;
     letter-spacing: 0;
-    overflow-wrap: break-word;
-    word-break: normal;
+    overflow-wrap: anywhere;
+    word-break: keep-all;
     hyphens: none;
   }
   .deal-price {
@@ -2091,29 +2126,73 @@ st.markdown(
     overflow-wrap: break-word !important;
   }
 
-  /* Mobile layout polish */
+  /* In-app browser camera tip */
+  .vm-inapp-tip {
+    margin: 0.35rem 0 0.75rem;
+    padding: 0.7rem 0.85rem;
+    border-radius: 12px;
+    border: 1px solid #A7F3D0;
+    background: linear-gradient(180deg, #ECFDF5 0%, #FFFFFF 100%);
+    color: #065F46;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  /* Mobile layout polish (360–430px phones included) */
   @media (max-width: 768px) {
-    h1 { font-size: 1.75rem !important; line-height: 1.2 !important; }
-    h2 { font-size: 1.35rem !important; line-height: 1.3 !important; }
-    h3 { font-size: 1.1rem !important; line-height: 1.35 !important; }
+    .block-container {
+      padding-left: 0.75rem !important;
+      padding-right: 0.75rem !important;
+    }
+    h1 { font-size: 1.55rem !important; line-height: 1.2 !important; }
+    h2 { font-size: 1.25rem !important; line-height: 1.3 !important; }
+    h3 { font-size: 1.05rem !important; line-height: 1.35 !important; }
+    .progress { gap: 0.35rem; margin: 0.9rem 0 1.1rem; }
     .step-pill {
-      font-size: 0.68rem !important;
-      padding: 0.42rem 0.4rem !important;
+      font-size: 0.66rem !important;
+      padding: 0.35rem 0.28rem !important;
+      min-height: 2.45rem !important;
+    }
+    .sym-tile {
+      min-height: 8.6rem;
+      padding: 0.8rem 0.7rem 0.85rem;
+    }
+    .sym-tile-title {
+      font-size: 0.82rem !important;
+      line-height: 1.35 !important;
+      word-break: keep-all !important;
+      overflow-wrap: anywhere !important;
+    }
+    .deal-title,
+    .solution-card h3,
+    .smart-save-card .smart-save-name {
+      font-size: 0.9rem !important;
+      line-height: 1.4 !important;
+      word-break: keep-all !important;
+      overflow-wrap: anywhere !important;
+      hyphens: none !important;
+    }
+    .deal-img-wrap {
+      aspect-ratio: 16 / 10;
+      max-height: 160px;
     }
     .stButton > button,
     div.stButton > button {
-      font-size: 0.78rem !important;
-      padding: 0.4rem 0.35rem !important;
-      min-height: 42px !important;
+      font-size: 0.8rem !important;
+      padding: 0.4rem 0.45rem !important;
+      min-height: 44px !important;
+      white-space: normal !important;
     }
-    /* 2-column rows → full-width stack (keep 3+ column rows horizontal) */
-    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(2):last-child):not(:has(.vm-top-controls)):not(:has(.vm-deal-cta-row)),
-    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child(2):last-child):not(:has(.vm-top-controls)):not(:has(.vm-deal-cta-row)) {
+    /* Deal / nutrient / misc 2-col rows → wide 1-col; keep symptom 2-col + nav + CTA row */
+    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(2):last-child):not(:has(.vm-top-controls)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)),
+    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child(2):last-child):not(:has(.vm-top-controls)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)) {
       flex-direction: column !important;
       gap: 0.85rem !important;
     }
-    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(2):last-child):not(:has(.vm-top-controls)):not(:has(.vm-deal-cta-row)) > div[data-testid="stColumn"],
-    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child(2):last-child):not(:has(.vm-top-controls)):not(:has(.vm-deal-cta-row)) > div[data-testid="column"] {
+    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(2):last-child):not(:has(.vm-top-controls)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)) > div[data-testid="stColumn"],
+    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child(2):last-child):not(:has(.vm-top-controls)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)) > div[data-testid="column"] {
       width: 100% !important;
       flex: 1 1 100% !important;
       min-width: 100% !important;
@@ -2405,10 +2484,11 @@ def render_brand_header() -> None:
     with lang_col:
         # Marker must live inside the columns block so CSS :has() can target the row.
         st.markdown('<div class="vm-top-controls"></div>', unsafe_allow_html=True)
+        # Compact labels so 360px phones never show "En…" / "Sympt…" ellipsis.
         lang_labels = {
-            LANG_EN: t("lang_en", lang),
-            LANG_ZH: t("lang_zh", lang),
-            LANG_KO: t("lang_ko", lang),
+            LANG_EN: t("lang_en_short", lang),
+            LANG_ZH: t("lang_zh_short", lang),
+            LANG_KO: t("lang_ko_short", lang),
         }
         if "lang_seg" not in st.session_state or st.session_state.lang_seg not in SUPPORTED_LANGS:
             st.session_state.lang_seg = lang
@@ -2429,8 +2509,8 @@ def render_brand_header() -> None:
         mode = st.session_state.app_mode
         mode_options = ["guide", "scan"]
         mode_labels = {
-            "guide": t("mode_guide", lang),
-            "scan": t("mode_scan", lang),
+            "guide": t("mode_guide_tab", lang),
+            "scan": t("mode_scan_tab", lang),
         }
         if "mode_seg" not in st.session_state or st.session_state.mode_seg not in mode_options:
             st.session_state.mode_seg = mode if mode in mode_options else "guide"
@@ -4369,6 +4449,10 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         st.success(t("checkup_unlocked_badge", lang))
         if consented:
             st.caption(checkup_copy("checkup_capture_hint", lang))
+            st.markdown(
+                f'<div class="vm-inapp-tip">{esc(checkup_copy("checkup_inapp_browser", lang))}</div>',
+                unsafe_allow_html=True,
+            )
             cam_col, up_col = st.columns(2, gap="small")
             with cam_col:
                 photo = st.camera_input(
@@ -4716,6 +4800,12 @@ def render_scan_mode() -> None:
     )
     st.caption(t("vision_key_status", lang) + key_state)
 
+    from checkup_scan import checkup_copy
+
+    st.markdown(
+        f'<div class="vm-inapp-tip">{esc(checkup_copy("checkup_inapp_browser", lang))}</div>',
+        unsafe_allow_html=True,
+    )
     cam_col, up_col = st.columns(2)
     with cam_col:
         photo = st.camera_input(t("scan_camera", lang), key="scan_camera")
