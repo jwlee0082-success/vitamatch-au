@@ -8,6 +8,7 @@ is used only for Vision rate limits and affiliate click_logs — never name/emai
 from __future__ import annotations
 
 import html
+import json
 import os
 import re
 import sqlite3
@@ -21,7 +22,12 @@ import streamlit as st
 import streamlit.components.v1 as components
 from dotenv import load_dotenv
 
-from affiliate import deal_link_meta, log_click, resolve_deal_url
+from affiliate import (
+    append_session_event,
+    deal_link_meta,
+    log_click,
+    resolve_deal_url,
+)
 from database import DB_PATH, get_connection, init_db
 from i18n import (
     DEFAULT_LANG,
@@ -984,14 +990,86 @@ st.markdown(
   .duty-bar.over { background: linear-gradient(90deg, #DC2626, #F97316); }
   .share-card-box {
     background: #FFFFFF;
-    border: 1px dashed #99F6E4;
+    border: 1.5px solid #5EEAD4;
     border-radius: 14px;
-    padding: 0.85rem 0.95rem;
-    font-size: 0.88rem;
+    padding: 0.9rem 1rem;
+    font-size: 0.9rem;
     line-height: 1.55;
     color: #134E4A;
     white-space: pre-wrap;
+    box-shadow: 0 8px 20px rgba(15, 118, 110, 0.06);
   }
+  .funnel-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.55rem 1rem;
+    margin: 0.35rem 0 0.85rem;
+    padding: 0.65rem 0.85rem;
+    background: #ECFDF5;
+    border: 1px solid #6EE7B7;
+    border-radius: 14px;
+  }
+  .funnel-strip .funnel-meter {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-weight: 800;
+    font-size: 0.9rem;
+    color: #065F46;
+  }
+  .funnel-strip .funnel-hint {
+    font-size: 0.8rem;
+    color: #047857;
+  }
+  .duty-panel {
+    background: #FFFFFF;
+    border: 1.5px solid #99F6E4;
+    border-radius: 16px;
+    padding: 0.9rem 1rem 1rem;
+    margin: 0.55rem 0 0.35rem;
+  }
+  .duty-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.45rem 0;
+    border-bottom: 1px solid #E5E7EB;
+    font-size: 0.9rem;
+    color: #1F2937;
+  }
+  .duty-item:last-child { border-bottom: 0; }
+  .pass-card {
+    margin: 0.85rem 0 0.35rem;
+    padding: 1.05rem 1.1rem 1.15rem;
+    border-radius: 18px;
+    background: linear-gradient(145deg, #0F766E 0%, #115E59 55%, #1E3A8A 100%);
+    color: #ECFDF5;
+    border: 1px solid #134E4A;
+    box-shadow: 0 14px 32px rgba(15, 118, 110, 0.22);
+  }
+  .pass-card h4 {
+    margin: 0 0 0.35rem;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 1.08rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #FFFFFF;
+  }
+  .pass-card p {
+    margin: 0 0 0.55rem;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    color: #CCFBF1;
+  }
+  .pass-card ul {
+    margin: 0 0 0.35rem;
+    padding-left: 1.1rem;
+    font-size: 0.86rem;
+    line-height: 1.5;
+    color: #F0FDFA;
+  }
+  .pass-card li { margin: 0.15rem 0; }
   .scan-hero {
     background: #FFFFFF;
     border: 1px solid #E5E7EB;
@@ -1730,6 +1808,11 @@ def init_state() -> None:
         "coord_lat": 0.0,
         "coord_lng": 0.0,
         "duty_free_basket": [],
+        "funnel_events": [],
+        "funnel_counts": {},
+        "share_card_ready": False,
+        "pass_cta_seen": False,
+        "pass_interest": False,
         "lang": DEFAULT_LANG,
         "app_mode": "guide",  # guide | scan
         "scan_result": None,
@@ -2765,6 +2848,18 @@ def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
     return origin
 
 
+def log_funnel_event(name: str, **meta: Any) -> None:
+    """Record an anonymous in-session funnel event + counter for conversion analysis."""
+    events, counts = append_session_event(
+        st.session_state.get("funnel_events"),
+        name=name,
+        meta=meta or None,
+        counters=st.session_state.get("funnel_counts"),
+    )
+    st.session_state.funnel_events = events
+    st.session_state.funnel_counts = counts
+
+
 def render_tracked_deal_button(
     row: Recommendation,
     *,
@@ -2790,6 +2885,14 @@ def render_tracked_deal_button(
             sale_price=meta.get("sale_price"),
             flow_type=flow_type,
             session_id=ensure_anon_session_id(),
+        )
+        log_funnel_event(
+            "affiliate_click",
+            flow_type=flow_type,
+            product_id=getattr(row, "product_id", "") or "",
+            product_name=str(meta["product_name"]),
+            retailer=meta.get("retailer") or "",
+            sale_price=meta.get("sale_price"),
         )
         st.session_state[f"aff_open_{key}"] = url
     open_url = st.session_state.get(f"aff_open_{key}")
@@ -3014,17 +3117,51 @@ def _duty_free_basket() -> list[dict[str, Any]]:
 
 def _add_to_duty_free_basket(row: Recommendation, *, qty: int = 1) -> None:
     basket = _duty_free_basket()
+    add_qty = max(1, qty)
     for item in basket:
         if item.get("product_id") == row.product_id:
-            item["qty"] = int(item.get("qty") or 0) + max(1, qty)
-            return
-    basket.append(
-        {
-            "product_id": row.product_id,
-            "brand": row.brand,
-            "product_name": row.product_name,
-            "qty": max(1, qty),
-        }
+            item["qty"] = int(item.get("qty") or 0) + add_qty
+            break
+    else:
+        basket.append(
+            {
+                "product_id": row.product_id,
+                "brand": row.brand,
+                "product_name": row.product_name,
+                "qty": add_qty,
+            }
+        )
+    used, _left = duty_free_totals(basket)
+    log_funnel_event(
+        "duty_free_add",
+        product_id=row.product_id,
+        product_name=row.product_name,
+        qty=add_qty,
+        basket_total=used,
+    )
+
+
+def render_funnel_strip() -> None:
+    """Compact top/bottom summary: duty-free N/6 + soft funnel counts."""
+    lang = current_lang()
+    basket = _duty_free_basket()
+    used, left = duty_free_totals(basket)
+    counts = st.session_state.get("funnel_counts") or {}
+    clicks = int(counts.get("affiliate_click") or 0)
+    shares = int(counts.get("share_card_generate") or 0)
+    if used <= 0 and clicks <= 0 and shares <= 0 and not st.session_state.get("pass_interest"):
+        return
+    bits = [t("report_duty_strip", lang).format(used=used, left=left)]
+    if clicks:
+        bits.append(f"↗ {clicks}")
+    if shares:
+        bits.append(f"✉ {shares}")
+    st.markdown(
+        f'<div class="funnel-strip">'
+        f'<span class="funnel-meter">{esc(" · ".join(bits))}</span>'
+        f'<span class="funnel-hint">{esc(t("report_duty_title", lang))}</span>'
+        f"</div>",
+        unsafe_allow_html=True,
     )
 
 
@@ -3033,13 +3170,16 @@ def render_duty_free_basket_panel(*, key_prefix: str = "duty") -> None:
     lang = current_lang()
     basket = _duty_free_basket()
     used, left = duty_free_totals(basket)
-    pct = min(100, round(100 * used / 6)) if used else 0
+    pct = min(100, int(round(100 * min(used, 6) / 6))) if used else 0
     over = used > 6
     bar_cls = "duty-bar over" if over else "duty-bar"
     st.markdown(
-        f'<div class="ai-section">'
-        f"<h4>{esc(t('report_duty_title', lang))}</h4>"
-        f"<p>{esc(t('report_duty_progress', lang).format(used=used, left=left))}</p>"
+        f'<div class="duty-panel">'
+        f"<h4 style='margin:0 0 0.35rem;font-family:Plus Jakarta Sans,sans-serif;"
+        f"font-size:1rem;font-weight:800;color:#0F766E;'>"
+        f"{esc(t('report_duty_title', lang))}</h4>"
+        f"<p style='margin:0 0 0.4rem;color:#374151;font-size:0.9rem;'>"
+        f"{esc(t('report_duty_progress', lang).format(used=used, left=left))}</p>"
         f'<div class="duty-bar-wrap"><div class="{bar_cls}" style="width:{pct}%;"></div></div>'
         f"</div>",
         unsafe_allow_html=True,
@@ -3049,6 +3189,7 @@ def render_duty_free_basket_panel(*, key_prefix: str = "duty") -> None:
     if not basket:
         st.caption(t("report_duty_empty", lang))
         return
+    st.caption(t("report_duty_items", lang))
     for idx, item in enumerate(list(basket)):
         label = (
             f"{item.get('brand', '')} · {item.get('product_name', '')} "
@@ -3056,15 +3197,130 @@ def render_duty_free_basket_panel(*, key_prefix: str = "duty") -> None:
         )
         c1, c2 = st.columns([4, 1])
         with c1:
-            st.markdown(f"- {esc(label)}")
+            st.markdown(
+                f'<div class="duty-item"><span>{esc(label)}</span></div>',
+                unsafe_allow_html=True,
+            )
         with c2:
             if st.button(
                 t("report_duty_remove", lang),
                 key=f"{key_prefix}_rm_{idx}_{item.get('product_id')}",
                 use_container_width=True,
             ):
-                basket.pop(idx)
+                removed = basket.pop(idx)
+                log_funnel_event(
+                    "duty_free_remove",
+                    product_id=removed.get("product_id") or "",
+                    qty=removed.get("qty") or 1,
+                )
                 st.rerun()
+
+
+def render_return_gift_pass(*, key_prefix: str = "pass") -> None:
+    """Upsell Return Gift Pass after basket / share engagement — never blocks free deals."""
+    lang = current_lang()
+    basket = _duty_free_basket()
+    used, _left = duty_free_totals(basket)
+    engaged = (
+        used > 0
+        or bool(st.session_state.get("share_card_ready"))
+        or bool(st.session_state.get("pass_cta_seen"))
+    )
+    if not engaged:
+        return
+    st.session_state.pass_cta_seen = True
+    st.markdown(
+        f'<div class="pass-card">'
+        f"<h4>{esc(t('pass_title', lang))}</h4>"
+        f"<p>{esc(t('pass_blurb', lang))}</p>"
+        f"<ul>"
+        f"<li>{esc(t('pass_benefit_1', lang))}</li>"
+        f"<li>{esc(t('pass_benefit_2', lang))}</li>"
+        f"<li>{esc(t('pass_benefit_3', lang))}</li>"
+        f"</ul></div>",
+        unsafe_allow_html=True,
+    )
+    c1, c2 = st.columns([1.35, 1])
+    with c1:
+        if st.button(
+            t("pass_cta", lang),
+            key=f"{key_prefix}_unlock",
+            use_container_width=True,
+            type="primary",
+        ):
+            st.session_state.pass_interest = True
+            log_funnel_event("return_gift_pass_click", price_aud=7.99, basket_total=used)
+            # Also mirror into click_logs for warehouse-style funnel joins.
+            log_click(
+                product_name="Return Gift Pass",
+                retailer="VitaMatch",
+                sale_price=7.99,
+                flow_type="return_gift_pass",
+                session_id=ensure_anon_session_id(),
+            )
+            st.rerun()
+    with c2:
+        if st.button(
+            t("pass_soft", lang),
+            key=f"{key_prefix}_soft",
+            use_container_width=True,
+        ):
+            log_funnel_event("return_gift_pass_dismiss", basket_total=used)
+            st.session_state.pass_cta_seen = True
+    if st.session_state.get("pass_interest"):
+        st.success(t("pass_thanks", lang))
+
+
+def _clipboard_copy_html(text: str, *, button_label: str) -> str:
+    """Tiny iframe helper: one-click copy without navigating the parent frame."""
+    payload = json.dumps(text, ensure_ascii=False)
+    label = json.dumps(button_label, ensure_ascii=False)
+    return f"""
+    <div style="font-family:'Plus Jakarta Sans',sans-serif;width:100%;">
+      <button id="vm-copy" type="button" style="
+        width:100%;background:#0F766E;color:#fff;border:0;border-radius:10px;
+        padding:0.55rem 0.9rem;font-weight:700;cursor:pointer;font-size:0.9rem;
+      "></button>
+      <div id="vm-copy-status" style="margin-top:0.35rem;font-size:0.78rem;color:#64748B;min-height:1em;"></div>
+    </div>
+    <script>
+    (function() {{
+      const TEXT = {payload};
+      const LABEL = {label};
+      const btn = document.getElementById("vm-copy");
+      const status = document.getElementById("vm-copy-status");
+      if (!btn) return;
+      btn.textContent = LABEL;
+      function resize() {{
+        window.parent.postMessage({{
+          isStreamlitMessage: true,
+          type: "streamlit:setFrameHeight",
+          height: Math.max(48, document.body.scrollHeight + 4)
+        }}, "*");
+      }}
+      resize();
+      btn.addEventListener("click", async () => {{
+        try {{
+          await navigator.clipboard.writeText(TEXT);
+          status.textContent = "✓";
+        }} catch (e) {{
+          try {{
+            const ta = document.createElement("textarea");
+            ta.value = TEXT;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            document.body.removeChild(ta);
+            status.textContent = "✓";
+          }} catch (e2) {{
+            status.textContent = String(e2 && e2.message ? e2.message : e2);
+          }}
+        }}
+        resize();
+      }});
+    }})();
+    </script>
+    """
 
 
 def render_ai_purchase_report(
@@ -3218,20 +3474,24 @@ def render_ai_purchase_report(
     else:
         st.caption(t("report_synergy_empty", lang))
 
-    # --- Duty-free add ---
+    # --- Duty-free add + basket ---
+    st.markdown(
+        f'<div class="ai-section"><h4>{esc(t("report_duty_title", lang))}</h4></div>',
+        unsafe_allow_html=True,
+    )
     a1, a2 = st.columns([1, 1])
     with a1:
         if st.button(
             t("report_duty_add", lang),
             key=f"{key_prefix}_duty_add_{baseline.product_id}",
             use_container_width=True,
+            type="primary",
         ):
             _add_to_duty_free_basket(baseline, qty=1)
             st.rerun()
     with a2:
-        gift_label = t("gift_buy_2", lang)
         if st.button(
-            gift_label,
+            t("report_duty_add_two", lang),
             key=f"{key_prefix}_duty_add2_{baseline.product_id}",
             use_container_width=True,
         ):
@@ -3248,21 +3508,52 @@ def render_ai_purchase_report(
         caution=caution,
         duration=duration_body or "",
         lang=lang,
+        benefit=who_body,
     )
     st.markdown(
         f'<div class="ai-section">'
         f"<h4>{esc(t('report_share_title', lang))}</h4>"
         f'<p class="ai-muted">{esc(t("report_share_blurb", lang))}</p>'
+        f'<p style="margin:0 0 0.35rem;font-size:0.78rem;font-weight:800;'
+        f'letter-spacing:0.04em;text-transform:uppercase;color:#0F766E;">'
+        f"{esc(t('report_share_preview', lang))}</p>"
         f'<div class="share-card-box">{esc(share)}</div>'
         f"</div>",
         unsafe_allow_html=True,
     )
-    st.text_area(
+    if st.button(
         t("report_share_copy", lang),
-        value=share,
-        height=140,
-        key=f"{key_prefix}_share_{baseline.product_id}",
-    )
+        key=f"{key_prefix}_share_prep_{baseline.product_id}",
+        use_container_width=True,
+        type="primary",
+    ):
+        st.session_state.share_card_ready = True
+        st.session_state[f"share_text_{baseline.product_id}"] = share
+        log_funnel_event(
+            "share_card_generate",
+            product_id=baseline.product_id,
+            product_name=baseline.product_name,
+            lang=lang,
+        )
+        st.rerun()
+    if st.session_state.get("share_card_ready") or st.session_state.get(
+        f"share_text_{baseline.product_id}"
+    ):
+        ready_text = st.session_state.get(f"share_text_{baseline.product_id}") or share
+        st.info(t("report_share_copied", lang))
+        components.html(
+            _clipboard_copy_html(ready_text, button_label=t("report_share_copy", lang)),
+            height=72,
+        )
+        st.text_area(
+            t("report_share_preview", lang),
+            value=ready_text,
+            height=150,
+            key=f"{key_prefix}_share_area_{baseline.product_id}",
+        )
+
+    # --- Return Gift Pass upsell (after basket / share engagement) ---
+    render_return_gift_pass(key_prefix=f"{key_prefix}_pass")
 
 
 def render_scan_result(scan) -> None:
@@ -3585,6 +3876,7 @@ def main() -> None:
     # First visit: request browser location once while user_location is empty.
     maybe_auto_geolocate()
     render_brand_header()
+    render_funnel_strip()
 
     if st.session_state.app_mode == "scan":
         render_scan_mode()

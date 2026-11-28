@@ -85,6 +85,39 @@ def log_click(
         return int(cur.lastrowid or 0)
 
 
+def append_session_event(
+    events: list[dict[str, Any]] | None,
+    *,
+    name: str,
+    meta: dict[str, Any] | None = None,
+    counters: dict[str, int] | None = None,
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """Append a lightweight in-session funnel event (no PII) for conversion analysis."""
+    bucket = list(events or [])
+    counts = dict(counters or {})
+    key = (name or "event").strip()[:64] or "event"
+    counts[key] = int(counts.get(key) or 0) + 1
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    payload = {"ts": now, "event": key, "n": counts[key]}
+    if meta:
+        # Keep values JSON-friendly and short.
+        clean_meta: dict[str, Any] = {}
+        for k, v in list(meta.items())[:12]:
+            if v is None:
+                continue
+            if isinstance(v, (int, float, bool)):
+                clean_meta[str(k)[:40]] = v
+            else:
+                clean_meta[str(k)[:40]] = str(v)[:160]
+        if clean_meta:
+            payload["meta"] = clean_meta
+    bucket.append(payload)
+    # Cap memory — keep the newest 200 events.
+    if len(bucket) > 200:
+        bucket = bucket[-200:]
+    return bucket, counts
+
+
 def deal_link_meta(row: Any) -> dict[str, Any]:
     """Normalize deal fields from Recommendation or dict."""
     if isinstance(row, dict):

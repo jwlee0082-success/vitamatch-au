@@ -509,36 +509,62 @@ def build_share_card_text(
     caution: str,
     duration: str,
     lang: str,
+    benefit: str = "",
 ) -> str:
+    benefit_line = (benefit or "").strip()
     if lang == LANG_ZH:
-        return (
-            f"【VitaMatch 复药提醒】\n"
-            f"产品：{brand} · {product_name}\n"
-            f"核心成分：{ingredient}\n"
-            f"服用：{dose}\n"
-            f"一瓶：{duration}\n"
-            f"注意：{caution}\n"
-            f"— 来自家人/朋友的贴心备忘（非医疗诊断）"
+        lines = [
+            "【VitaMatch 复药提醒卡】",
+            f"产品：{brand} · {product_name}",
+            f"核心成分：{ingredient}",
+        ]
+        if benefit_line:
+            lines.append(f"关键功效：{benefit_line}")
+        lines.extend(
+            [
+                f"服用时间/方法：{dose}",
+                f"一瓶可吃：{duration}" if duration else "一瓶可吃：见瓶身说明",
+                f"注意：{caution}",
+                "Scanned by VitaMatch AU",
+                "— 家人/朋友备忘（非医疗诊断）",
+            ]
         )
+        return "\n".join(lines)
     if lang == LANG_KO:
-        return (
-            f"[VitaMatch 복약 안내]\n"
-            f"제품: {brand} · {product_name}\n"
-            f"핵심 성분: {ingredient}\n"
-            f"복용: {dose}\n"
-            f"한 병: {duration}\n"
-            f"주의: {caution}\n"
-            f"— 가족·지인 전달용 메모 (의료 진단 아님)"
+        lines = [
+            "[VitaMatch 복약 안내 카드]",
+            f"제품: {brand} · {product_name}",
+            f"핵심 성분: {ingredient}",
+        ]
+        if benefit_line:
+            lines.append(f"핵심 효능: {benefit_line}")
+        lines.extend(
+            [
+                f"복용 시간·방법: {dose}",
+                f"한 병: {duration}" if duration else "한 병: 병 라벨 기준",
+                f"주의: {caution}",
+                "Scanned by VitaMatch AU",
+                "— 가족·지인 전달용 메모 (의료 진단 아님)",
+            ]
         )
-    return (
-        f"[VitaMatch dosing note]\n"
-        f"Product: {brand} · {product_name}\n"
-        f"Key ingredient: {ingredient}\n"
-        f"Serving: {dose}\n"
-        f"Bottle: {duration}\n"
-        f"Caution: {caution}\n"
-        f"— A care note for family/friends (not a medical diagnosis)"
+        return "\n".join(lines)
+    lines = [
+        "[VitaMatch Family Dosage Card]",
+        f"Product: {brand} · {product_name}",
+        f"Key ingredient: {ingredient}",
+    ]
+    if benefit_line:
+        lines.append(f"Key benefit: {benefit_line}")
+    lines.extend(
+        [
+            f"When / how to take: {dose}",
+            f"Bottle lasts: {duration}" if duration else "Bottle lasts: see label",
+            f"Watch out: {caution}",
+            "Scanned by VitaMatch AU",
+            "— A care note for family/friends (not a medical diagnosis)",
+        ]
     )
+    return "\n".join(lines)
 
 
 def duty_free_totals(basket: list[dict[str, Any]]) -> tuple[int, int]:
