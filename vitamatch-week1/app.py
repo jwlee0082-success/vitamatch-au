@@ -1682,26 +1682,96 @@ st.markdown(
   .deal-cta {
     margin-top: auto;
     display: inline-flex;
+    align-items: center;
     justify-content: center;
     width: 100%;
-    background: #111827;
-    color: #fff !important;
+    box-sizing: border-box;
+    min-height: 2.5rem;
+    background: linear-gradient(180deg, #0F766E 0%, #0D9488 100%);
+    color: #F0FDFA !important;
     text-decoration: none !important;
+    border: none;
     border-radius: 12px;
-    padding: 0.62rem 0.75rem;
-    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-weight: 700;
-    font-size: 0.84rem;
+    padding: 0.55rem 0.7rem;
+    font-family: var(--font-ui) !important;
+    font-weight: 750;
+    font-size: 0.82rem;
     letter-spacing: 0;
+    line-height: 1.25;
+    white-space: normal;
+    text-align: center;
+    box-shadow: 0 3px 8px rgba(13, 148, 136, 0.2);
   }
   .deal-cta.maps {
     background: #FFFFFF;
-    color: #064E3B !important;
+    color: #0F766E !important;
     border: 1px solid #E5E7EB;
+    box-shadow: none;
     margin-top: 0.4rem;
     padding: 0.48rem 0.6rem;
     font-size: 0.78rem;
+    min-height: 2.15rem;
     white-space: nowrap;
+  }
+  /* View lowest deal + Open affiliate deal on one row */
+  .vm-deal-cta-row {
+    height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+  div[data-testid="stElementContainer"]:has(.vm-deal-cta-row) {
+    display: none !important;
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+  }
+  div[data-testid="stHorizontalBlock"]:has(.vm-deal-cta-row) {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
+    gap: 0.45rem !important;
+    margin: 0.2rem 0 0.15rem !important;
+  }
+  div[data-testid="stHorizontalBlock"]:has(.vm-deal-cta-row) > div[data-testid="stColumn"] {
+    width: auto !important;
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+  }
+  div[data-testid="stHorizontalBlock"]:has(.vm-deal-cta-row) button {
+    min-height: 2.5rem !important;
+    height: 100% !important;
+    margin: 0 !important;
+    border-radius: 12px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0 !important;
+    line-height: 1.25 !important;
+    white-space: normal !important;
+    padding: 0.5rem 0.65rem !important;
+  }
+  div[data-testid="stHorizontalBlock"]:has(.vm-deal-cta-row)
+    button[kind="secondary"],
+  div[data-testid="stHorizontalBlock"]:has(.vm-deal-cta-row)
+    button[data-testid="stBaseButton-secondary"] {
+    background: #FFFFFF !important;
+    border: 1px solid #E2E8F0 !important;
+    color: #475569 !important;
+    box-shadow: none !important;
+  }
+  div[data-testid="stHorizontalBlock"]:has(.vm-deal-cta-row) .deal-cta {
+    margin-top: 0;
+    height: 100%;
+  }
+  @media (max-width: 420px) {
+    div[data-testid="stHorizontalBlock"]:has(.vm-deal-cta-row) {
+      flex-wrap: wrap !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.vm-deal-cta-row) > div[data-testid="stColumn"] {
+      flex: 1 1 100% !important;
+    }
   }
   .aff-note {
     margin: 0.35rem 0 0;
@@ -3144,7 +3214,11 @@ def render_tracked_deal_button(
     label: str | None = None,
     button_type: str = "primary",
 ) -> None:
-    """Streamlit CTA that writes click_logs then exposes the affiliate URL."""
+    """Streamlit CTA that writes click_logs then exposes the affiliate URL.
+
+    After the first click, View deal + Open affiliate deal sit on one row:
+    outline secondary (view) | teal primary link (open).
+    """
     lang = current_lang()
     meta = deal_link_meta(row)
     url = resolve_deal_url(meta.get("product_url"), meta.get("affiliate_url"))
@@ -3152,8 +3226,10 @@ def render_tracked_deal_button(
         st.caption(t("link_unavailable", lang))
         return
     btn_label = label or t("view_deal", lang)
-    btn_kind = "secondary" if button_type == "secondary" else "primary"
-    if st.button(btn_label, key=key, use_container_width=True, type=btn_kind):
+    open_key = f"aff_open_{key}"
+    open_url = st.session_state.get(open_key)
+
+    def _record_click() -> None:
         # Anonymous session_id only — no name/email/account PII.
         log_click(
             product_name=str(meta["product_name"]),
@@ -3170,15 +3246,37 @@ def render_tracked_deal_button(
             retailer=meta.get("retailer") or "",
             sale_price=meta.get("sale_price"),
         )
-        st.session_state[f"aff_open_{key}"] = url
-    open_url = st.session_state.get(f"aff_open_{key}")
+        st.session_state[open_key] = url
+
     if open_url:
+        # Side-by-side: secondary view action | primary open affiliate CTA.
+        st.markdown('<div class="vm-deal-cta-row"></div>', unsafe_allow_html=True)
+        view_col, open_col = st.columns(2, gap="small")
+        with view_col:
+            if st.button(
+                btn_label,
+                key=key,
+                use_container_width=True,
+                type="secondary",
+            ):
+                _record_click()
+                st.rerun()
+        with open_col:
+            st.markdown(
+                f'<a class="deal-cta" href="{esc(open_url)}" target="_blank" '
+                f'rel="noopener noreferrer">{esc(t("open_tracked", lang))}</a>',
+                unsafe_allow_html=True,
+            )
         st.markdown(
-            f'<a class="deal-cta" href="{esc(open_url)}" target="_blank" rel="noopener noreferrer">'
-            f'{esc(t("open_tracked", lang))}</a>'
             f'<p class="aff-note">{esc(t("affiliate_note", lang))}</p>',
             unsafe_allow_html=True,
         )
+        return
+
+    btn_kind = "secondary" if button_type == "secondary" else "primary"
+    if st.button(btn_label, key=key, use_container_width=True, type=btn_kind):
+        _record_click()
+        st.rerun()
 
 
 def render_recommend_step() -> None:
