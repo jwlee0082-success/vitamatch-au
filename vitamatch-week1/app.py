@@ -608,7 +608,8 @@ st.markdown(
   }
   html, body, [class*="css"] {
     color: var(--ink);
-    letter-spacing: -0.011em;
+    /* Keep tracking neutral — negative letter-spacing overlaps CJK glyphs. */
+    letter-spacing: 0;
     line-height: 1.55;
     font-feature-settings: "kern" 1, "liga" 1;
     font-variant-numeric: tabular-nums;
@@ -618,7 +619,10 @@ st.markdown(
   h1, h2, h3, h4, .vm-name, .ai-report h3, .ai-section h4, .checkup-hero h2,
   .pass-card h4, .nutrient-section h3, .location-panel h3 {
     font-family: var(--font-display) !important;
-    letter-spacing: -0.03em;
+    letter-spacing: 0;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    word-break: keep-all;
   }
   .stApp {
     background:
@@ -675,9 +679,9 @@ st.markdown(
     font-family: var(--font-display) !important;
     font-size: clamp(1.35rem, 4vw, 1.55rem);
     font-weight: 800;
-    letter-spacing: -0.045em;
+    letter-spacing: -0.02em;
     color: var(--ink);
-    line-height: 1 !important;
+    line-height: 1.15 !important;
   }
   .vm-au {
     display: inline-flex;
@@ -700,103 +704,106 @@ st.markdown(
     font-family: var(--font-body) !important;
     font-size: 0.9rem;
     font-weight: 500;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
     line-height: 1.45;
   }
 
-  /* ---- Modern language + mode segmented nav ---- */
-  .vm-seg-hide {
-    height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    overflow: hidden !important;
-    visibility: hidden !important;
+  /* ---- Compact lang + mode tabs on one row (2-col) ---- */
+  .vm-top-controls {
+    height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    visibility: hidden;
   }
-  div[data-testid="stElementContainer"]:has(.vm-seg-hide) {
+  div[data-testid="stElementContainer"]:has(.vm-top-controls) {
     display: none !important;
     height: 0 !important;
     margin: 0 !important;
     padding: 0 !important;
     min-height: 0 !important;
   }
-  .vm-nav-hint {
-    margin: 0.15rem 0 0.28rem;
-    font-family: var(--font-ui) !important;
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #94A3B8;
+  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 0.55rem !important;
+    margin: 0.2rem 0 0.65rem !important;
   }
-  div[data-testid="stElementContainer"]:has(.vm-seg-hide.lang) + div[data-testid="stElementContainer"],
-  div[data-testid="stElementContainer"]:has(.vm-seg-hide.mode) + div[data-testid="stElementContainer"] {
-    margin-top: 0 !important;
-    margin-bottom: 0.55rem !important;
+  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) > div[data-testid="stColumn"] {
+    width: auto !important;
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    max-width: none !important;
   }
-  div[data-testid="stElementContainer"]:has(.vm-seg-hide.lang) + div[data-testid="stElementContainer"] [data-testid="stButtonGroup"],
-  div[data-testid="stElementContainer"]:has(.vm-seg-hide.mode) + div[data-testid="stElementContainer"] [data-testid="stButtonGroup"] {
+  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"] {
     width: 100% !important;
   }
-  div[data-testid="stElementContainer"]:has(.vm-seg-hide.lang) + div[data-testid="stElementContainer"] [data-testid="stButtonGroup"] > div,
-  div[data-testid="stElementContainer"]:has(.vm-seg-hide.mode) + div[data-testid="stElementContainer"] [data-testid="stButtonGroup"] > div {
+  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"] > div {
     width: 100% !important;
     display: flex !important;
     flex-wrap: nowrap !important;
     align-items: stretch !important;
-    gap: 0.2rem !important;
-    padding: 0.22rem !important;
-    background: rgba(255,255,255,0.92) !important;
+    gap: 0.18rem !important;
+    padding: 0.2rem !important;
+    background: rgba(255,255,255,0.94) !important;
     border: 1px solid #E2E8F0 !important;
-    border-radius: 14px !important;
+    border-radius: 999px !important;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
   }
-  div[data-testid="stElementContainer"]:has(.vm-seg-hide.lang) + div[data-testid="stElementContainer"] [data-testid="stButtonGroup"] button,
-  div[data-testid="stElementContainer"]:has(.vm-seg-hide.mode) + div[data-testid="stElementContainer"] [data-testid="stButtonGroup"] button {
+  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"] button {
     flex: 1 1 0 !important;
     min-width: 0 !important;
-    height: 2.35rem !important;
-    min-height: 2.35rem !important;
-    padding: 0 0.55rem !important;
-    border-radius: 10px !important;
+    height: 2.15rem !important;
+    min-height: 2.15rem !important;
+    padding: 0 0.5rem !important;
+    border-radius: 999px !important;
     border: 1px solid transparent !important;
     box-shadow: none !important;
     font-family: var(--font-ui) !important;
-    font-size: 0.84rem !important;
+    font-size: 0.78rem !important;
     font-weight: 650 !important;
-    letter-spacing: -0.015em !important;
+    letter-spacing: 0 !important;
+    line-height: 1.25 !important;
     white-space: nowrap !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
     color: #64748B !important;
     background: transparent !important;
-    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease !important;
+    transition: background 0.15s ease, color 0.15s ease !important;
   }
-  div[data-testid="stElementContainer"]:has(.vm-seg-hide.lang) + div[data-testid="stElementContainer"]
+  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls)
     [data-testid="stButtonGroup"] button[kind="primary"],
-  div[data-testid="stElementContainer"]:has(.vm-seg-hide.lang) + div[data-testid="stElementContainer"]
+  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls)
     [data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"],
-  div[data-testid="stElementContainer"]:has(.vm-seg-hide.lang) + div[data-testid="stElementContainer"]
-    [data-testid="stButtonGroup"] button[aria-checked="true"],
-  div[data-testid="stElementContainer"]:has(.vm-seg-hide.mode) + div[data-testid="stElementContainer"]
-    [data-testid="stButtonGroup"] button[kind="primary"],
-  div[data-testid="stElementContainer"]:has(.vm-seg-hide.mode) + div[data-testid="stElementContainer"]
-    [data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"],
-  div[data-testid="stElementContainer"]:has(.vm-seg-hide.mode) + div[data-testid="stElementContainer"]
+  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls)
     [data-testid="stButtonGroup"] button[aria-checked="true"] {
     background: linear-gradient(180deg, #0F766E 0%, #0D9488 100%) !important;
     color: #F0FDFA !important;
     border-color: transparent !important;
-    box-shadow: 0 4px 10px rgba(13, 148, 136, 0.22) !important;
+    box-shadow: 0 3px 8px rgba(13, 148, 136, 0.2) !important;
     font-weight: 750 !important;
+  }
+  @media (max-width: 420px) {
+    div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) {
+      flex-wrap: wrap !important;
+      gap: 0.4rem !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) > div[data-testid="stColumn"] {
+      flex: 1 1 100% !important;
+    }
   }
 
   /* Primary Streamlit CTAs — match healthcare retail feel */
   .stButton > button {
     font-family: var(--font-ui) !important;
     font-weight: 700 !important;
-    letter-spacing: -0.015em !important;
+    letter-spacing: 0 !important;
+    line-height: 1.35 !important;
     border-radius: 12px !important;
     font-variant-numeric: tabular-nums;
+    white-space: normal !important;
   }
   .stButton > button[kind="primary"] {
     background: linear-gradient(180deg, #0F766E, #0D9488) !important;
@@ -846,7 +853,7 @@ st.markdown(
     font-family: 'Plus Jakarta Sans', sans-serif;
     font-size: 1.14rem;
     font-weight: 800;
-    letter-spacing: -0.03em;
+    letter-spacing: 0;
     color: #065F46;
   }
   .ai-verdict {
@@ -855,7 +862,7 @@ st.markdown(
     font-size: 1.02rem;
     font-weight: 800;
     line-height: 1.45;
-    letter-spacing: -0.02em;
+    letter-spacing: 0;
     color: #064E3B;
   }
   .ai-badge-row {
@@ -872,7 +879,7 @@ st.markdown(
     border-radius: 12px;
     font-size: 0.82rem;
     font-weight: 800;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
     border: 1.5px solid transparent;
     line-height: 1.25;
   }
@@ -957,7 +964,7 @@ st.markdown(
     color: #FFF7ED;
     font-size: 0.78rem;
     font-weight: 800;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
   }
   .smart-save-prices {
     display: flex;
@@ -975,7 +982,7 @@ st.markdown(
     color: #9A3412;
     font-size: 1.15rem;
     font-weight: 800;
-    letter-spacing: -0.02em;
+    letter-spacing: 0;
   }
   .smart-save-prices .price-tag {
     font-size: 0.72rem;
@@ -1105,7 +1112,7 @@ st.markdown(
     font-family: 'Plus Jakarta Sans', sans-serif;
     font-size: 1.08rem;
     font-weight: 800;
-    letter-spacing: -0.02em;
+    letter-spacing: 0;
     color: #FFFFFF;
   }
   .pass-card p {
@@ -1142,7 +1149,7 @@ st.markdown(
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
     font-size: 1.35rem;
     font-weight: 800;
-    letter-spacing: -0.03em;
+    letter-spacing: 0;
     color: #111827;
   }
   .scan-hero p {
@@ -1173,7 +1180,7 @@ st.markdown(
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
     font-size: 1.15rem;
     font-weight: 800;
-    letter-spacing: -0.03em;
+    letter-spacing: 0;
   }
   .scan-result-head p {
     margin: 0;
@@ -1196,7 +1203,7 @@ st.markdown(
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
     font-size: 0.72rem;
     font-weight: 600;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
     color: var(--muted);
   }
   .step-pill.active {
@@ -1221,13 +1228,15 @@ st.markdown(
   .hero-type h1 {
     margin: 0 !important;
     padding: 0 !important;
-    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
-    font-size: clamp(1.7rem, 5vw, 2.45rem) !important;
+    font-family: var(--font-display) !important;
+    font-size: clamp(1.55rem, 4.6vw, 2.2rem) !important;
     font-weight: 750 !important;
-    letter-spacing: -0.04em !important;
-    line-height: 1.22 !important;
+    letter-spacing: 0 !important;
+    line-height: 1.35 !important;
     color: #111827 !important;
-    max-width: 16ch;
+    max-width: 22ch;
+    overflow-wrap: anywhere;
+    word-break: keep-all;
   }
   .hero-type .cursor {
     display: inline-block;
@@ -1264,7 +1273,7 @@ st.markdown(
     font-family: 'Plus Jakarta Sans', sans-serif;
     font-size: 0.72rem;
     font-weight: 800;
-    letter-spacing: -0.02em;
+    letter-spacing: 0;
     flex-shrink: 0;
   }
   .chat-bubble {
@@ -1282,7 +1291,7 @@ st.markdown(
     line-height: 1.6;
     font-weight: 600;
     color: #111827;
-    letter-spacing: -0.025em;
+    letter-spacing: 0;
   }
   .chat-bubble .cursor {
     display: inline-block;
@@ -1299,7 +1308,7 @@ st.markdown(
     font-size: 0.84rem;
     margin: 0 0 0.95rem;
     font-weight: 400;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
   }
   /* Full visual card — Streamlit button sits as a transparent hit target on top. */
   .sym-tile {
@@ -1341,7 +1350,7 @@ st.markdown(
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
     font-size: clamp(0.82rem, 2.8vw, 0.98rem);
     font-weight: 700;
-    letter-spacing: -0.03em;
+    letter-spacing: 0;
     line-height: 1.35;
     color: #111827;
     overflow-wrap: break-word;
@@ -1452,7 +1461,7 @@ st.markdown(
     padding: 0.28rem 0.7rem;
     font-size: 0.76rem;
     font-weight: 600;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
   }
 
   .solution-card {
@@ -1476,7 +1485,7 @@ st.markdown(
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
     font-size: 1.12rem;
     font-weight: 750;
-    letter-spacing: -0.03em;
+    letter-spacing: 0;
     color: #111827;
   }
   .solution-card p {
@@ -1499,7 +1508,7 @@ st.markdown(
     padding: 0.35rem 0.75rem;
     font-size: 0.76rem;
     font-weight: 650;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
   }
   .nutrient-section {
     margin: 0.85rem 0 0.35rem;
@@ -1523,7 +1532,7 @@ st.markdown(
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
     font-size: 1.02rem;
     font-weight: 800;
-    letter-spacing: -0.03em;
+    letter-spacing: 0;
     color: #111827;
   }
   .nutrient-section p {
@@ -1621,7 +1630,7 @@ st.markdown(
     line-height: 1.35;
     margin: 0;
     min-height: 2.5em;
-    letter-spacing: -0.02em;
+    letter-spacing: 0;
     overflow-wrap: break-word;
     word-break: normal;
     hyphens: none;
@@ -1630,7 +1639,7 @@ st.markdown(
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
     font-size: 1.35rem;
     font-weight: 800;
-    letter-spacing: -0.03em;
+    letter-spacing: 0;
   }
   .deal-was {
     color: var(--muted);
@@ -1653,7 +1662,7 @@ st.markdown(
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
     font-weight: 700;
     font-size: 0.84rem;
-    letter-spacing: -0.015em;
+    letter-spacing: 0;
   }
   .deal-cta.maps {
     background: #FFFFFF;
@@ -1719,7 +1728,7 @@ st.markdown(
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
     font-size: 0.98rem;
     font-weight: 750;
-    letter-spacing: -0.025em;
+    letter-spacing: 0;
     color: #111827;
   }
   .location-panel p {
@@ -1756,7 +1765,7 @@ st.markdown(
     font-size: 1.35rem;
     font-weight: 800;
     color: #065F46;
-    letter-spacing: -0.02em;
+    letter-spacing: 0;
   }
   .checkup-hero p { margin: 0; color: #374151; font-size: 0.92rem; line-height: 1.5; }
   .zero-badge {
@@ -1839,7 +1848,7 @@ st.markdown(
     font-family: 'Inter', 'Plus Jakarta Sans', sans-serif;
     font-size: 0.74rem;
     font-weight: 400;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
     line-height: 1.55;
   }
   div[data-testid="stVerticalBlock"]:has(.privacy-bar)
@@ -1866,7 +1875,7 @@ st.markdown(
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
     font-size: 0.78rem;
     font-weight: 700;
-    letter-spacing: -0.01em;
+    letter-spacing: 0;
     color: #111827;
   }
   .privacy-detail-block p {
@@ -1881,7 +1890,7 @@ st.markdown(
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
     font-weight: 650 !important;
     border-radius: 999px !important;
-    letter-spacing: -0.015em !important;
+    letter-spacing: 0 !important;
   }
   div.stButton > button[kind="primary"] {
     background: #111827 !important;
@@ -2172,60 +2181,59 @@ def render_brand_header() -> None:
     )
     st.markdown(header, unsafe_allow_html=True)
 
-    # Language + mode nav — markers drive adjacent CSS for polished segmented pills.
-    st.markdown(
-        f'<p class="vm-nav-hint">{esc(t("nav_lang_hint", lang))}</p>',
-        unsafe_allow_html=True,
-    )
-    st.markdown('<div class="vm-seg-hide lang"></div>', unsafe_allow_html=True)
-    lang_labels = {
-        LANG_EN: t("lang_en", lang),
-        LANG_ZH: t("lang_zh", lang),
-        LANG_KO: t("lang_ko", lang),
-    }
-    if "lang_seg" not in st.session_state or st.session_state.lang_seg not in SUPPORTED_LANGS:
-        st.session_state.lang_seg = lang
-    picked_lang = st.segmented_control(
-        "Language",
-        options=[LANG_EN, LANG_ZH, LANG_KO],
-        format_func=lambda code: lang_labels.get(code, code),
-        key="lang_seg",
-        label_visibility="collapsed",
-        width="stretch",
-        wrap=False,
-        required=True,
-    )
-    if picked_lang and picked_lang != lang:
-        set_lang(picked_lang)
-        st.rerun()
+    # Language + mode on one compact row — Symptoms Guide / Scan Bottle only.
+    # Checkup stays in codebase but is intentionally hidden from top nav.
+    if st.session_state.get("app_mode") == "checkup":
+        st.session_state.app_mode = "guide"
+    if st.session_state.get("mode_seg") == "checkup":
+        st.session_state.mode_seg = "guide"
 
-    st.markdown(
-        f'<p class="vm-nav-hint">{esc(t("nav_mode_hint", lang))}</p>',
-        unsafe_allow_html=True,
-    )
-    st.markdown('<div class="vm-seg-hide mode"></div>', unsafe_allow_html=True)
-    mode = st.session_state.app_mode
-    mode_options = ["guide", "scan", "checkup"]
-    mode_labels = {
-        "guide": t("mode_guide_tab", lang),
-        "scan": t("mode_scan_tab", lang),
-        "checkup": t("mode_checkup_tab", lang),
-    }
-    if "mode_seg" not in st.session_state or st.session_state.mode_seg not in mode_options:
-        st.session_state.mode_seg = mode if mode in mode_options else "guide"
-    picked_mode = st.segmented_control(
-        "Mode",
-        options=mode_options,
-        format_func=lambda code: mode_labels.get(code, code),
-        key="mode_seg",
-        label_visibility="collapsed",
-        width="stretch",
-        wrap=False,
-        required=True,
-    )
-    if picked_mode and picked_mode != mode:
-        st.session_state.app_mode = picked_mode
-        st.rerun()
+    lang_col, mode_col = st.columns([1.45, 1], gap="small")
+    with lang_col:
+        # Marker must live inside the columns block so CSS :has() can target the row.
+        st.markdown('<div class="vm-top-controls"></div>', unsafe_allow_html=True)
+        lang_labels = {
+            LANG_EN: t("lang_en", lang),
+            LANG_ZH: t("lang_zh", lang),
+            LANG_KO: t("lang_ko", lang),
+        }
+        if "lang_seg" not in st.session_state or st.session_state.lang_seg not in SUPPORTED_LANGS:
+            st.session_state.lang_seg = lang
+        picked_lang = st.segmented_control(
+            "Language",
+            options=[LANG_EN, LANG_ZH, LANG_KO],
+            format_func=lambda code: lang_labels.get(code, code),
+            key="lang_seg",
+            label_visibility="collapsed",
+            width="stretch",
+            wrap=False,
+            required=True,
+        )
+        if picked_lang and picked_lang != lang:
+            set_lang(picked_lang)
+            st.rerun()
+    with mode_col:
+        mode = st.session_state.app_mode
+        mode_options = ["guide", "scan"]
+        mode_labels = {
+            "guide": t("mode_guide", lang),
+            "scan": t("mode_scan", lang),
+        }
+        if "mode_seg" not in st.session_state or st.session_state.mode_seg not in mode_options:
+            st.session_state.mode_seg = mode if mode in mode_options else "guide"
+        picked_mode = st.segmented_control(
+            "Mode",
+            options=mode_options,
+            format_func=lambda code: mode_labels.get(code, code),
+            key="mode_seg",
+            label_visibility="collapsed",
+            width="stretch",
+            wrap=False,
+            required=True,
+        )
+        if picked_mode and picked_mode != mode:
+            st.session_state.app_mode = picked_mode
+            st.rerun()
 
 
 def render_progress(step: int) -> None:
@@ -3353,9 +3361,9 @@ def render_funnel_strip() -> None:
         return
     bits = [t("report_duty_strip", lang).format(used=used, left=left)]
     if clicks:
-        bits.append(f"↗ {clicks}")
+        bits.append(f"Clicks {clicks}")
     if shares:
-        bits.append(f"✉ {shares}")
+        bits.append(f"Shares {shares}")
     st.markdown(
         f'<div class="funnel-strip">'
         f'<span class="funnel-meter">{esc(" · ".join(bits))}</span>'
@@ -4595,9 +4603,10 @@ def main() -> None:
     mode = st.session_state.app_mode
     if mode == "scan":
         render_scan_mode()
-    elif mode == "checkup":
-        render_checkup_mode()
     else:
+        # Checkup is not exposed in top nav; fall through to Symptoms Guide.
+        if mode == "checkup":
+            st.session_state.app_mode = "guide"
         step = int(st.session_state.flow_step)
         render_progress(step)
         if step <= 1:
