@@ -27,26 +27,44 @@ USER_AGENT = (
 # Curated public CDN URLs for high-visibility AU SKUs (Coles / Woolworths CDNs).
 # Used only when DB cross-match cannot find a sibling image.
 CURATED_IMAGES: dict[str, str] = {
-    # Prefer Coles CDN packshots that match the same product family.
-    "swisse vitamin c": "https://cdn.productimages.coles.com.au/productimages/6/6280475.jpg",
-    "swisse womens multivitamin": "https://cdn.productimages.coles.com.au/productimages/6/6280475.jpg",
-    "swisse mens multivitamin": "https://cdn.productimages.coles.com.au/productimages/6/6280475.jpg",
-    "swisse calcium + vitamin d 300 mini": "https://cdn.productimages.coles.com.au/productimages/3/3468858.jpg",
-    "swisse calcium vitamin d": "https://cdn.productimages.coles.com.au/productimages/3/3468858.jpg",
-    "swisse ultiboost co enzyme q10": "https://cdn.productimages.coles.com.au/productimages/1/1085315.jpg",
-    "swisse ultiboost iron": "https://cdn.productimages.coles.com.au/productimages/2/2268988.jpg",
-    "swisse beauty bright skin": "https://cdn.productimages.coles.com.au/productimages/6/6481580.jpg",
-    "swisse ultiboost magnesium glycinate": "https://cdn.productimages.coles.com.au/productimages/2/2003065.jpg",
-    # One curated URL per brand+product family — never reuse another brand's packshot.
-    "wagner hair skin nails": "https://cdn.productimages.coles.com.au/productimages/6/6481580.jpg",
-    "wagner super bio magnesium": "https://cdn.productimages.coles.com.au/productimages/8/8165252.jpg",
-    "wagner vitamin b12": "https://cdn.productimages.coles.com.au/productimages/1/1990837.jpg",
-    "wagner cranberry": "https://cdn.productimages.coles.com.au/productimages/8/8162913.jpg",
-    "bioglan red krill oil": "https://cdn.productimages.coles.com.au/productimages/6/6294651.jpg",
-    "nature s way high strength magnesium": "https://cdn.productimages.coles.com.au/productimages/8/8165252.jpg",
-    "ostelin vitamin d3": "https://cdn.productimages.coles.com.au/productimages/9/9113196.jpg",
-    "ostelin vitamin d": "https://cdn.productimages.coles.com.au/productimages/9/9113196.jpg",
-    "a2 milk powder full cream 1kg": "https://cdn.productimages.coles.com.au/productimages/1/1105853.jpg",
+    # Strict 1:1 — each URL may appear under at most ONE key (no shared packshots).
+    # Prefer Coles CDN ids that match the retailer's own product page when known.
+    "swisse ultiboost calcium vitamin d for bone health": (
+        "https://cdn.productimages.coles.com.au/productimages/3/3468858.jpg"
+    ),
+    "swisse ultiboost iron": (
+        "https://cdn.productimages.coles.com.au/productimages/2/2268988.jpg"
+    ),
+    "swisse beauty bright skin": (
+        "https://cdn.productimages.coles.com.au/productimages/6/6481580.jpg"
+    ),
+    "swisse ultiboost magnesium glycinate": (
+        "https://cdn.productimages.coles.com.au/productimages/2/2003065.jpg"
+    ),
+    "wagner vitamin b12": (
+        "https://cdn.productimages.coles.com.au/productimages/1/1990837.jpg"
+    ),
+    "wagner cranberry": (
+        "https://cdn.productimages.coles.com.au/productimages/8/8162913.jpg"
+    ),
+    "bioglan red krill oil": (
+        "https://cdn.productimages.coles.com.au/productimages/6/6294651.jpg"
+    ),
+    "nature s way high strength magnesium": (
+        "https://cdn.productimages.coles.com.au/productimages/8/8165252.jpg"
+    ),
+    "ostelin vitamin d": (
+        "https://cdn.productimages.coles.com.au/productimages/9/9113196.jpg"
+    ),
+    "ostelin vitamin d3": (
+        "https://cdn.productimages.coles.com.au/productimages/9/9113196.jpg"
+    ),
+    "swisse calcium vitamin d": (
+        "https://cdn.productimages.coles.com.au/productimages/3/3468858.jpg"
+    ),
+    "a2 milk powder full cream 1kg": (
+        "https://cdn.productimages.coles.com.au/productimages/1/1105853.jpg"
+    ),
 }
 
 

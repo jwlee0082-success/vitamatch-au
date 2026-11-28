@@ -28,6 +28,7 @@ MAX_RAW_UPLOAD_BYTES = 20 * 1024 * 1024
 MAX_UPLOAD_BYTES = 4 * 1024 * 1024  # post-compress safety ceiling
 VISION_MAX_EDGE = 1280
 VISION_JPEG_QUALITY = 78
+VISION_HTTP_TIMEOUT_SEC = 25
 DEFAULT_SESSION_SCAN_LIMIT = 5
 DEFAULT_DAILY_SCAN_LIMIT = 100
 GEMINI_MODEL = "gemini-2.5-flash"
@@ -802,48 +803,40 @@ def assert_vision_budget(session_id: str) -> None:
 
 
 def _classify_http_error(exc: BaseException) -> tuple[str, str, str]:
-    """Return (status, detail_en, detail_zh) for Vision transport failures."""
+    """Return (status, detail_en, detail_zh) — short consumer copy, no API body dumps."""
+    busy_en = (
+        "Scan server is temporarily busy. Please try again, or use search / a sample below."
+    )
+    busy_zh = "扫描服务暂时繁忙。请重试，或改用下方搜索/样例。"
     if isinstance(exc, urllib.error.HTTPError):
         code = int(getattr(exc, "code", 0) or 0)
-        body = ""
+        # Drain body so the socket can close, but never surface it to the UI.
         try:
-            body = exc.read().decode("utf-8", "ignore")[:240]
+            exc.read(512)
         except Exception:  # noqa: BLE001
-            body = str(exc)
+            pass
         if code in {401, 403}:
             return (
                 "auth_error",
-                f"Gemini auth/permission error HTTP {code}. Check GEMINI_API_KEY. {body}".strip(),
-                f"Gemini 认证/权限错误 HTTP {code}。请检查 GEMINI_API_KEY。",
+                "Vision authentication failed. Please try again later or use search / a sample.",
+                "Vision 认证失败。请稍后重试，或改用搜索/样例。",
             )
         if code == 429:
-            return (
-                "quota_error",
-                f"Gemini quota/rate limit HTTP 429. {body}".strip(),
-                "Gemini 配额/限流（HTTP 429）。请稍后重试或改用样例/搜索。",
-            )
-        return (
-            "http_error",
-            f"Gemini HTTP {code}: {body or exc}".strip(),
-            f"Gemini HTTP 错误 {code}。已改用提示词/样例回退。",
-        )
+            return "quota_error", busy_en, busy_zh
+        return "http_error", busy_en, busy_zh
     if isinstance(exc, TimeoutError):
-        return (
-            "timeout",
-            "Gemini request timed out.",
-            "Gemini 请求超时。已改用提示词/样例回退。",
-        )
+        return "timeout", busy_en, busy_zh
     if isinstance(exc, urllib.error.URLError):
-        return (
-            "network_error",
-            f"Gemini network error: {exc.reason if hasattr(exc, 'reason') else exc}",
-            "Gemini 网络错误。已改用提示词/样例回退。",
-        )
-    return (
-        "sdk_error",
-        f"Vision SDK/runtime error: {exc.__class__.__name__}: {exc}",
-        f"Vision SDK/运行时错误（{exc.__class__.__name__}）。已改用提示词/样例回退。",
-    )
+        reason = str(getattr(exc, "reason", "") or "")
+        low = reason.lower()
+        if "timed out" in low or "timeout" in low:
+            return "timeout", busy_en, busy_zh
+        return "network_error", busy_en, busy_zh
+    # Catch socket timeouts wrapped as OSError / URLError subclasses.
+    msg = str(exc).lower()
+    if "timed out" in msg or "timeout" in msg:
+        return "timeout", busy_en, busy_zh
+    return "sdk_error", busy_en, busy_zh
 
 
 def analyze_with_openai(
@@ -866,7 +859,7 @@ def analyze_with_openai(
             "未安装 OpenAI SDK。",
         )
     try:
-        client = OpenAI(api_key=api_key)
+        client = OpenAI(api_key=api_key, timeout=float(VISION_HTTP_TIMEOUT_SEC))
         b64 = base64.b64encode(image_bytes).decode("ascii")
         resp = client.chat.completions.create(
             model=OPENAI_MODEL,
@@ -883,6 +876,7 @@ def analyze_with_openai(
                 }
             ],
             max_tokens=400,
+            timeout=float(VISION_HTTP_TIMEOUT_SEC),
         )
         text = resp.choices[0].message.content or ""
         data = _parse_json_blob(text)
@@ -899,11 +893,20 @@ def analyze_with_openai(
         # OpenAI uses its own exception types — keep message.
         msg = str(exc)
         low = msg.lower()
+        busy_en = (
+            "Scan server is temporarily busy. Please try again, or use search / a sample below."
+        )
+        busy_zh = "扫描服务暂时繁忙。请重试，或改用下方搜索/样例。"
         if "auth" in low or "401" in low or "incorrect api key" in low:
-            return None, "auth_error", f"OpenAI auth error: {msg}", "OpenAI 认证失败，请检查 OPENAI_API_KEY。"
+            return (
+                None,
+                "auth_error",
+                "Vision authentication failed. Please try again later or use search / a sample.",
+                "Vision 认证失败。请稍后重试，或改用搜索/样例。",
+            )
         if "429" in low or "quota" in low or "rate" in low:
-            return None, "quota_error", f"OpenAI quota/rate limit: {msg}", "OpenAI 配额/限流，请稍后重试。"
-        return None, status if status != "sdk_error" else "sdk_error", f"OpenAI error: {msg}", f"OpenAI 调用失败：{exc.__class__.__name__}"
+            return None, "quota_error", busy_en, busy_zh
+        return None, status if status != "sdk_error" else "sdk_error", busy_en, busy_zh
 
 
 def analyze_with_gemini(
@@ -956,21 +959,26 @@ def analyze_with_gemini(
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=45) as resp:
+            with urllib.request.urlopen(req, timeout=VISION_HTTP_TIMEOUT_SEC) as resp:
                 body = json.loads(resp.read().decode("utf-8", "ignore"))
+            busy_en = (
+                "Scan server is temporarily busy. Please try again, or use search / a sample below."
+            )
+            busy_zh = "扫描服务暂时繁忙。请重试，或改用下方搜索/样例。"
             if body.get("error"):
                 err = body["error"]
                 msg = err.get("message") if isinstance(err, dict) else str(err)
                 low = (msg or "").lower()
                 if "api key" in low or "permission" in low or "unauth" in low:
-                    return None, "auth_error", f"Gemini API error: {msg}", f"Gemini 认证/权限错误：{msg}"
+                    return (
+                        None,
+                        "auth_error",
+                        "Vision authentication failed. Please try again later or use search / a sample.",
+                        "Vision 认证失败。请稍后重试，或改用搜索/样例。",
+                    )
                 if "quota" in low or "rate" in low:
-                    return None, "quota_error", f"Gemini quota error: {msg}", f"Gemini 配额错误：{msg}"
-                last_status, last_en, last_zh = (
-                    "http_error",
-                    f"Gemini API error ({model}): {msg}",
-                    f"Gemini API 错误（{model}）：{msg}",
-                )
+                    return None, "quota_error", busy_en, busy_zh
+                last_status, last_en, last_zh = "http_error", busy_en, busy_zh
                 continue
             text = (
                 body.get("candidates", [{}])[0]
@@ -980,11 +988,7 @@ def analyze_with_gemini(
             )
             data = _parse_json_blob(text)
             if not data:
-                last_status, last_en, last_zh = (
-                    "parse_error",
-                    f"Gemini ({model}) returned text that was not valid JSON.",
-                    f"Gemini（{model}）返回内容无法解析为 JSON。",
-                )
+                last_status, last_en, last_zh = "parse_error", busy_en, busy_zh
                 continue
             return (
                 _scan_from_dict(data, "vision_gemini"),
@@ -994,7 +998,7 @@ def analyze_with_gemini(
             )
         except Exception as exc:  # noqa: BLE001
             status, en, zh = _classify_http_error(exc)
-            last_status, last_en, last_zh = status, f"{en} (model={model})", f"{zh}（模型 {model}）"
+            last_status, last_en, last_zh = status, en, zh
             # Auth errors won't recover on another model.
             if status == "auth_error":
                 return None, status, last_en, last_zh
@@ -1100,16 +1104,19 @@ def _ko_status_line(status: str, hint: str | None = None, extra: str = "") -> st
     """Korean one-liner for Vision / demo fallback status."""
     hint_bit = f" 파일명 힌트 “{hint}” 매칭." if hint else " 아래 샘플·검색으로 바꿀 수 있습니다."
     mapping = {
-        "too_large": "이미지가 너무 커서 압축 후에도 분석할 수 없어 데모 결과로 안내합니다." + hint_bit,
-        "no_key": ".env 로드 후에도 Vision API 키를 인식하지 못해 데모로 안내합니다." + hint_bit,
-        "fallback": "Vision 결과가 없어 데모로 안내합니다." + hint_bit,
-        "auth_error": "Vision 인증/권한 오류로 데모로 안내합니다." + hint_bit,
-        "quota_error": "Vision 할당량/한도 오류로 데모로 안내합니다." + hint_bit,
-        "http_error": "Vision HTTP 오류로 데모로 안내합니다." + hint_bit,
-        "network_error": "Vision 네트워크 오류로 데모로 안내합니다." + hint_bit,
-        "session_limit": "세션 Vision 한도에 도달해 데모로 안내합니다." + hint_bit,
-        "daily_limit": "일일 Vision 한도에 도달해 데모로 안내합니다." + hint_bit,
-        "error": "Vision 예외로 데모로 안내합니다." + hint_bit,
+        "too_large": "이미지가 너무 커서 압축 후에도 분석할 수 없습니다. 다시 촬영하거나 검색/샘플을 이용해 주세요." + hint_bit,
+        "no_key": "스캔 서버를 잠시 사용할 수 없습니다. 다시 시도하거나 아래 검색/샘플을 이용해 주세요." + hint_bit,
+        "fallback": "스캔 서버가 일시적으로 바쁩니다. 다시 시도하거나 아래 검색/샘플을 이용해 주세요." + hint_bit,
+        "auth_error": "스캔 서버가 일시적으로 바쁩니다. 다시 시도하거나 아래 검색/샘플을 이용해 주세요." + hint_bit,
+        "quota_error": "스캔 서버가 일시적으로 바쁩니다. 다시 시도하거나 아래 검색/샘플을 이용해 주세요." + hint_bit,
+        "http_error": "스캔 서버가 일시적으로 바쁩니다. 다시 시도하거나 아래 검색/샘플을 이용해 주세요." + hint_bit,
+        "network_error": "스캔 서버가 일시적으로 바쁩니다. 다시 시도하거나 아래 검색/샘플을 이용해 주세요." + hint_bit,
+        "timeout": "스캔 서버가 일시적으로 바쁩니다. 다시 시도하거나 아래 검색/샘플을 이용해 주세요." + hint_bit,
+        "parse_error": "스캔 서버가 일시적으로 바쁩니다. 다시 시도하거나 아래 검색/샘플을 이용해 주세요." + hint_bit,
+        "sdk_error": "스캔 서버가 일시적으로 바쁩니다. 다시 시도하거나 아래 검색/샘플을 이용해 주세요." + hint_bit,
+        "session_limit": "이 세션의 Vision 한도에 도달했습니다. 샘플 스캔이나 제품명 검색을 이용해 주세요." + hint_bit,
+        "daily_limit": "오늘 Vision 한도에 도달했습니다. 샘플 스캔이나 제품명 검색을 이용해 주세요." + hint_bit,
+        "error": "스캔 서버가 일시적으로 바쁩니다. 다시 시도하거나 아래 검색/샘플을 이용해 주세요." + hint_bit,
         "cache": "로컬 스캔 캐시에서 불러왔습니다 (Vision 미호출).",
         "vision": "Vision 인식에 성공했습니다.",
     }
@@ -1219,56 +1226,63 @@ def analyze_upload_or_fallback(
                     ),
                     provider=provider,
                 )
-            # Vision attempted but failed → hint-aware demo
+            # Vision attempted but failed → soft demo + clean busy copy (no API dumps).
             fb, hint = fallback_scan_from_hint(filename_hint)
-            why = en or status
-            why_zh = zh or status
+            busy_en = en or (
+                "Scan server is temporarily busy. Please try again, or use search / a sample below."
+            )
+            busy_zh = zh or "扫描服务暂时繁忙。请重试，或改用下方搜索/样例。"
+            fail_status = status if status in {
+                "timeout",
+                "quota_error",
+                "http_error",
+                "network_error",
+                "auth_error",
+                "sdk_error",
+                "parse_error",
+                "no_key",
+            } else "fallback"
             return _pack(
                 fb,
-                "fallback",
-                detail=(
-                    f"Vision failed ({why}). Showing demo"
-                    + (f" matched from “{hint}”." if hint else " placeholder — choose a sample or search below.")
-                ),
-                detail_zh=(
-                    f"Vision 失败（{why_zh}）。已显示演示结果"
-                    + (f"，按提示匹配 “{hint}”。" if hint else "，请在下方选择样例或搜索替换。")
-                ),
-                detail_ko=_ko_status_line("fallback", hint, extra=f"Vision 실패 사유: {why}"),
+                fail_status,
+                detail=busy_en,
+                detail_zh=busy_zh,
+                detail_ko=_ko_status_line(fail_status, hint),
                 hint=hint,
                 provider=provider,
             )
         except VisionLimitError as err:
             code = "too_large" if err.code == "file_too_large" else err.code
             fb, hint = fallback_scan_from_hint(filename_hint)
+            out_code = code if code in {"too_large", "session_limit", "daily_limit"} else "fallback"
+            busy_en = (
+                err.message
+                if out_code in {"too_large", "session_limit", "daily_limit"}
+                else "Scan server is temporarily busy. Please try again, or use search / a sample below."
+            )
+            busy_zh = (
+                err.message
+                if out_code in {"too_large", "session_limit", "daily_limit"}
+                else "扫描服务暂时繁忙。请重试，或改用下方搜索/样例。"
+            )
             return _pack(
                 fb,
-                code if code in {"too_large", "session_limit", "daily_limit"} else "fallback",
-                detail=(
-                    f"{err.message} Demo"
-                    + (f" matched “{hint}”." if hint else " — pick a sample or search to change.")
-                ),
-                detail_zh=(
-                    f"{err.message} 已使用演示回退"
-                    + (f"（匹配 “{hint}”）。" if hint else "，可改选样例或搜索。")
-                ),
-                detail_ko=_ko_status_line(code, hint),
+                out_code,
+                detail=busy_en,
+                detail_zh=busy_zh,
+                detail_ko=_ko_status_line(out_code, hint),
                 hint=hint,
             )
-        except Exception as exc:  # noqa: BLE001
+        except Exception:  # noqa: BLE001
             fb, hint = fallback_scan_from_hint(filename_hint)
             return _pack(
                 fb,
                 "error",
                 detail=(
-                    f"Unexpected Vision error ({exc.__class__.__name__}: {exc}). Demo"
-                    + (f" matched “{hint}”." if hint else " — pick a sample or search.")
+                    "Scan server is temporarily busy. Please try again, or use search / a sample below."
                 ),
-                detail_zh=(
-                    f"Vision 异常（{exc.__class__.__name__}）。已回退演示"
-                    + (f"（匹配 “{hint}”）。" if hint else "，请改选样例或搜索。")
-                ),
-                detail_ko=_ko_status_line("error", hint, extra=exc.__class__.__name__),
+                detail_zh="扫描服务暂时繁忙。请重试，或改用下方搜索/样例。",
+                detail_ko=_ko_status_line("error", hint),
                 hint=hint,
             )
 

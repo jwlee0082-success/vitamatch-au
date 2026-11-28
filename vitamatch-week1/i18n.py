@@ -312,6 +312,12 @@ UI: dict[str, dict[str, str]] = {
  'vision_too_large': {'zh': '图片过大，压缩后仍无法分析，请靠近标签重拍。',
                       'en': 'Photo still too large after compress — retake closer to the label.',
                       'ko': '압축 후에도 이미지가 너무 큽니다. 라벨에 더 가까이 다시 찍어 주세요.'},
+ 'vision_busy': {
+     'zh': '扫描服务暂时繁忙。请重试，或改用下方搜索/样例。',
+     'en': 'Scan server is temporarily busy. Please try again, or use search / a sample below.',
+     'ko': '스캔 서버가 일시적으로 바쁩니다. 다시 시도하거나 아래 검색/샘플을 이용해 주세요.',
+ },
+ 'vision_retry': {'zh': '重新识别', 'en': 'Try again', 'ko': '다시 시도'},
  'vision_session_limit': {'zh': '本会话 Vision 识别次数已达上限，请改用样例扫描或产品名搜索。',
                           'en': 'Session Vision limit reached — use a sample scan or product-name '
                                 'search.',

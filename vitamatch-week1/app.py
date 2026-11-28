@@ -1815,13 +1815,14 @@ st.markdown(
     background: #FFFFFF;
     border: 1px solid rgba(15, 23, 42, 0.07);
     border-radius: 16px;
-    padding: 0.65rem 0.7rem 0.6rem;
-    min-height: 108px;
-    height: 108px;
+    padding: 0.7rem 0.72rem 0.65rem;
+    min-height: 118px;
+    height: 100%;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
+    gap: 0.35rem;
     transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
     pointer-events: none;
     box-shadow: 0 6px 16px rgba(15, 23, 42, 0.045);
@@ -1875,16 +1876,20 @@ st.markdown(
   .sym-tile-title {
     margin: 0;
     flex: 1 1 auto;
-    display: flex;
-    align-items: center;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
     font-family: var(--font-display) !important;
-    font-size: clamp(0.82rem, 2.7vw, 0.95rem);
+    font-size: clamp(0.8rem, 2.6vw, 0.92rem);
     font-weight: 750;
     letter-spacing: -0.015em;
     line-height: 1.28;
     color: #0B1220;
     overflow-wrap: anywhere;
     word-break: keep-all;
+    min-height: 2.5em;
   }
   .sym-tile.on .sym-tile-title { color: #065F46; }
   .sym-tile-check {
@@ -1898,6 +1903,7 @@ st.markdown(
     letter-spacing: 0.05em;
     text-transform: uppercase;
     color: #0F766E;
+    flex-shrink: 0;
   }
   .sym-tile.on .sym-tile-check { visibility: visible; }
 
@@ -1914,7 +1920,18 @@ st.markdown(
     min-width: 0 !important;
     max-width: none !important;
     flex: none !important;
-    height: 108px !important;
+    height: auto !important;
+    min-height: 118px !important;
+    align-self: stretch !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  div[data-testid="stColumn"]:has(.sym-tile) > div[data-testid="stVerticalBlock"] {
+    position: relative !important;
+    flex: 1 1 auto !important;
+    height: 100% !important;
+    min-height: 118px !important;
+    isolation: isolate;
   }
   /* Equal-height 2-up deal / solution cards on all breakpoints */
   div[data-testid="stHorizontalBlock"]:has(.solution-card),
@@ -1955,16 +1972,25 @@ st.markdown(
   div[data-testid="stColumn"] div[data-testid="stElementContainer"]:has(.sym-tile) {
     margin-bottom: 0 !important;
   }
-  /* Invisible hit-target button covering the whole card */
+  /* Invisible hit-target button covering the whole card (keep tiny opacity for taps). */
+  div[data-testid="stColumn"]:has(.sym-tile)
+    div[data-testid="stVerticalBlock"]
+    > div[data-testid="stElementContainer"]:has(.sym-tile) {
+    position: relative !important;
+    z-index: 1 !important;
+    height: 100% !important;
+    margin: 0 !important;
+  }
   div[data-testid="stColumn"]:has(.sym-tile)
     div[data-testid="stVerticalBlock"]
     > div[data-testid="stElementContainer"]:has(.sym-tile)
     + div[data-testid="stElementContainer"] {
     position: absolute !important;
     inset: 0 !important;
-    z-index: 3 !important;
+    z-index: 5 !important;
     margin: 0 !important;
     height: auto !important;
+    pointer-events: auto !important;
   }
   div[data-testid="stColumn"]:has(.sym-tile)
     div[data-testid="stVerticalBlock"]
@@ -1975,6 +2001,7 @@ st.markdown(
     > div[data-testid="stElementContainer"]:has(.sym-tile)
     + div[data-testid="stElementContainer"] [data-testid="stButton"] > div {
     height: 100% !important;
+    width: 100% !important;
   }
   div[data-testid="stColumn"]:has(.sym-tile)
     div[data-testid="stVerticalBlock"]
@@ -1988,17 +2015,18 @@ st.markdown(
     div[data-testid="stVerticalBlock"]
     > div[data-testid="stElementContainer"]:has(.sym-tile)
     + div[data-testid="stElementContainer"] button[data-testid="stBaseButton-primary"] {
-    opacity: 0 !important;
+    opacity: 0.01 !important;
     width: 100% !important;
     height: 100% !important;
-    min-height: 100% !important;
+    min-height: 118px !important;
     border: none !important;
-    border-radius: 20px !important;
+    border-radius: 16px !important;
     background: transparent !important;
     box-shadow: none !important;
     color: transparent !important;
     cursor: pointer !important;
     padding: 0 !important;
+    pointer-events: auto !important;
   }
   .selected-bar-wrap {
     margin: 0.85rem 0 0.35rem;
@@ -2176,16 +2204,26 @@ st.markdown(
     padding: 0.75rem 0.85rem 0.9rem;
     display: flex;
     flex-direction: column;
-    gap: 0.28rem;
+    gap: 0.4rem;
     flex: 1 1 auto;
     min-height: 0;
+    position: relative;
+    z-index: 1;
   }
   .deal-price-row {
     display: flex;
     align-items: baseline;
     flex-wrap: wrap;
-    gap: 0.35rem 0.45rem;
-    margin: 0 0 0.1rem;
+    gap: 0.3rem 0.5rem;
+    margin: 0;
+    row-gap: 0.2rem;
+  }
+  .deal-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    align-items: center;
+    margin: 0;
   }
   .rank {
     display: inline-flex;
@@ -2210,6 +2248,7 @@ st.markdown(
   }
   .off {
     display: inline-flex;
+    flex-shrink: 0;
     border-radius: 7px;
     padding: 0.18rem 0.5rem;
     font-size: 0.72rem;
@@ -2219,6 +2258,7 @@ st.markdown(
     letter-spacing: 0.02em;
   }
   .deal-brand {
+    display: block;
     color: var(--muted);
     font-size: 0.7rem;
     font-weight: 700;
@@ -2226,32 +2266,45 @@ st.markdown(
     letter-spacing: 0.06em;
     overflow-wrap: anywhere;
     word-break: keep-all;
+    margin: 0.1rem 0 0;
+    line-height: 1.35;
   }
   .deal-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
     font-family: var(--font-display) !important;
     font-weight: 750;
     font-size: 0.95rem;
     line-height: 1.35;
     margin: 0;
-    min-height: 0;
+    min-height: 2.7em;
     letter-spacing: -0.015em;
     overflow-wrap: anywhere;
     word-break: keep-all;
     hyphens: none;
   }
   .deal-price {
+    display: inline-block;
     font-family: var(--font-display) !important;
     font-size: 1.55rem;
     font-weight: 800;
     letter-spacing: -0.035em;
     color: #0B1220;
-    line-height: 1;
+    line-height: 1.15;
+    margin: 0;
+    flex: 0 0 auto;
   }
   .deal-was {
+    display: inline-block;
     color: var(--muted);
     text-decoration: line-through;
     font-size: 0.78rem;
-    margin-left: 0.15rem;
+    margin: 0;
+    line-height: 1.2;
+    flex: 0 1 auto;
   }
   .deal-unit { color: var(--muted); font-size: 0.72rem; font-weight: 600; }
   .deal-why {
@@ -2263,12 +2316,15 @@ st.markdown(
   }
   .deal-cta {
     margin-top: auto;
+    position: relative;
+    z-index: 2;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 100%;
     box-sizing: border-box;
     min-height: 2.5rem;
+    flex: 0 0 auto;
     background: linear-gradient(180deg, #0F766E 0%, #0D9488 100%);
     color: #F0FDFA !important;
     text-decoration: none !important;
@@ -2757,8 +2813,7 @@ st.markdown(
       height: 1.75rem !important;
     }
     .sym-tile {
-      min-height: 100px;
-      height: 100px;
+      min-height: 112px;
       padding: 0.55rem 0.6rem 0.5rem;
       border-radius: 14px;
     }
@@ -2766,13 +2821,18 @@ st.markdown(
       gap: 0.42rem !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.sym-tile) > div[data-testid="stColumn"] {
-      height: 100px !important;
+      height: auto !important;
+      min-height: 112px !important;
+    }
+    div[data-testid="stColumn"]:has(.sym-tile) > div[data-testid="stVerticalBlock"] {
+      min-height: 112px !important;
     }
     .sym-tile-title {
       font-size: 0.78rem !important;
       line-height: 1.25 !important;
       word-break: keep-all !important;
       overflow-wrap: anywhere !important;
+      min-height: 2.4em !important;
     }
     .sym-tile-check { font-size: 0.55rem; min-height: 0.85rem; height: 0.85rem; }
     .deal-price { font-size: 1.4rem !important; }
@@ -4042,7 +4102,13 @@ def nutrient_queries(selected_names: list[str]) -> list[str]:
 
 
 def clean_product_name(name: str | None) -> str:
-    cleaned = re.sub(r"^[\s&+,|/.-]+", "", (name or "").strip())
+    raw = (name or "").strip()
+    # Recover accidental dict dumps like "{'en': ' Vitamin D3 '}"
+    if raw.startswith("{") and ("en" in raw or "zh" in raw or "ko" in raw):
+        m = re.search(r"['\"](?:en|zh|ko)['\"]\s*:\s*['\"]([^'\"]+)['\"]", raw)
+        if m:
+            raw = m.group(1).strip()
+    cleaned = re.sub(r"^[\s&+,|/.-]+", "", raw)
     cleaned = re.sub(r"\s+", " ", cleaned)
     return cleaned
 
@@ -4188,16 +4254,17 @@ def render_deal_card(
         f'<img src="{img_src_attr(photo)}" alt="{esc(title)}" loading="lazy" />'
         f"</div>"
     )
+    brand_label = clean_product_name(row.brand)
     return (
         '<article class="deal-card">'
         f"{media}"
         '<div class="deal-body">'
         f'<div class="deal-price-row">'
-        f'<span class="deal-price">A${row.sale_price:.2f}</span>{was}{off}</div>'
-        f'<div style="display:flex;gap:0.3rem;flex-wrap:wrap;align-items:center;">'
+        f'<span class="deal-price">A${row.sale_price:.2f}</span>{was}</div>'
+        f'<div class="deal-badges">'
         f'<span class="{rank_cls}">{rank_label}</span>'
-        f'<span class="store">{esc(store)}</span></div>'
-        f'<div class="deal-brand">{esc(row.brand or "")}</div>'
+        f'<span class="store">{esc(store)}</span>{off}</div>'
+        f'<div class="deal-brand">{esc(brand_label)}</div>'
         f'<h3 class="deal-title">{esc(title)}</h3>'
         f'<div class="deal-why">{esc(why)}</div>'
         f'<div class="deal-unit">{esc(row.main_ingredient or "Supplement")}'
@@ -6200,28 +6267,11 @@ def render_scan_mode() -> None:
                     filename_hint=filename_hint,
                     lang=lang,
                 )
-            # Drop large base64 from session after analyze to keep memory light.
-            st.session_state.pop("scan_compressed_b64", None)
             _persist_scan(result.scan)
             st.session_state.scan_inline_result = True
             st.session_state.scan_status_kind = result.status
-            st.session_state.scan_status_note = result.message(lang)
-            if result.scan.source == "demo" or result.status not in {"vision", "cache"}:
-                st.session_state.scan_demo_reason = result.message(lang)
-            else:
-                st.session_state.scan_demo_reason = ""
-            st.rerun()
-
-    if st.session_state.get("scan_inline_result"):
-        note = (st.session_state.get("scan_status_note") or "").strip()
-        kind = (st.session_state.get("scan_status_kind") or "").strip()
-        if note:
-            if kind in {"vision", "cache"}:
-                st.success(note)
-            elif kind in {
-                "too_large",
-                "session_limit",
-                "daily_limit",
+            # Consumer-facing note — never dump raw API/exception text.
+            busy_kinds = {
                 "auth_error",
                 "quota_error",
                 "http_error",
@@ -6232,8 +6282,87 @@ def render_scan_mode() -> None:
                 "fallback",
                 "timeout",
                 "parse_error",
-            }:
-                st.warning(note)
+            }
+            if result.status in {"vision", "cache"}:
+                st.session_state.scan_status_note = result.message(lang)
+                st.session_state.scan_demo_reason = ""
+                st.session_state.pop("scan_compressed_b64", None)
+            elif result.status in busy_kinds:
+                st.session_state.scan_status_note = t("vision_busy", lang)
+                st.session_state.scan_demo_reason = t("vision_busy", lang)
+                # Keep compressed photo so Try again can re-run without re-capture.
+            else:
+                st.session_state.scan_status_note = result.message(lang)
+                st.session_state.scan_demo_reason = result.message(lang)
+            st.rerun()
+
+    if st.session_state.get("scan_inline_result"):
+        note = (st.session_state.get("scan_status_note") or "").strip()
+        kind = (st.session_state.get("scan_status_kind") or "").strip()
+        busy_kinds = {
+            "too_large",
+            "session_limit",
+            "daily_limit",
+            "auth_error",
+            "quota_error",
+            "http_error",
+            "network_error",
+            "sdk_error",
+            "error",
+            "no_key",
+            "fallback",
+            "timeout",
+            "parse_error",
+        }
+        if note:
+            if kind in {"vision", "cache"}:
+                st.success(note)
+            elif kind in busy_kinds:
+                st.warning(note if kind in {"too_large", "session_limit", "daily_limit"} else t("vision_busy", lang))
+                if st.button(
+                    t("vision_retry", lang),
+                    key="scan_vision_retry",
+                    use_container_width=True,
+                    type="primary",
+                ):
+                    # Re-run with the last compressed photo if still in session.
+                    b64 = st.session_state.get("scan_compressed_b64")
+                    if isinstance(b64, str) and b64:
+                        try:
+                            raw = base64.b64decode(b64)
+                        except Exception:  # noqa: BLE001
+                            raw = b""
+                        mime = str(
+                            st.session_state.get("scan_compressed_mime") or "image/jpeg"
+                        )
+                        fname = str(
+                            st.session_state.get("scan_compressed_name") or ""
+                        )
+                        with st.spinner(t("scan_analyzing", lang)):
+                            result = analyze_upload_or_fallback(
+                                raw,
+                                mime=mime,
+                                session_id=ensure_anon_session_id(),
+                                use_vision=has_key,
+                                filename_hint=fname,
+                                lang=lang,
+                            )
+                        _persist_scan(result.scan)
+                        st.session_state.scan_status_kind = result.status
+                        if result.status in {"vision", "cache"}:
+                            st.session_state.scan_status_note = result.message(lang)
+                            st.session_state.scan_demo_reason = ""
+                            st.session_state.pop("scan_compressed_b64", None)
+                        else:
+                            st.session_state.scan_status_note = t("vision_busy", lang)
+                            st.session_state.scan_demo_reason = t("vision_busy", lang)
+                        st.session_state.scan_inline_result = True
+                        st.rerun()
+                    else:
+                        st.session_state.scan_inline_result = False
+                        st.session_state.scan_status_note = ""
+                        st.session_state.scan_status_kind = ""
+                        st.rerun()
             else:
                 st.info(note)
         scan = scan_from_session(st.session_state.get("scan_result"))

@@ -352,6 +352,89 @@ def scrub_product_image(
     return out
 
 
+def _normalize_image_key(text: str | None) -> str:
+    blob = re.sub(r"\{[^}]*\}", " ", clean(text).lower())
+    blob = re.sub(r"[^a-z0-9+]+", " ", blob)
+    return re.sub(r"\s+", " ", blob).strip()
+
+
+def coles_cdn_from_product_url(product_url: str | None) -> str | None:
+    """Build a Coles packshot URL from the trailing numeric id in a Coles product link."""
+    url = clean(str(product_url or ""))
+    if not url or "coles.com.au" not in url.lower():
+        return None
+    m = re.search(r"/product/[^?\s#]*?-(\d{6,9})(?:[/?#]|$)", url, flags=re.I)
+    if not m:
+        m = re.search(r"-(\d{6,9})(?:[/?#]|$)", url)
+    if not m:
+        return None
+    coles_id = m.group(1)
+    return (
+        f"https://cdn.productimages.coles.com.au/productimages/"
+        f"{coles_id[0]}/{coles_id}.jpg"
+    )
+
+
+def resolve_verified_image_url(
+    *,
+    product_id: str | None,
+    brand: str | None,
+    product_name: str | None,
+    image_url: str | None,
+    product_url: str | None = None,
+    image_brands: dict[str, set[str]] | None = None,
+    image_skus: dict[str, set[str]] | None = None,
+) -> str | None:
+    """Return a photo only when it maps 1:1 to this SKU (never a shared/scraped mismatch)."""
+    pid = clean(str(product_id or ""))
+
+    def _url_unique_to_sku(candidate: str | None) -> str | None:
+        url = clean(str(candidate or ""))
+        if not url.startswith(("http://", "https://")):
+            return None
+        if image_skus is not None:
+            owners = image_skus.get(url) or set()
+            if len(owners) >= 2:
+                return None
+            if owners and pid and pid not in owners:
+                return None
+        if image_brands is not None:
+            brand_owners = image_brands.get(url) or set()
+            brand_key = normalize_token(brand or "")
+            if brand_owners and brand_key and brand_key not in brand_owners:
+                return None
+            if len(brand_owners) >= 2:
+                return None
+        return url
+
+    # 1) Catalog URL uniquely owned by this product_id (+ brand guard).
+    owned = _url_unique_to_sku(image_url)
+    if owned and image_belongs_to_product(
+        owned,
+        brand=brand,
+        product_id=pid,
+        image_brands=image_brands,
+        image_skus=image_skus,
+    ):
+        return owned
+
+    # 2) Derive Coles CDN from this SKU's own product_url (stable 1:1 packshot).
+    derived = _url_unique_to_sku(coles_cdn_from_product_url(product_url))
+    if derived:
+        return derived
+
+    # 3) Exact curated brand+name key only (aliases may share a URL for the same SKU line).
+    try:
+        from enrich_images import CURATED_IMAGES  # local module; optional at runtime
+    except Exception:  # noqa: BLE001
+        CURATED_IMAGES = {}
+    key = _normalize_image_key(f"{brand or ''} {product_name or ''}")
+    curated = CURATED_IMAGES.get(key) if key else None
+    if curated and curated.startswith(("http://", "https://")):
+        return _url_unique_to_sku(curated)
+    return None
+
+
 def to_float(value: Any) -> float | None:
     if value is None or value == "":
         return None
@@ -666,16 +749,17 @@ def scrub_recommendation_image(
     image_brands: dict[str, set[str]] | None,
     image_skus: dict[str, set[str]] | None = None,
 ) -> Recommendation:
-    """Drop cross-brand/SKU contaminated photos while keeping all other fields intact."""
-    if image_belongs_to_product(
-        rec.image_url,
-        brand=rec.brand,
+    """Lock deal card photo to a verified 1:1 SKU mapping (else clear image_url)."""
+    verified = resolve_verified_image_url(
         product_id=rec.product_id,
+        brand=rec.brand,
+        product_name=rec.product_name,
+        image_url=rec.image_url,
+        product_url=rec.product_url,
         image_brands=image_brands,
         image_skus=image_skus,
-    ):
-        return rec
-    if rec.image_url is None:
+    )
+    if verified == rec.image_url:
         return rec
     return Recommendation(
         product_id=rec.product_id,
@@ -689,7 +773,7 @@ def scrub_recommendation_image(
         discount_pct=rec.discount_pct,
         unit_price=rec.unit_price,
         product_url=rec.product_url,
-        image_url=None,
+        image_url=verified,
         score=rec.score,
         reason=rec.reason,
         raw_title=rec.raw_title,
