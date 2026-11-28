@@ -492,17 +492,23 @@ def _ingredient_tokens(product: dict[str, Any]) -> set[str]:
 
 
 def _to_recommendation(product: dict[str, Any], score: float, reasons: list[str]) -> Recommendation:
+    sale = to_float(product.get("sale_price"))
+    if sale is None:
+        raise KeyError("sale_price")
+    pid = str(product.get("product_id") or "").strip()
+    if not pid:
+        raise KeyError("product_id")
     return Recommendation(
-        product_id=product["product_id"],
-        brand=product["brand"],
-        product_name=product["product_name"],
+        product_id=pid,
+        brand=str(product.get("brand") or ""),
+        product_name=str(product.get("product_name") or product.get("raw_title") or "Supplement"),
         main_ingredient=product.get("main_ingredient"),
         health_tags=product.get("health_tags"),
-        best_retailer=product["best_retailer"],
-        sale_price=product["sale_price"],
-        regular_price=product.get("regular_price"),
-        discount_pct=product.get("discount_pct"),
-        unit_price=product.get("unit_price"),
+        best_retailer=str(product.get("best_retailer") or "Store"),
+        sale_price=sale,
+        regular_price=to_float(product.get("regular_price")),
+        discount_pct=to_float(product.get("discount_pct")),
+        unit_price=to_float(product.get("unit_price")),
         product_url=product.get("product_url"),
         image_url=product.get("image_url"),
         score=score,

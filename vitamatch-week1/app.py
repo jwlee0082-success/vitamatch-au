@@ -2276,10 +2276,20 @@ def toggle_symptom(symptom_id: str) -> None:
     if symptom_id in selected:
         selected = [s for s in selected if s != symptom_id]
         if symptom_id == OTHER_ID:
-            st.session_state.other_text = ""
+            # Defer clear: key="other_text" widget may already own this key this run.
+            st.session_state["_clear_other_text"] = True
     else:
         selected = selected + [symptom_id]
     st.session_state.selected_symptoms = selected
+
+
+def _apply_pending_other_text_clear() -> None:
+    """Clear other_text only when its widget is not instantiated this run."""
+    if not st.session_state.pop("_clear_other_text", False):
+        return
+    # Safe: text_input(key="other_text") only mounts while OTHER is selected;
+    # callers invoke this before that widget (or on steps where it is absent).
+    st.session_state.other_text = ""
 
 
 def render_choice_grid() -> None:
@@ -2330,6 +2340,8 @@ def render_symptom_step() -> None:
         f'<p class="choice-hint">{esc(t("choice_hint", lang))}</p>',
         unsafe_allow_html=True,
     )
+    # Apply deferred clear before the other_text widget can remount.
+    _apply_pending_other_text_clear()
     render_choice_grid()
 
     if OTHER_ID in st.session_state.selected_symptoms:
@@ -2688,6 +2700,11 @@ def maybe_auto_geolocate() -> None:
 
 def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
     """Suburb/postcode + one-tap GPS; advanced lat/lng tucked away."""
+    # Guard: location widgets use fixed keys — never instantiate twice in one run.
+    if st.session_state.get("_loc_panel_rendered"):
+        return current_user_location()
+    st.session_state._loc_panel_rendered = True
+
     lang = current_lang()
 
     st.markdown(
@@ -3116,7 +3133,9 @@ def render_recommend_step() -> None:
         if st.button(t("start_over", lang), key="rec_restart", use_container_width=True):
             st.session_state.flow_step = 1
             st.session_state.selected_symptoms = []
+            # other_text widget is not on this step — clear is safe; also mark flag.
             st.session_state.other_text = ""
+            st.session_state.pop("_clear_other_text", None)
             st.session_state.selected_nutrients = []
             st.session_state.result_retailer = "All"
             st.session_state.result_budget = 80
@@ -3614,11 +3633,7 @@ def render_ai_purchase_report(
     else:
         st.caption(t("report_synergy_empty", lang))
 
-    # --- Duty-free add + basket ---
-    st.markdown(
-        f'<div class="ai-section"><h4>{esc(t("report_duty_title", lang))}</h4></div>',
-        unsafe_allow_html=True,
-    )
+    # --- Duty-free add + basket (single title lives inside the basket panel) ---
     a1, a2 = st.columns([1, 1])
     with a1:
         if st.button(
@@ -3778,7 +3793,6 @@ def render_scan_result(scan) -> None:
                 key=f"scan_gift3_{best.product_id}",
                 label=t("gift_buy_3", lang),
             )
-        st.caption(t("affiliate_note", lang))
         cols = st.columns(2, gap="medium")
         for col, row, rank in zip(cols, deals, range(1, len(deals) + 1)):
             nearest = (
@@ -4011,6 +4025,9 @@ def render_privacy_footer() -> None:
 
 def main() -> None:
     init_state()
+    # Per-run locks / deferred clears (must not survive into the next script run).
+    st.session_state.pop("_loc_panel_rendered", None)
+    _apply_pending_other_text_clear()
     # First visit: request browser location once while user_location is empty.
     maybe_auto_geolocate()
     render_brand_header()

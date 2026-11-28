@@ -480,14 +480,19 @@ def find_smart_saves(
 
     out: list[SmartSaveRow] = []
     for up, p in candidates:
-        pid = str(p["product_id"])
+        pid = str(p.get("product_id") or "")
+        if not pid:
+            continue
         soft = _soft_product_key(p.get("brand"), p.get("product_name"))
         if pid in seen_ids or (soft and soft in seen_soft):
             continue
         seen_ids.add(pid)
         if soft:
             seen_soft.add(soft)
-        alt = _to_recommendation(p, 1.0, ["Smart save alternative"])
+        try:
+            alt = _to_recommendation(p, 1.0, ["Smart save alternative"])
+        except (KeyError, TypeError, ValueError):
+            continue
         alt_count = int(p.get("total_count") or 0) or 0
         save_serve = base_unit - up
         serves = alt_count if alt_count > 0 else 60
