@@ -422,6 +422,16 @@ UI: dict[str, dict[str, str]] = {'tagline': {'zh': '智能保健品指南 · 澳
  'checkup_upload': {'zh': '上传已打码报告（图片或 PDF）',
                     'en': 'Upload redacted report (image or PDF)',
                     'ko': '가린 결과지 업로드 (이미지 또는 PDF)'},
+ 'checkup_camera': {
+     'zh': '拍摄已打码报告',
+     'en': 'Photograph redacted report',
+     'ko': '가린 결과지 촬영',
+ },
+ 'checkup_capture_hint': {
+     'zh': '可拍照或上传。分析前请遮挡姓名、出生日期、Medicare/身份证等；拍摄图同样 Zero-Retention 处理。',
+     'en': 'Photograph or upload. Redact names, DOB, Medicare / national ID first — camera shots use the same Zero-Retention path.',
+     'ko': '촬영 또는 업로드 가능. 이름·생년월일·메디케어/주민번호 등을 먼저 가리세요. 촬영본도 동일 Zero-Retention 경로를 따릅니다.',
+ },
  'checkup_analyze': {'zh': '分析报告（不保存文件）',
                      'en': 'Analyse report (file not saved)',
                      'ko': '결과지 분석 (파일 저장 없음)'},

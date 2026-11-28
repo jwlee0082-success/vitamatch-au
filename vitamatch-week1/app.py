@@ -4300,33 +4300,47 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                     )
                     st.rerun()
 
-    # --- Real upload: Unlock gate (A$7.99 / Test Unlock) ---
+    # --- Real capture/upload: Unlock gate (A$7.99 / Test Unlock) ---
     if unlocked:
         st.success(t("checkup_unlocked_badge", lang))
         if consented:
-            uploaded = st.file_uploader(
-                t("checkup_upload", lang),
-                type=["png", "jpg", "jpeg", "webp", "pdf"],
-                key=f"{key_prefix}_upload",
-                accept_multiple_files=False,
-            )
+            st.caption(t("checkup_capture_hint", lang))
+            cam_col, up_col = st.columns(2, gap="small")
+            with cam_col:
+                photo = st.camera_input(
+                    t("checkup_camera", lang),
+                    key=f"{key_prefix}_camera",
+                )
+            with up_col:
+                uploaded = st.file_uploader(
+                    t("checkup_upload", lang),
+                    type=["png", "jpg", "jpeg", "webp", "pdf"],
+                    key=f"{key_prefix}_upload",
+                    accept_multiple_files=False,
+                )
+            # Prefer the freshest non-empty source; camera and upload share the
+            # same compress → SHA cache → Zero-Retention Vision path.
+            image_file = photo or uploaded
             if st.button(
                 t("checkup_analyze", lang),
                 key=f"{key_prefix}_analyze_btn",
                 type="primary",
                 use_container_width=True,
-                disabled=uploaded is None,
+                disabled=image_file is None,
             ):
                 raw: bytes | None = None
                 mime = "image/jpeg"
                 fname = ""
                 status = "empty"
                 result = None
+                source_kind = "camera" if photo is not None else "upload"
                 try:
-                    if uploaded is not None:
-                        fname = getattr(uploaded, "name", "") or ""
-                        mime = getattr(uploaded, "type", None) or "image/jpeg"
-                        raw = uploaded.getvalue()
+                    if image_file is not None:
+                        fname = getattr(image_file, "name", "") or (
+                            "camera.jpg" if source_kind == "camera" else ""
+                        )
+                        mime = getattr(image_file, "type", None) or "image/jpeg"
+                        raw = image_file.getvalue()
                     cache = st.session_state.get("checkup_vision_cache")
                     if not isinstance(cache, dict):
                         cache = {}
@@ -4362,6 +4376,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                         status=status,
                         lang=lang,
                         discarded=True,
+                        input_kind=source_kind,
                     )
                     if status == "cache_hit":
                         st.success(t("checkup_status_cache", lang))
