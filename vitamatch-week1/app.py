@@ -6638,8 +6638,6 @@ def render_ai_purchase_report(
     except Exception:  # noqa: BLE001
         png_bytes = b""
     if png_bytes:
-        import base64
-
         b64 = base64.b64encode(png_bytes).decode("ascii")
         st.markdown(
             f'<div class="share-png-wrap">'
