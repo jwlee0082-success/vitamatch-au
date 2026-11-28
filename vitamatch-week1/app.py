@@ -216,7 +216,7 @@ SYMPTOMS: list[dict[str, Any]] = [
         "id": "tiredness",
         "icon": ICON_ENERGY,
         "tag": "Energy",
-        "title": "Tired & Low Energy",
+        "title": "Tired & Low Energy",  # localized via SYMPTOM_I18N
         "goals": ["fatigue", "energy"],
         "nutrients": [
             {
@@ -243,7 +243,7 @@ SYMPTOMS: list[dict[str, Any]] = [
         "id": "immunity",
         "icon": ICON_SHIELD,
         "tag": "Immunity",
-        "title": "Low Immunity & Frequent Colds",
+        "title": "Low Immunity & Colds",
         "goals": ["immune", "immunity"],
         "nutrients": [
             {
@@ -270,7 +270,7 @@ SYMPTOMS: list[dict[str, Any]] = [
         "id": "bone_joint",
         "icon": ICON_JOINT,
         "tag": "Mobility",
-        "title": "Joint, Bone & Muscle Aches",
+        "title": "Joint & Muscle Aches",
         "goals": ["bone", "joint"],
         "nutrients": [
             {
@@ -330,7 +330,7 @@ SYMPTOMS: list[dict[str, Any]] = [
         "id": "focus",
         "icon": ICON_FOCUS,
         "tag": "Focus",
-        "title": "Brain Fog & Low Focus",
+        "title": "Brain Fog & Focus",
         "goals": ["brain", "focus", "memory"],
         "nutrients": [
             {
@@ -699,9 +699,22 @@ st.markdown(
     border-radius: 0 0 16px 16px;
   }
   .vm-header.home {
-    margin-bottom: 0;
-    border-radius: 0;
-    padding-bottom: 0.2rem;
+    margin-bottom: 0 !important;
+    border-radius: 0 !important;
+    padding: 0.7rem 0.95rem 0.15rem !important;
+    box-shadow: none !important;
+  }
+  /* Collapse Streamlit gaps so brand + question read as one green band. */
+  div[data-testid="stElementContainer"]:has(.vm-header.home) {
+    margin-bottom: 0 !important;
+    padding-bottom: 0 !important;
+  }
+  div[data-testid="stElementContainer"]:has(.hero-type.in-hero) {
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+  }
+  div[data-testid="stElementContainer"]:has(.hero-type.in-hero) + div[data-testid="stElementContainer"] {
+    margin-top: 0.15rem !important;
   }
   .vm-brand-row {
     display: flex;
@@ -964,9 +977,9 @@ st.markdown(
     color: #78350F;
   }
   .vm-live-fb {
-    margin: 0 0 0.75rem;
-    padding: 0.7rem 0.85rem;
-    border-radius: 14px;
+    margin: 0 0 0.45rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: 12px;
     border: 1px solid #E2E8F0;
     background: #F8FAFC;
     color: #475569;
@@ -1646,14 +1659,15 @@ st.markdown(
   .hero-type.in-hero {
     position: relative;
     z-index: 1;
-    margin: 0 0 0.4rem;
-    padding: 0.05rem 0.95rem 0.75rem;
-    border-radius: 0 0 20px 20px;
+    margin: 0 0 0.55rem;
+    padding: 0.1rem 0.95rem 0.7rem;
+    border-radius: 0 0 22px 22px;
     overflow: hidden;
+    gap: 0.35rem;
     background:
-      radial-gradient(520px 220px at 88% -40%, rgba(45, 212, 191, 0.22) 0%, transparent 60%),
-      linear-gradient(180deg, #115E59 0%, #0F766E 55%, #0D9488 100%);
-    box-shadow: 0 10px 24px rgba(4, 47, 46, 0.16);
+      radial-gradient(480px 180px at 92% -30%, rgba(45, 212, 191, 0.2) 0%, transparent 58%),
+      linear-gradient(180deg, #115E59 0%, #0F766E 42%, #0D9488 100%);
+    box-shadow: 0 12px 28px rgba(4, 47, 46, 0.18);
   }
   .hero-type.in-hero::before {
     content: "";
@@ -1666,8 +1680,9 @@ st.markdown(
   .hero-type.in-hero > * { position: relative; z-index: 1; }
   .hero-type.in-hero h1 {
     color: #F8FAFC !important;
-    max-width: 16ch;
-    font-size: clamp(1.55rem, 7.2vw, 1.95rem) !important;
+    max-width: 18ch;
+    font-size: clamp(1.45rem, 6.6vw, 1.85rem) !important;
+    line-height: 1.14 !important;
     text-shadow: 0 1px 12px rgba(0,0,0,0.18);
   }
   .hero-type.in-hero .hero-accent {
@@ -1676,11 +1691,89 @@ st.markdown(
   }
   .hero-type.in-hero .hero-sub {
     color: rgba(204, 251, 241, 0.9) !important;
-    font-size: 0.86rem;
+    font-size: 0.82rem;
     font-weight: 550;
+    max-width: 34ch;
   }
   .hero-type.in-hero .cursor {
     background: #5EEAD4;
+  }
+  /* Slim KR / CN / AU customs status — sits in the hero foot */
+  .vm-customs-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 0.28rem;
+    width: 100%;
+    margin-top: 0.35rem;
+    padding-top: 0.45rem;
+    border-top: 1px solid rgba(153, 246, 228, 0.28);
+  }
+  .vm-customs-hint {
+    margin: 0;
+    font-family: var(--font-ui) !important;
+    font-size: 0.62rem;
+    font-weight: 650;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: rgba(204, 251, 241, 0.72);
+  }
+  .vm-customs-chips {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.32rem;
+    width: 100%;
+  }
+  .vm-customs-chip {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.12rem;
+    min-height: 2.35rem;
+    padding: 0.32rem 0.4rem;
+    border-radius: 10px;
+    background: rgba(240, 253, 250, 0.1);
+    border: 1px solid rgba(153, 246, 228, 0.28);
+    box-sizing: border-box;
+  }
+  .vm-customs-chip.on {
+    background: rgba(240, 253, 250, 0.2);
+    border-color: rgba(94, 234, 212, 0.7);
+    box-shadow: 0 0 0 1px rgba(94, 234, 212, 0.25);
+  }
+  .vm-customs-chip .chip-k {
+    font-family: var(--font-ui) !important;
+    font-size: 0.58rem;
+    font-weight: 750;
+    letter-spacing: 0.04em;
+    color: rgba(167, 243, 208, 0.9);
+    line-height: 1;
+  }
+  .vm-customs-chip .chip-v {
+    font-family: var(--font-display) !important;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #F0FDFA;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+  .vm-customs-chip .chip-meter {
+    display: block;
+    width: 100%;
+    height: 3px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.22);
+    overflow: hidden;
+  }
+  .vm-customs-chip .chip-meter > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #5EEAD4, #99F6E4);
   }
   .hero-type h1 {
     margin: 0 !important;
@@ -1779,7 +1872,7 @@ st.markdown(
   .choice-hint {
     color: var(--muted);
     font-size: 0.72rem;
-    margin: 0.35rem 0 0.45rem;
+    margin: 0.15rem 0 0.4rem;
     font-weight: 500;
     letter-spacing: 0;
     line-height: 1.35;
@@ -1796,9 +1889,10 @@ st.markdown(
   div[data-testid="stHorizontalBlock"]:has(.sym-hit) {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 0.5rem !important;
+    gap: 0.45rem !important;
     flex-wrap: nowrap !important;
     align-items: stretch !important;
+    margin-bottom: 0.15rem !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.sym-hit) > div[data-testid="stColumn"] {
     width: auto !important;
@@ -1806,7 +1900,7 @@ st.markdown(
     max-width: none !important;
     flex: none !important;
     height: auto !important;
-    min-height: 104px !important;
+    min-height: 0 !important;
     align-self: stretch !important;
     display: flex !important;
     flex-direction: column !important;
@@ -1815,7 +1909,7 @@ st.markdown(
   div[data-testid="stColumn"]:has(.sym-hit) > div[data-testid="stVerticalBlock"] {
     flex: 1 1 auto !important;
     height: 100% !important;
-    min-height: 104px !important;
+    min-height: 0 !important;
   }
   div[data-testid="stColumn"]:has(.sym-hit) [data-testid="stButton"],
   div[data-testid="stColumn"]:has(.sym-hit) [data-testid="stButton"] > div {
@@ -1826,25 +1920,42 @@ st.markdown(
   div[data-testid="stColumn"]:has(.sym-hit) button[data-testid="stBaseButton-secondary"],
   div[data-testid="stColumn"]:has(.sym-hit) button[data-testid="stBaseButton-primary"] {
     width: 100% !important;
-    min-height: 104px !important;
+    min-height: 88px !important;
+    max-height: none !important;
     height: 100% !important;
-    white-space: normal !important;
+    white-space: pre-line !important;
     text-align: left !important;
     align-items: flex-start !important;
-    justify-content: flex-start !important;
-    border-radius: 16px !important;
-    padding: 0.85rem 0.9rem !important;
+    justify-content: center !important;
+    border-radius: 15px !important;
+    padding: 0.7rem 0.72rem !important;
     font-family: var(--font-display) !important;
-    font-size: clamp(0.82rem, 2.5vw, 0.95rem) !important;
+    font-size: clamp(0.78rem, 2.35vw, 0.9rem) !important;
     font-weight: 750 !important;
-    line-height: 1.35 !important;
-    letter-spacing: -0.015em !important;
-    overflow: hidden !important;
+    line-height: 1.28 !important;
+    letter-spacing: -0.02em !important;
+    overflow: visible !important;
     text-overflow: clip !important;
     word-break: keep-all !important;
-    overflow-wrap: anywhere !important;
-    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.045) !important;
+    overflow-wrap: break-word !important;
+    hyphens: manual !important;
+    box-shadow: 0 5px 14px rgba(15, 23, 42, 0.04) !important;
     transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease !important;
+  }
+  /* Kill Streamlit's default single-line ellipsis inside symptom buttons. */
+  div[data-testid="stColumn"]:has(.sym-hit) button p,
+  div[data-testid="stColumn"]:has(.sym-hit) button span,
+  div[data-testid="stColumn"]:has(.sym-hit) button div,
+  div[data-testid="stColumn"]:has(.sym-hit) button [data-testid="stMarkdownContainer"],
+  div[data-testid="stColumn"]:has(.sym-hit) button [data-testid="stMarkdownContainer"] p {
+    white-space: pre-line !important;
+    text-overflow: clip !important;
+    overflow: visible !important;
+    overflow-wrap: break-word !important;
+    word-break: keep-all !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    line-height: 1.28 !important;
   }
   div[data-testid="stColumn"]:has(.sym-hit) button[data-testid="stBaseButton-secondary"],
   div[data-testid="stColumn"]:has(.sym-hit) button[kind="secondary"] {
@@ -1859,7 +1970,7 @@ st.markdown(
     border: 1.5px solid #14B8A6 !important;
     box-shadow:
       0 0 0 1px #14B8A6,
-      0 10px 22px rgba(20, 184, 166, 0.16) !important;
+      0 8px 18px rgba(20, 184, 166, 0.14) !important;
     transform: translateY(-1px);
   }
   /* Equal-height 2-up deal / solution cards on all breakpoints */
@@ -2719,20 +2830,22 @@ st.markdown(
       width: calc(100% + 1.4rem);
       max-width: calc(100% + 1.4rem);
       box-sizing: border-box;
-      padding: 0.55rem 0.85rem 0.35rem;
+      padding: 0.5rem 0.85rem 0.3rem;
     }
     .vm-header.home {
-      padding-bottom: 0.15rem;
+      padding: 0.55rem 0.85rem 0.05rem !important;
+      margin-bottom: 0 !important;
+      box-shadow: none !important;
     }
     .vm-header.compact { padding: 0.45rem 0.85rem 0.45rem; }
     .vm-tagline {
-      font-size: 0.72rem !important;
+      font-size: 0.7rem !important;
       max-width: 100%;
-      line-height: 1.3 !important;
+      line-height: 1.28 !important;
     }
     .vm-logo {
-      width: 34px !important;
-      height: 34px !important;
+      width: 32px !important;
+      height: 32px !important;
     }
     .hero-type.in-hero {
       margin-left: -0.7rem;
@@ -2740,25 +2853,33 @@ st.markdown(
       width: calc(100% + 1.4rem);
       max-width: calc(100% + 1.4rem);
       box-sizing: border-box;
-      padding: 0 0.85rem 0.65rem;
-      margin-bottom: 0.3rem;
-      border-radius: 0 0 18px 18px;
+      padding: 0.05rem 0.85rem 0.6rem;
+      margin-top: 0 !important;
+      margin-bottom: 0.45rem;
+      border-radius: 0 0 20px 20px;
     }
+    .vm-customs-rail { margin-top: 0.28rem; padding-top: 0.38rem; }
+    .vm-customs-chip {
+      min-height: 2.2rem;
+      padding: 0.28rem 0.35rem;
+      border-radius: 9px;
+    }
+    .vm-customs-chip .chip-v { font-size: 0.68rem; }
     .vm-name,
     h1.vm-name,
     span.vm-name {
-      font-size: clamp(1.35rem, 6.5vw, 1.7rem) !important;
+      font-size: clamp(1.3rem, 6.2vw, 1.6rem) !important;
       white-space: nowrap !important;
       overflow-wrap: normal !important;
       word-break: keep-all !important;
     }
     .hero-type.in-hero h1 {
-      font-size: clamp(1.25rem, 6.2vw, 1.55rem) !important;
-      line-height: 1.15 !important;
+      font-size: clamp(1.22rem, 5.8vw, 1.48rem) !important;
+      line-height: 1.14 !important;
       max-width: 100%;
     }
     .hero-type.in-hero .hero-sub {
-      font-size: 0.8rem !important;
+      font-size: 0.76rem !important;
       max-width: 100%;
     }
     .hero-type h1 {
@@ -2787,22 +2908,41 @@ st.markdown(
       height: 1.75rem !important;
     }
     div[data-testid="stHorizontalBlock"]:has(.sym-hit) {
-      gap: 0.42rem !important;
+      gap: 0.4rem !important;
     }
-    div[data-testid="stHorizontalBlock"]:has(.sym-hit) > div[data-testid="stColumn"] {
-      min-height: 96px !important;
-    }
+    div[data-testid="stHorizontalBlock"]:has(.sym-hit) > div[data-testid="stColumn"],
     div[data-testid="stColumn"]:has(.sym-hit) > div[data-testid="stVerticalBlock"] {
-      min-height: 96px !important;
+      min-height: 0 !important;
     }
     div[data-testid="stColumn"]:has(.sym-hit) button,
     div[data-testid="stColumn"]:has(.sym-hit) button[data-testid="stBaseButton-secondary"],
     div[data-testid="stColumn"]:has(.sym-hit) button[data-testid="stBaseButton-primary"] {
-      min-height: 96px !important;
+      min-height: 84px !important;
       border-radius: 14px !important;
-      padding: 0.7rem 0.75rem !important;
-      font-size: 0.82rem !important;
-      line-height: 1.3 !important;
+      padding: 0.62rem 0.65rem !important;
+      font-size: 0.78rem !important;
+      line-height: 1.26 !important;
+      white-space: pre-line !important;
+      text-overflow: clip !important;
+      overflow: visible !important;
+    }
+    div[data-testid="stColumn"]:has(.sym-hit) button p,
+    div[data-testid="stColumn"]:has(.sym-hit) button span,
+    div[data-testid="stColumn"]:has(.sym-hit) button [data-testid="stMarkdownContainer"] p {
+      white-space: pre-line !important;
+      text-overflow: clip !important;
+      overflow: visible !important;
+    }
+    /* Keep bottom dock teal/white identical on phones. */
+    div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) {
+      background: linear-gradient(180deg, #F0FDFA 0%, #FFFFFF 55%) !important;
+      border-top: 1px solid #99F6E4 !important;
+      box-shadow: 0 -8px 24px rgba(15, 118, 110, 0.12) !important;
+      padding: 0.35rem 0.4rem calc(0.4rem + env(safe-area-inset-bottom, 0px)) !important;
+    }
+    .vm-nav-face { min-height: 56px; }
+    div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) .stButton > button {
+      min-height: 56px !important;
     }
     .deal-price { font-size: 1.4rem !important; }
     .deal-why { font-size: 13px !important; }
@@ -2834,6 +2974,27 @@ st.markdown(
       min-height: 46px !important;
       white-space: normal !important;
       border-radius: 14px !important;
+    }
+    /* Re-assert symptom tiles after the generic mobile button rule. */
+    div[data-testid="stColumn"]:has(.sym-hit) button,
+    div[data-testid="stColumn"]:has(.sym-hit) button[data-testid="stBaseButton-secondary"],
+    div[data-testid="stColumn"]:has(.sym-hit) button[data-testid="stBaseButton-primary"] {
+      min-height: 84px !important;
+      padding: 0.62rem 0.65rem !important;
+      font-size: 0.78rem !important;
+      line-height: 1.26 !important;
+      white-space: pre-line !important;
+      text-overflow: clip !important;
+      overflow: visible !important;
+      border-radius: 14px !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) .stButton > button {
+      min-height: 56px !important;
+      padding: 0 !important;
+      opacity: 0.01 !important;
+      background: transparent !important;
+      border: none !important;
+      color: transparent !important;
     }
     /* Misc 2-col → 1-col on phones; keep symptoms + deals + dock as 2-up */
     div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(2):last-child):not(:has(.vm-bottom-nav)):not(:has(.vm-bottom-sheet)):not(:has(.vm-deal-cta-row)):not(:has(.sym-hit)):not(:has(.deal-card)):not(:has(.solution-card)):not(:has(.duty-dest-marker)),
@@ -3152,6 +3313,12 @@ def render_brand_header() -> None:
     step = int(st.session_state.get("flow_step") or 1)
     home = nav_root == "symptoms" and step <= 1
     shell = "vm-header home" if home else "vm-header compact"
+    # Home: brand wordmark only — question + customs rail continue the green band.
+    tagline = (
+        ""
+        if home
+        else f'<p class="vm-tagline">{esc(t("tagline", lang))}</p>'
+    )
     st.markdown(
         (
             f'<div class="{shell}" style="--hero-pattern:url(\'{_HERO_PATTERN_SVG}\')">'
@@ -3160,7 +3327,7 @@ def render_brand_header() -> None:
             '<span class="vm-name">VitaMatch</span>'
             '<span class="vm-au">AU</span>'
             "</div>"
-            f'<p class="vm-tagline">{esc(t("tagline", lang))}</p>'
+            f"{tagline}"
             "</div>"
         ),
         unsafe_allow_html=True,
@@ -3610,6 +3777,68 @@ def _accent_hero_text(text: str, accent: str) -> str:
     )
 
 
+def customs_home_rail_html(lang: str | None = None) -> str:
+    """Slim KR / CN / AU customs status chips for the home hero foot."""
+    lang = lang or current_lang()
+    dest = current_destination()
+    basket = st.session_state.get("duty_free_basket") or []
+    if not isinstance(basket, list):
+        basket = []
+    used, _left = duty_free_totals(basket)
+    gauge = cn_customs_gauge(basket)
+    kr_pct = max(0, min(100, int(round(100 * min(used, 6) / 6)))) if used else 0
+    cn_pct = int(gauge.get("pct") or 0)
+    au_total = basket_aud_total(basket)
+    chips = (
+        (
+            DEST_KR,
+            "KR",
+            t("home_customs_kr", lang).format(used=used),
+            kr_pct,
+        ),
+        (
+            DEST_CN,
+            "CN",
+            t("home_customs_cn", lang).format(used_rmb=gauge["used_rmb"]),
+            cn_pct,
+        ),
+        (
+            DEST_AU,
+            "AU",
+            (
+                t("home_customs_au", lang)
+                if au_total <= 0
+                else f"AU A${au_total:.0f}"
+            ),
+            0,
+        ),
+    )
+    parts = [
+        '<div class="vm-customs-rail">',
+        f'<p class="vm-customs-hint">{esc(t("home_customs_hint", lang))}</p>',
+        '<div class="vm-customs-chips">',
+    ]
+    for code, key, value, pct in chips:
+        on = " on" if dest == code else ""
+        meter = ""
+        if code != DEST_AU:
+            meter = (
+                f'<span class="chip-meter" aria-hidden="true">'
+                f'<span style="width:{pct}%;"></span></span>'
+            )
+        # Escape $ for Streamlit KaTeX (A$… → A&#36;…).
+        value_html = esc(str(value)).replace("$", "&#36;")
+        parts.append(
+            f'<div class="vm-customs-chip{on}">'
+            f'<span class="chip-k">{esc(key)}</span>'
+            f'<span class="chip-v">{value_html}</span>'
+            f"{meter}"
+            "</div>"
+        )
+    parts.extend(["</div></div>"])
+    return "".join(parts)
+
+
 def hero_html(
     text: str,
     show_cursor: bool = False,
@@ -3618,15 +3847,19 @@ def hero_html(
     subtitle: str = "",
     show_subtitle: bool = False,
     in_hero: bool = False,
+    customs_rail: bool = False,
 ) -> str:
     body = _accent_hero_text(text, accent).replace("\n", "<br/>")
     cursor = '<span class="cursor"></span>' if show_cursor else ""
     sub = ""
     if show_subtitle and subtitle:
         sub = f'<p class="hero-sub">{esc(subtitle)}</p>'
+    rail = ""
+    if in_hero and customs_rail and show_subtitle:
+        rail = customs_home_rail_html()
     cls = "hero-type in-hero" if in_hero else "hero-type"
     style = f' style="--hero-pattern:url(\'{_HERO_PATTERN_SVG}\')"' if in_hero else ""
-    return f'<div class="{cls}"{style}><h1>{body}{cursor}</h1>{sub}</div>'
+    return f'<div class="{cls}"{style}><h1>{body}{cursor}</h1>{sub}{rail}</div>'
 
 
 def type_bot_message(key: str, text: str, *, chars_per_tick: int = 4, delay: float = 0.012) -> None:
@@ -3655,6 +3888,7 @@ def type_hero_message(
     chars_per_tick: int = 1,
     delay: float = 0.03,
     in_hero: bool = False,
+    customs_rail: bool = False,
 ) -> None:
     """Large Cal-AI-style typewriter for the Step 1 hero question."""
     typed: set = st.session_state.typed_keys
@@ -3667,6 +3901,7 @@ def type_hero_message(
                 subtitle=subtitle,
                 show_subtitle=True,
                 in_hero=in_hero,
+                customs_rail=customs_rail,
             ),
             unsafe_allow_html=True,
         )
@@ -3681,6 +3916,7 @@ def type_hero_message(
                 accent=accent,
                 subtitle=subtitle,
                 in_hero=in_hero,
+                customs_rail=False,
             ),
             unsafe_allow_html=True,
         )
@@ -3692,6 +3928,7 @@ def type_hero_message(
             subtitle=subtitle,
             show_subtitle=True,
             in_hero=in_hero,
+            customs_rail=customs_rail,
         ),
         unsafe_allow_html=True,
     )
@@ -3897,8 +4134,9 @@ def render_choice_grid() -> None:
             with col:
                 # Hidden marker so CSS can style this column's button as the card.
                 st.markdown('<div class="sym-hit"></div>', unsafe_allow_html=True)
+                # Icon on its own line → title wraps cleanly (no mid-word …).
                 mark = "✓ " if is_on else ""
-                label = f"{mark}{item['icon']}  {item['title']}"
+                label = f"{mark}{item['icon']}\n{item['title']}"
                 if st.button(
                     label,
                     key=f"opt_{item['id']}",
@@ -3912,11 +4150,12 @@ def render_choice_grid() -> None:
 def render_symptom_step() -> None:
     lang = current_lang()
     type_hero_message(
-        f"step1_hero_v7_{lang}",
+        f"step1_hero_v8_{lang}",
         t("step1_question", lang),
         accent=t("step1_accent", lang),
         subtitle=t("step1_sub", lang),
         in_hero=True,
+        customs_rail=True,
     )
     st.markdown(
         f'<p class="choice-hint">{esc(t("choice_hint", lang))}</p>',

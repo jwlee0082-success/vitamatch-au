@@ -16,6 +16,26 @@ UI: dict[str, dict[str, str]] = {
      'en': 'Match smarter. Pay less in AU.',
      'ko': '맞춤 추천 · 호주 최저가',
  },
+ 'home_customs_kr': {
+     'zh': 'KR {used}/6瓶',
+     'en': 'KR {used}/6',
+     'ko': 'KR {used}/6병',
+ },
+ 'home_customs_cn': {
+     'zh': 'CN ¥{used_rmb:,.0f}',
+     'en': 'CN ¥{used_rmb:,.0f}',
+     'ko': 'CN ¥{used_rmb:,.0f}',
+ },
+ 'home_customs_au': {
+     'zh': 'AU 本地',
+     'en': 'AU Local',
+     'ko': 'AU 현지',
+ },
+ 'home_customs_hint': {
+     'zh': '通关参考',
+     'en': 'Customs guide',
+     'ko': '통관 참고',
+ },
  'symptom_feedback_tiredness': {
      'zh': '能量点 → 先看 B12、铁、辅酶 Q10。',
      'en': 'Energy cue → B12, Iron, CoQ10 often come first.',
@@ -845,21 +865,21 @@ UI: dict[str, dict[str, str]] = {
 }
 
 SYMPTOM_I18N: dict[str, dict[str, dict[str, str]]] = {'tiredness': {'tag': {'zh': '精力', 'en': 'Energy', 'ko': '에너지'},
-               'title': {'zh': '疲劳 & 精力不足', 'en': 'Tired & Low Energy', 'ko': '피로 & 기운 없음'}},
+               'title': {'zh': '疲劳 & 没劲', 'en': 'Tired & Low Energy', 'ko': '피로·기운 없음'}},
  'energy': {'tag': {'zh': '精力', 'en': 'Energy', 'ko': '에너지'},
-            'title': {'zh': '疲劳 & 精力不足', 'en': 'Tired & Low Energy', 'ko': '피로 & 기운 없음'}},
+            'title': {'zh': '疲劳 & 没劲', 'en': 'Tired & Low Energy', 'ko': '피로·기운 없음'}},
  'immunity': {'tag': {'zh': '免疫', 'en': 'Immunity', 'ko': '면역'},
-              'title': {'zh': '免疫力低 & 易感冒',
-                        'en': 'Low Immunity & Frequent Colds',
-                        'ko': '면역력 저하 & 잦은 감기'}},
+              'title': {'zh': '免疫低 & 易感冒',
+                        'en': 'Low Immunity & Colds',
+                        'ko': '면역 저하·잦은 감기'}},
  'bone_joint': {'tag': {'zh': '骨骼关节', 'en': 'Mobility', 'ko': '관절·뼈'},
-                'title': {'zh': '关节、骨骼 & 肌肉酸痛',
-                          'en': 'Joint, Bone & Muscle Aches',
-                          'ko': '관절·뼈 & 근육통'}},
+                'title': {'zh': '关节 & 肌肉酸痛',
+                          'en': 'Joint & Muscle Aches',
+                          'ko': '관절·근육통'}},
  'sleep_stress': {'tag': {'zh': '休息', 'en': 'Rest', 'ko': '휴식'},
-                  'title': {'zh': '睡眠差 & 压力大', 'en': 'Poor Sleep & Stress', 'ko': '수면 부족 & 스트레스'}},
+                  'title': {'zh': '睡眠差 & 压力', 'en': 'Poor Sleep & Stress', 'ko': '수면·스트레스'}},
  'focus': {'tag': {'zh': '专注', 'en': 'Focus', 'ko': '집중'},
-           'title': {'zh': '脑雾 & 注意力差', 'en': 'Brain Fog & Low Focus', 'ko': '브레인 포그 & 집중력 저하'}}}
+           'title': {'zh': '脑雾 & 不专注', 'en': 'Brain Fog & Focus', 'ko': '브레인 포그·집중'}}}
 
 NUTRIENT_I18N: dict[str, dict[str, dict[str, str]]] = {
  'Vitamin B12': {
