@@ -728,41 +728,44 @@ st.markdown(
     flex-direction: row !important;
     flex-wrap: nowrap !important;
     align-items: center !important;
+    justify-content: space-between !important;
     gap: 0.55rem !important;
     margin: 0.2rem 0 0.65rem !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) > div[data-testid="stColumn"] {
     width: auto !important;
-    flex: 1 1 0 !important;
+    flex: 0 1 auto !important;
     min-width: 0 !important;
-    max-width: none !important;
+    max-width: calc(50% - 0.3rem) !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"] {
-    width: 100% !important;
+    width: auto !important;
+    max-width: 100% !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"] > div {
-    width: 100% !important;
-    display: flex !important;
+    width: auto !important;
+    max-width: 100% !important;
+    display: inline-flex !important;
     flex-wrap: nowrap !important;
     align-items: stretch !important;
-    gap: 0.18rem !important;
-    padding: 0.2rem !important;
+    gap: 0.15rem !important;
+    padding: 0.18rem !important;
     background: rgba(255,255,255,0.94) !important;
     border: 1px solid #E2E8F0 !important;
     border-radius: 999px !important;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"] button {
-    flex: 1 1 0 !important;
+    flex: 0 1 auto !important;
     min-width: 0 !important;
-    height: 2.15rem !important;
-    min-height: 2.15rem !important;
-    padding: 0 0.5rem !important;
+    height: 2.05rem !important;
+    min-height: 2.05rem !important;
+    padding: 0 0.65rem !important;
     border-radius: 999px !important;
     border: 1px solid transparent !important;
     box-shadow: none !important;
     font-family: var(--font-ui) !important;
-    font-size: 0.78rem !important;
+    font-size: 0.74rem !important;
     font-weight: 650 !important;
     letter-spacing: 0 !important;
     line-height: 1.25 !important;
@@ -785,13 +788,17 @@ st.markdown(
     box-shadow: 0 3px 8px rgba(13, 148, 136, 0.2) !important;
     font-weight: 750 !important;
   }
-  @media (max-width: 420px) {
-    div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) {
-      flex-wrap: wrap !important;
-      gap: 0.4rem !important;
-    }
+  @media (max-width: 520px) {
     div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) > div[data-testid="stColumn"] {
-      flex: 1 1 100% !important;
+      flex: 1 1 auto !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"],
+    div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"] > div {
+      width: 100% !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"] button {
+      flex: 1 1 0 !important;
+      padding: 0 0.45rem !important;
     }
   }
 
@@ -2188,7 +2195,7 @@ def render_brand_header() -> None:
     if st.session_state.get("mode_seg") == "checkup":
         st.session_state.mode_seg = "guide"
 
-    lang_col, mode_col = st.columns([1.45, 1], gap="small")
+    lang_col, mode_col = st.columns([1.2, 1], gap="small")
     with lang_col:
         # Marker must live inside the columns block so CSS :has() can target the row.
         st.markdown('<div class="vm-top-controls"></div>', unsafe_allow_html=True)
