@@ -1127,9 +1127,14 @@ st.markdown(
   .guide-card p {
     margin: 0;
     color: #334155;
-    font-size: 0.88rem;
-    line-height: 1.45;
+    font-size: 0.84rem;
+    line-height: 1.35;
     font-weight: 500;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
   }
   .scan-info-card {
     display: grid;
@@ -1199,27 +1204,32 @@ st.markdown(
   .ai-report {
     background: linear-gradient(160deg, #ECFDF5 0%, #FFFFFF 38%, #EEF2FF 100%);
     border: 1.5px solid #6EE7B7;
-    border-radius: 20px;
-    padding: 1.15rem 1.2rem 1.25rem;
-    margin: 0.75rem 0 1.1rem;
-    box-shadow: 0 10px 28px rgba(15, 118, 110, 0.08);
+    border-radius: 18px;
+    padding: 0.95rem 1rem 1rem;
+    margin: 0.65rem 0 0.85rem;
+    box-shadow: 0 8px 22px rgba(15, 118, 110, 0.07);
   }
   .ai-report h3 {
-    margin: 0 0 0.55rem;
+    margin: 0 0 0.4rem;
     font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 1.14rem;
+    font-size: 1.05rem;
     font-weight: 800;
     letter-spacing: 0;
     color: #065F46;
   }
   .ai-verdict {
-    margin: 0 0 0.85rem;
+    margin: 0 0 0.65rem;
     font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 1.02rem;
-    font-weight: 800;
-    line-height: 1.45;
+    font-size: 0.95rem;
+    font-weight: 750;
+    line-height: 1.4;
     letter-spacing: 0;
     color: #064E3B;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
   }
   .ai-badge-row {
     display: flex;
@@ -1267,23 +1277,28 @@ st.markdown(
     border-color: #92400E;
   }
   .ai-section {
-    margin: 0.95rem 0 0;
-    padding: 0.95rem 0 0;
-    border-top: 1px solid #D1D5DB;
+    margin: 0.75rem 0 0;
+    padding: 0.75rem 0 0;
+    border-top: 1px solid #E5E7EB;
   }
   .ai-section h4 {
-    margin: 0 0 0.45rem;
+    margin: 0 0 0.35rem;
     font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 1rem;
+    font-size: 0.92rem;
     font-weight: 800;
     color: #111827;
   }
   .ai-section p, .ai-section .ai-muted {
-    margin: 0 0 0.55rem;
-    color: #4B5563;
-    font-size: 0.8rem; /* helper / muted */
-    line-height: 1.5;
+    margin: 0 0 0.4rem;
+    color: #64748B;
+    font-size: 0.78rem;
+    line-height: 1.4;
     font-weight: 450;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
   }
   .smart-save-grid {
     display: grid;
@@ -1356,13 +1371,13 @@ st.markdown(
   .dose-row {
     display: grid;
     grid-template-columns: 7.5rem minmax(0, 1fr);
-    gap: 0.65rem;
+    gap: 0.55rem;
     align-items: start;
     background: #FFFFFF;
     border: 1px solid #D1D5DB;
     border-left: 4px solid #0F766E;
     border-radius: 12px;
-    padding: 0.7rem 0.8rem;
+    padding: 0.55rem 0.7rem;
   }
   @media (max-width: 560px) {
     .dose-row { grid-template-columns: 1fr; gap: 0.25rem; }
@@ -1380,9 +1395,14 @@ st.markdown(
   .dose-row .dose-body {
     margin: 0;
     color: #1F2937;
-    font-size: 0.9rem;
-    line-height: 1.5;
+    font-size: 0.86rem;
+    line-height: 1.4;
     font-weight: 500;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
   }
   /* Slimmer secondary CTAs under each Smart Save column */
   div[data-testid="stHorizontalBlock"]:has(.smart-save-card) button {
@@ -1810,128 +1830,83 @@ st.markdown(
     letter-spacing: 0;
     line-height: 1.35;
   }
-  /* Full visual card — Streamlit button sits as a transparent hit target on top. */
-  .sym-tile {
-    background: #FFFFFF;
-    border: 1px solid rgba(15, 23, 42, 0.07);
-    border-radius: 16px;
-    padding: 0.7rem 0.72rem 0.65rem;
-    min-height: 118px;
-    height: 100%;
-    box-sizing: border-box;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 0.35rem;
-    transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
-    pointer-events: none;
-    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.045);
-    overflow: hidden;
+  /* Single-box symptom cards: the Streamlit button IS the card (no overlay layer). */
+  .sym-hit { display: none !important; }
+  div[data-testid="stElementContainer"]:has(.sym-hit) {
+    display: none !important;
+    height: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
   }
-  .sym-tile.on {
-    background: linear-gradient(165deg, #ECFDF5 0%, #FFFFFF 55%);
-    border-color: #14B8A6;
-    box-shadow:
-      0 0 0 1.5px #14B8A6,
-      0 10px 24px rgba(20, 184, 166, 0.18);
-    transform: translateY(-1px);
-  }
-  .sym-tile-top {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    margin-bottom: 0;
-    min-height: 1.7rem;
-  }
-  .sym-ico-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.7rem;
-    height: 1.7rem;
-    border-radius: 10px;
-    background: #F1F5F9;
-    border: 1px solid #E2E8F0;
-    font-size: 0.95rem;
-    line-height: 1;
-    flex-shrink: 0;
-  }
-  .sym-tile.on .sym-ico-badge {
-    background: #CCFBF1;
-    border-color: #99F6E4;
-  }
-  .tile-icon {
-    color: #0F766E;
-    flex-shrink: 0;
-  }
-  .choice-tag {
-    font-size: 0.6rem;
-    font-weight: 750;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: #94A3B8;
-    white-space: nowrap;
-  }
-  .sym-tile.on .choice-tag { color: #0F766E; }
-  .sym-tile-title {
-    margin: 0;
-    flex: 1 1 auto;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
-    font-family: var(--font-display) !important;
-    font-size: clamp(0.8rem, 2.6vw, 0.92rem);
-    font-weight: 750;
-    letter-spacing: -0.015em;
-    line-height: 1.28;
-    color: #0B1220;
-    overflow-wrap: anywhere;
-    word-break: keep-all;
-    min-height: 2.5em;
-  }
-  .sym-tile.on .sym-tile-title { color: #065F46; }
-  .sym-tile-check {
-    display: block;
-    visibility: hidden;
-    margin-top: 0;
-    min-height: 1rem;
-    height: 1rem;
-    font-size: 0.62rem;
-    font-weight: 800;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: #0F766E;
-    flex-shrink: 0;
-  }
-  .sym-tile.on .sym-tile-check { visibility: visible; }
-
-  /* Symptom tiles stay equal 2-up grid on phones and desktop. */
-  div[data-testid="stHorizontalBlock"]:has(.sym-tile) {
+  div[data-testid="stHorizontalBlock"]:has(.sym-hit) {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 0.5rem !important;
     flex-wrap: nowrap !important;
     align-items: stretch !important;
   }
-  div[data-testid="stHorizontalBlock"]:has(.sym-tile) > div[data-testid="stColumn"] {
+  div[data-testid="stHorizontalBlock"]:has(.sym-hit) > div[data-testid="stColumn"] {
     width: auto !important;
     min-width: 0 !important;
     max-width: none !important;
     flex: none !important;
     height: auto !important;
-    min-height: 118px !important;
+    min-height: 104px !important;
     align-self: stretch !important;
     display: flex !important;
     flex-direction: column !important;
+    margin-bottom: 0 !important;
   }
-  div[data-testid="stColumn"]:has(.sym-tile) > div[data-testid="stVerticalBlock"] {
-    position: relative !important;
+  div[data-testid="stColumn"]:has(.sym-hit) > div[data-testid="stVerticalBlock"] {
     flex: 1 1 auto !important;
     height: 100% !important;
-    min-height: 118px !important;
-    isolation: isolate;
+    min-height: 104px !important;
+  }
+  div[data-testid="stColumn"]:has(.sym-hit) [data-testid="stButton"],
+  div[data-testid="stColumn"]:has(.sym-hit) [data-testid="stButton"] > div {
+    height: 100% !important;
+    width: 100% !important;
+  }
+  div[data-testid="stColumn"]:has(.sym-hit) button,
+  div[data-testid="stColumn"]:has(.sym-hit) button[data-testid="stBaseButton-secondary"],
+  div[data-testid="stColumn"]:has(.sym-hit) button[data-testid="stBaseButton-primary"] {
+    width: 100% !important;
+    min-height: 104px !important;
+    height: 100% !important;
+    white-space: normal !important;
+    text-align: left !important;
+    align-items: flex-start !important;
+    justify-content: flex-start !important;
+    border-radius: 16px !important;
+    padding: 0.85rem 0.9rem !important;
+    font-family: var(--font-display) !important;
+    font-size: clamp(0.82rem, 2.5vw, 0.95rem) !important;
+    font-weight: 750 !important;
+    line-height: 1.35 !important;
+    letter-spacing: -0.015em !important;
+    overflow: hidden !important;
+    text-overflow: clip !important;
+    word-break: keep-all !important;
+    overflow-wrap: anywhere !important;
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.045) !important;
+    transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease !important;
+  }
+  div[data-testid="stColumn"]:has(.sym-hit) button[data-testid="stBaseButton-secondary"],
+  div[data-testid="stColumn"]:has(.sym-hit) button[kind="secondary"] {
+    background: #FFFFFF !important;
+    color: #0B1220 !important;
+    border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  }
+  div[data-testid="stColumn"]:has(.sym-hit) button[data-testid="stBaseButton-primary"],
+  div[data-testid="stColumn"]:has(.sym-hit) button[kind="primary"] {
+    background: linear-gradient(165deg, #ECFDF5 0%, #FFFFFF 58%) !important;
+    color: #065F46 !important;
+    border: 1.5px solid #14B8A6 !important;
+    box-shadow:
+      0 0 0 1px #14B8A6,
+      0 10px 22px rgba(20, 184, 166, 0.16) !important;
+    transform: translateY(-1px);
   }
   /* Equal-height 2-up deal / solution cards on all breakpoints */
   div[data-testid="stHorizontalBlock"]:has(.solution-card),
@@ -1962,71 +1937,6 @@ st.markdown(
   }
   div[data-testid="stColumn"]:has(.deal-card) [data-testid="stMarkdownContainer"] > div {
     height: 100%;
-  }
-
-  /* Streamlit 1.67+: data-testid is stColumn / stElementContainer */
-  div[data-testid="stColumn"]:has(.sym-tile) {
-    position: relative !important;
-    margin-bottom: 0 !important;
-  }
-  div[data-testid="stColumn"] div[data-testid="stElementContainer"]:has(.sym-tile) {
-    margin-bottom: 0 !important;
-  }
-  /* Invisible hit-target button covering the whole card (keep tiny opacity for taps). */
-  div[data-testid="stColumn"]:has(.sym-tile)
-    div[data-testid="stVerticalBlock"]
-    > div[data-testid="stElementContainer"]:has(.sym-tile) {
-    position: relative !important;
-    z-index: 1 !important;
-    height: 100% !important;
-    margin: 0 !important;
-  }
-  div[data-testid="stColumn"]:has(.sym-tile)
-    div[data-testid="stVerticalBlock"]
-    > div[data-testid="stElementContainer"]:has(.sym-tile)
-    + div[data-testid="stElementContainer"] {
-    position: absolute !important;
-    inset: 0 !important;
-    z-index: 5 !important;
-    margin: 0 !important;
-    height: auto !important;
-    pointer-events: auto !important;
-  }
-  div[data-testid="stColumn"]:has(.sym-tile)
-    div[data-testid="stVerticalBlock"]
-    > div[data-testid="stElementContainer"]:has(.sym-tile)
-    + div[data-testid="stElementContainer"] [data-testid="stButton"],
-  div[data-testid="stColumn"]:has(.sym-tile)
-    div[data-testid="stVerticalBlock"]
-    > div[data-testid="stElementContainer"]:has(.sym-tile)
-    + div[data-testid="stElementContainer"] [data-testid="stButton"] > div {
-    height: 100% !important;
-    width: 100% !important;
-  }
-  div[data-testid="stColumn"]:has(.sym-tile)
-    div[data-testid="stVerticalBlock"]
-    > div[data-testid="stElementContainer"]:has(.sym-tile)
-    + div[data-testid="stElementContainer"] [data-testid="stButton"] > button,
-  div[data-testid="stColumn"]:has(.sym-tile)
-    div[data-testid="stVerticalBlock"]
-    > div[data-testid="stElementContainer"]:has(.sym-tile)
-    + div[data-testid="stElementContainer"] button[data-testid="stBaseButton-secondary"],
-  div[data-testid="stColumn"]:has(.sym-tile)
-    div[data-testid="stVerticalBlock"]
-    > div[data-testid="stElementContainer"]:has(.sym-tile)
-    + div[data-testid="stElementContainer"] button[data-testid="stBaseButton-primary"] {
-    opacity: 0.01 !important;
-    width: 100% !important;
-    height: 100% !important;
-    min-height: 118px !important;
-    border: none !important;
-    border-radius: 16px !important;
-    background: transparent !important;
-    box-shadow: none !important;
-    color: transparent !important;
-    cursor: pointer !important;
-    padding: 0 !important;
-    pointer-events: auto !important;
   }
   .selected-bar-wrap {
     margin: 0.85rem 0 0.35rem;
@@ -2494,19 +2404,29 @@ st.markdown(
   .checkup-hero {
     background: linear-gradient(145deg, #ECFDF5 0%, #F8FAFC 55%, #FFF7ED 100%);
     border: 1px solid #D1FAE5;
-    border-radius: 20px;
-    padding: 1.15rem 1.2rem 1.05rem;
-    margin: 0.35rem 0 0.85rem;
+    border-radius: 18px;
+    padding: 0.95rem 1rem 0.9rem;
+    margin: 0.35rem 0 0.7rem;
   }
   .checkup-hero h2 {
-    margin: 0 0 0.4rem;
+    margin: 0 0 0.3rem;
     font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 1.35rem;
+    font-size: 1.15rem;
     font-weight: 800;
     color: #065F46;
     letter-spacing: 0;
   }
-  .checkup-hero p { margin: 0; color: #374151; font-size: 0.92rem; line-height: 1.5; }
+  .checkup-hero p {
+    margin: 0;
+    color: #475569;
+    font-size: 0.84rem;
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
   .zero-badge-row {
     display: flex;
     flex-direction: column;
@@ -2532,33 +2452,43 @@ st.markdown(
   }
   .zero-badge-note {
     margin: 0;
-    max-width: 42ch;
+    max-width: 36ch;
     color: #64748B;
     font-family: var(--font-body) !important;
-    font-size: 0.81rem; /* ~13px */
+    font-size: 0.76rem;
     font-weight: 450;
-    line-height: 1.5;
+    line-height: 1.35;
     word-break: keep-all;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
   }
   .checkup-redflag {
     background: #FEF2F2;
     border: 1.5px solid #F87171;
-    border-left: 5px solid #DC2626;
-    border-radius: 14px;
-    padding: 0.85rem 1rem;
-    margin: 0.55rem 0;
+    border-left: 4px solid #DC2626;
+    border-radius: 12px;
+    padding: 0.65rem 0.8rem;
+    margin: 0.4rem 0;
     color: #7F1D1D;
-    font-size: 0.9rem;
+    font-size: 0.82rem;
     font-weight: 650;
-    line-height: 1.45;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
   }
   .checkup-finding {
     background: #FFFFFF;
     border: 1px solid #E5E7EB;
     border-left: 4px solid #0F766E;
     border-radius: 12px;
-    padding: 0.75rem 0.85rem;
-    margin: 0.4rem 0;
+    padding: 0.6rem 0.75rem;
+    margin: 0.35rem 0;
   }
   .checkup-finding .mk {
     font-size: 0.72rem;
@@ -2578,16 +2508,26 @@ st.markdown(
     font-weight: 800;
   }
   .checkup-finding .st.low, .checkup-finding .st.high { background: #FFF7ED; color: #9A3412; }
-  .checkup-finding p { margin: 0.35rem 0 0; color: #374151; font-size: 0.88rem; line-height: 1.45; }
+  .checkup-finding p {
+    margin: 0.25rem 0 0;
+    color: #475569;
+    font-size: 0.82rem;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
   .medical-disclaimer {
-    margin: 1.1rem 0 0.4rem;
-    padding: 0.85rem 0.95rem;
+    margin: 0.85rem 0 0.35rem;
+    padding: 0.7rem 0.8rem;
     background: #F9FAFB;
     border: 1px solid #E5E7EB;
     border-radius: 12px;
     color: #4B5563;
-    font-size: 0.78rem;
-    line-height: 1.5;
+    font-size: 0.76rem;
+    line-height: 1.4;
   }
   .medical-disclaimer strong {
     display: block;
@@ -2812,29 +2752,24 @@ st.markdown(
       min-height: 1.75rem !important;
       height: 1.75rem !important;
     }
-    .sym-tile {
-      min-height: 112px;
-      padding: 0.55rem 0.6rem 0.5rem;
-      border-radius: 14px;
-    }
-    div[data-testid="stHorizontalBlock"]:has(.sym-tile) {
+    div[data-testid="stHorizontalBlock"]:has(.sym-hit) {
       gap: 0.42rem !important;
     }
-    div[data-testid="stHorizontalBlock"]:has(.sym-tile) > div[data-testid="stColumn"] {
-      height: auto !important;
-      min-height: 112px !important;
+    div[data-testid="stHorizontalBlock"]:has(.sym-hit) > div[data-testid="stColumn"] {
+      min-height: 96px !important;
     }
-    div[data-testid="stColumn"]:has(.sym-tile) > div[data-testid="stVerticalBlock"] {
-      min-height: 112px !important;
+    div[data-testid="stColumn"]:has(.sym-hit) > div[data-testid="stVerticalBlock"] {
+      min-height: 96px !important;
     }
-    .sym-tile-title {
-      font-size: 0.78rem !important;
-      line-height: 1.25 !important;
-      word-break: keep-all !important;
-      overflow-wrap: anywhere !important;
-      min-height: 2.4em !important;
+    div[data-testid="stColumn"]:has(.sym-hit) button,
+    div[data-testid="stColumn"]:has(.sym-hit) button[data-testid="stBaseButton-secondary"],
+    div[data-testid="stColumn"]:has(.sym-hit) button[data-testid="stBaseButton-primary"] {
+      min-height: 96px !important;
+      border-radius: 14px !important;
+      padding: 0.7rem 0.75rem !important;
+      font-size: 0.82rem !important;
+      line-height: 1.3 !important;
     }
-    .sym-tile-check { font-size: 0.55rem; min-height: 0.85rem; height: 0.85rem; }
     .deal-price { font-size: 1.4rem !important; }
     .deal-why { font-size: 13px !important; }
     .deal-card,
@@ -2867,13 +2802,13 @@ st.markdown(
       border-radius: 14px !important;
     }
     /* Misc 2-col → 1-col on phones; keep symptoms + deals + dock as 2-up */
-    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(2):last-child):not(:has(.vm-bottom-nav)):not(:has(.vm-bottom-sheet)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)):not(:has(.deal-card)):not(:has(.solution-card)):not(:has(.duty-dest-marker)),
-    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child(2):last-child):not(:has(.vm-bottom-nav)):not(:has(.vm-bottom-sheet)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)):not(:has(.deal-card)):not(:has(.solution-card)):not(:has(.duty-dest-marker)) {
+    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(2):last-child):not(:has(.vm-bottom-nav)):not(:has(.vm-bottom-sheet)):not(:has(.vm-deal-cta-row)):not(:has(.sym-hit)):not(:has(.deal-card)):not(:has(.solution-card)):not(:has(.duty-dest-marker)),
+    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child(2):last-child):not(:has(.vm-bottom-nav)):not(:has(.vm-bottom-sheet)):not(:has(.vm-deal-cta-row)):not(:has(.sym-hit)):not(:has(.deal-card)):not(:has(.solution-card)):not(:has(.duty-dest-marker)) {
       flex-direction: column !important;
       gap: 0.85rem !important;
     }
-    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(2):last-child):not(:has(.vm-bottom-nav)):not(:has(.vm-bottom-sheet)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)):not(:has(.deal-card)):not(:has(.solution-card)):not(:has(.duty-dest-marker)) > div[data-testid="stColumn"],
-    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child(2):last-child):not(:has(.vm-bottom-nav)):not(:has(.vm-bottom-sheet)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)):not(:has(.deal-card)):not(:has(.solution-card)):not(:has(.duty-dest-marker)) > div[data-testid="column"] {
+    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(2):last-child):not(:has(.vm-bottom-nav)):not(:has(.vm-bottom-sheet)):not(:has(.vm-deal-cta-row)):not(:has(.sym-hit)):not(:has(.deal-card)):not(:has(.solution-card)):not(:has(.duty-dest-marker)) > div[data-testid="stColumn"],
+    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child(2):last-child):not(:has(.vm-bottom-nav)):not(:has(.vm-bottom-sheet)):not(:has(.vm-deal-cta-row)):not(:has(.sym-hit)):not(:has(.deal-card)):not(:has(.solution-card)):not(:has(.duty-dest-marker)) > div[data-testid="column"] {
       width: 100% !important;
       flex: 1 1 100% !important;
       min-width: 100% !important;
@@ -2914,6 +2849,17 @@ st.markdown(
 
 def esc(value: Any) -> str:
     return html.escape("" if value is None else str(value))
+
+
+def clip_copy(text: str | None, *, max_chars: int = 96) -> str:
+    """Keep mobile report / checkup copy to one short line (no word-doc walls)."""
+    blob = re.sub(r"\s+", " ", (text or "").strip())
+    if len(blob) <= max_chars:
+        return blob
+    cut = blob[: max(12, max_chars - 1)]
+    if " " in cut[24:]:
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip(".,;:·-–— ") + "…"
 
 
 def ensure_anon_session_id() -> str:
@@ -3898,7 +3844,7 @@ def _apply_pending_other_text_clear() -> None:
 
 
 def render_choice_grid() -> None:
-    """2×3 symptom grid: visual card + transparent whole-card hit target (no Select)."""
+    """2×3 symptom grid: one tappable card button per option (no duplicate overlay)."""
     lang = current_lang()
     options = [localize_symptom(s, lang) for s in SYMPTOMS] + [
         {
@@ -3909,30 +3855,20 @@ def render_choice_grid() -> None:
         },
     ]
     selected = set(st.session_state.selected_symptoms)
-    selected_label = t("selected", lang)
-    # Three rows of st.columns(2). CSS forces grid-template-columns: repeat(2, 1fr)
-    # even on narrow webviews so cards never stack into a single column.
+    # Three rows of st.columns(2). CSS forces equal 2-up cards on phones too.
     for row_start in range(0, len(options), 2):
         left, right = st.columns(2, gap="small")
         for col, item in zip((left, right), options[row_start : row_start + 2]):
             is_on = item["id"] in selected
             with col:
-                st.markdown(
-                    (
-                        f'<div class="sym-tile {"on" if is_on else ""}">'
-                        f'<div class="sym-tile-top">'
-                        f'<span class="sym-ico-badge">{item["icon"]}</span>'
-                        f'<span class="choice-tag">{esc(item["tag"])}</span></div>'
-                        f'<p class="sym-tile-title">{esc(item["title"])}</p>'
-                        f'<p class="sym-tile-check">{esc(selected_label)}</p>'
-                        "</div>"
-                    ),
-                    unsafe_allow_html=True,
-                )
+                # Hidden marker so CSS can style this column's button as the card.
+                st.markdown('<div class="sym-hit"></div>', unsafe_allow_html=True)
+                mark = "✓ " if is_on else ""
+                label = f"{mark}{item['icon']}  {item['title']}"
                 if st.button(
-                    item["title"],
+                    label,
                     key=f"opt_{item['id']}",
-                    type="secondary",
+                    type="primary" if is_on else "secondary",
                     use_container_width=True,
                 ):
                     toggle_symptom(item["id"])
@@ -3942,7 +3878,7 @@ def render_choice_grid() -> None:
 def render_symptom_step() -> None:
     lang = current_lang()
     type_hero_message(
-        f"step1_hero_v5_{lang}",
+        f"step1_hero_v6_{lang}",
         t("step1_question", lang),
         accent=t("step1_accent", lang),
         subtitle=t("step1_sub", lang),
@@ -3969,23 +3905,6 @@ def render_symptom_step() -> None:
             placeholder=t("other_placeholder", lang),
             label_visibility="collapsed",
             key="other_text",
-        )
-
-    labels = selection_labels(
-        st.session_state.selected_symptoms,
-        st.session_state.other_text,
-        lang=lang,
-    )
-    if labels:
-        chips = "".join(f'<span class="sel-chip">{esc(label)}</span>' for label in labels)
-        st.markdown(
-            (
-                '<div class="selected-bar-wrap">'
-                f'<p class="selected-bar-label">{esc(t("selected_chips_label", lang))}</p>'
-                f'<div class="selected-bar">{chips}</div>'
-                "</div>"
-            ),
-            unsafe_allow_html=True,
         )
 
     can_continue = False
@@ -5437,7 +5356,7 @@ def render_ai_purchase_report(
         "customs-safe" if badges.customs_code == "safe" else "customs-caution"
     )
     absorb_cls = f"absorb-{badges.absorption_code}"
-    verdict = build_verdict(badges, lang)
+    verdict = clip_copy(build_verdict(badges, lang), max_chars=88)
     st.markdown(
         f'<div class="ai-report">'
         f"<h3>{esc(t('report_title', lang))}</h3>"
@@ -5455,7 +5374,7 @@ def render_ai_purchase_report(
     st.markdown(
         f'<div class="ai-section">'
         f"<h4>{esc(t('report_smart_title', lang))}</h4>"
-        f'<p class="ai-muted">{esc(t("report_smart_blurb", lang))}</p>'
+        f'<p class="ai-muted">{esc(clip_copy(t("report_smart_blurb", lang), max_chars=72))}</p>'
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -5496,11 +5415,11 @@ def render_ai_purchase_report(
                     button_type="secondary",
                 )
 
-    # --- Dose + cautions (scan-style rows) ---
-    dose_body = (guide or {}).get("dose") or ""
-    who_body = (guide or {}).get("who") or ""
-    duration_body = (guide or {}).get("duration") or ""
-    caution = caution_text(baseline.main_ingredient, lang)
+    # --- Dose + cautions (compact 1–2 line rows) ---
+    dose_body = clip_copy((guide or {}).get("dose") or "", max_chars=90)
+    who_body = clip_copy((guide or {}).get("who") or "", max_chars=90)
+    duration_body = clip_copy((guide or {}).get("duration") or "", max_chars=72)
+    caution = clip_copy(caution_text(baseline.main_ingredient, lang), max_chars=90)
     dose_rows: list[str] = []
     if who_body:
         dose_rows.append(
@@ -5543,7 +5462,7 @@ def render_ai_purchase_report(
     st.markdown(
         f'<div class="ai-section">'
         f"<h4>{esc(t('report_synergy_title', lang))}</h4>"
-        f"<p>{esc(syn.reason)}</p>"
+        f"<p>{esc(clip_copy(syn.reason, max_chars=88))}</p>"
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -5985,17 +5904,15 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
             )
 
     st.markdown(f"### {esc(result.title(lang))}", unsafe_allow_html=True)
-    st.caption(
-        f"{t('checkup_status_label', lang)} · {result.source} · "
-        f"{t('checkup_zero_badge', lang)} — {t('checkup_zero_note', lang)}"
-    )
+    st.caption(f"{t('checkup_status_label', lang)} · {t('checkup_zero_badge', lang)}")
     st.markdown(f"#### {t('checkup_findings', lang)}")
     for finding in result.findings:
+        blurb = clip_copy(finding.blurb(lang), max_chars=86)
         st.markdown(
             '<div class="checkup-finding">'
             f'<span class="mk">{esc(finding.marker)}</span>'
             f'<span class="st {esc(finding.status)}">{esc(finding.status)}</span>'
-            f"<p><b>{esc(finding.nutrient)}</b> — {esc(finding.blurb(lang))}</p>"
+            f"<p><b>{esc(finding.nutrient)}</b> — {esc(blurb)}</p>"
             "</div>",
             unsafe_allow_html=True,
         )
@@ -6069,10 +5986,12 @@ def render_scan_result(scan) -> None:
     )
     source_label = scan.source or "unknown"
     daily_lbl = "每日" if lang == LANG_ZH else ("하루" if lang == LANG_KO else "Daily")
-    dose_line = guide.get("dose") or (
-        f"{daily_lbl} {scan.daily_dose:g} · {scan.total_count} {scan.form}"
+    dose_line = clip_copy(
+        guide.get("dose")
+        or f"{daily_lbl} {scan.daily_dose:g} · {scan.total_count} {scan.form}",
+        max_chars=88,
     )
-    caution_line = (caution_text(scan.main_ingredient, lang) or "").strip()
+    caution_line = clip_copy(caution_text(scan.main_ingredient, lang), max_chars=88)
     st.markdown(
         (
             '<div class="scan-info-card">'
@@ -6107,20 +6026,20 @@ def render_scan_result(scan) -> None:
         except Exception:  # noqa: BLE001
             st.info(f"{demo_why} {reason}")
 
-    gift_body = guide["gift"]
+    gift_body = clip_copy(guide["gift"], max_chars=78)
     tip_key = {
         DEST_KR: "scan_gift_customs_tip_kr",
         DEST_CN: "scan_gift_customs_tip_cn",
         DEST_AU: "scan_gift_customs_tip_au",
     }.get(current_destination(), "scan_gift_customs_tip")
-    tip = t(tip_key, lang)
+    tip = clip_copy(t(tip_key, lang), max_chars=56)
     if tip and tip not in gift_body:
-        gift_body = f"{gift_body} {tip}"
+        gift_body = clip_copy(f"{gift_body} {tip}", max_chars=96)
 
     # Compact who / duration / gift strip (dose+caution live in the AI report).
     cards = [
-        (t("scan_who", lang), guide["who"]),
-        (t("scan_duration", lang), guide["duration"]),
+        (t("scan_who", lang), clip_copy(guide["who"], max_chars=86)),
+        (t("scan_duration", lang), clip_copy(guide["duration"], max_chars=64)),
         (t("scan_gift", lang), gift_body),
     ]
     st.markdown(

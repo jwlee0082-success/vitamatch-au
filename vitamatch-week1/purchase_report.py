@@ -141,44 +141,44 @@ SYNERGY_MAP: dict[str, dict[str, str]] = {
 
 CAUTION_MAP: dict[str, dict[str, str]] = {
     "magnesium": {
-        "en": "Leave 2 hours between magnesium and caffeine / green tea when possible. If you get stomach upset, take with food.",
-        "zh": "尽量与咖啡因、绿茶间隔约 2 小时。若肠胃不适，请随餐立即服用。",
-        "ko": "가능하면 카페인·녹차와 2시간 간격을 두세요. 위장 장애가 있으면 식후 바로 복용하세요.",
+        "en": "Space 2h from caffeine/tea. Take with food if stomach is sensitive.",
+        "zh": "与咖啡/茶间隔约 2 小时；肠胃不适请随餐。",
+        "ko": "카페인·차와 2시간 간격. 위장이 예민하면 식후 복용.",
     },
     "iron": {
-        "en": "Avoid tea/coffee within 1–2 hours of iron. Calcium can also reduce absorption — space them out. Seek clinician advice before high doses.",
-        "zh": "补铁前后 1–2 小时避免茶/咖啡；钙也可能影响吸收，请错开。大剂量请遵医嘱。",
-        "ko": "철분 복용 전후 1–2시간은 차·커피를 피하세요. 칼슘과도 간격을 두세요. 고용량은 전문의 상담 후.",
+        "en": "Avoid tea/coffee 1–2h around iron; space from calcium. Ask a clinician before high doses.",
+        "zh": "补铁前后 1–2 小时避茶/咖啡；与钙错开。大剂量遵医嘱。",
+        "ko": "철분 전후 1–2시간 차·커피 피하고 칼슘과 간격. 고용량은 상담 후.",
     },
     "vitamin d": {
-        "en": "Best with a meal that contains some fat. Do not stack multiple high-dose D products without checking totals.",
-        "zh": "建议随含脂肪餐服用。勿叠加多种高剂量 D 而不核对总量。",
-        "ko": "지방이 있는 식사와 함께 복용하세요. 고용량 D 제품을 겹치지 말고 총량을 확인하세요.",
+        "en": "Take with a meal that has some fat. Don’t stack high-dose D without checking totals.",
+        "zh": "随含脂肪餐服用；勿叠加多种高剂量 D。",
+        "ko": "지방 식사와 함께. 고용량 D는 총량 확인 후.",
     },
     "omega": {
-        "en": "Take with food to reduce fishy reflux. If on blood thinners, check with a clinician before high EPA/DHA doses.",
-        "zh": "随餐服用可减少腥味反流。如正在服用抗凝药，高剂量前请咨询医生。",
-        "ko": "식사와 함께 복용하면 비린 역류가 줄어듭니다. 항응고제 복용 중이면 고용량 전 상담하세요.",
+        "en": "Take with food. On blood thinners? Check high EPA/DHA with a clinician.",
+        "zh": "随餐服用；抗凝药服用中请先咨询医生。",
+        "ko": "식사와 함께. 항응고제 복용 중이면 고용량 전 상담.",
     },
     "vitamin c": {
-        "en": "High doses may loosen stools — split across the day if needed. Space from aluminium antacids.",
-        "zh": "高剂量可能导致稀便，可分次服用。避免与铝制抗酸药同服。",
-        "ko": "고용량은 묽은 변을 유발할 수 있어 나눠 드세요. 알루미늄 제산제와는 간격을 두세요.",
+        "en": "High doses may loosen stools — split doses. Space from aluminium antacids.",
+        "zh": "高剂量可致稀便，可分次；避与铝抗酸药同服。",
+        "ko": "고용량은 묽은 변 가능 — 나눠 복용. 알루미늄 제산제와 간격.",
     },
     "b12": {
-        "en": "Generally flexible with meals. If you take metformin or have absorption issues, ask a clinician about form (methylcobalamin).",
-        "zh": "一般可随餐。服用二甲双胍或吸收不佳时，可咨询甲钴胺等形式。",
-        "ko": "식사와 관계없이 복용 가능한 편입니다. 메트포르민·흡수 이슈가 있으면 메틸코발라민 등 형태를 상담하세요.",
+        "en": "Flexible with meals. On metformin or poor absorption? Ask about methylcobalamin.",
+        "zh": "可随餐；二甲双胍/吸收不佳时可询甲钴胺。",
+        "ko": "식사와 무관하게 가능. 메트포르민·흡수 이슈면 메틸코발라민 상담.",
     },
     "zinc": {
-        "en": "Take away from calcium/iron when possible. Empty-stomach zinc can nauseate — use with food if sensitive.",
-        "zh": "尽量与钙/铁错开。空腹锌易恶心，敏感者请随餐。",
-        "ko": "가능하면 칼슘·철분과 간격을 두세요. 공복 아연은 메스가려울 수 있어 민감하면 식후 복용.",
+        "en": "Space from calcium/iron. Empty-stomach zinc can nauseate — take with food if needed.",
+        "zh": "与钙/铁错开；空腹易恶心，敏感者随餐。",
+        "ko": "칼슘·철분과 간격. 공복 메스꺼움 시 식후 복용.",
     },
     "default": {
-        "en": "Follow the label. If pregnant, on prescription meds, or managing a condition, confirm with a clinician first.",
-        "zh": "请遵瓶身说明。孕期、处方药或慢性病管理中请先咨询医生。",
-        "ko": "병 라벨을 따르세요. 임신·처방약·질환 관리 중이면 먼저 전문의와 확인하세요.",
+        "en": "Follow the label. Pregnant, on meds, or managing a condition? Ask a clinician first.",
+        "zh": "遵瓶身说明；孕期/服药/慢病请先咨询医生。",
+        "ko": "라벨을 따르세요. 임신·복약·질환 관리 중이면 먼저 상담.",
     },
 }
 

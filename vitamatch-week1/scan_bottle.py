@@ -342,10 +342,9 @@ def build_guide_card(scan: BottleScan, lang: str) -> dict[str, str]:
             else "请以瓶身标注的总粒数为准"
         )
         gift = (
-            f"每瓶可用 {month_bit}。"
-            "送朋友建议带 2–3 瓶（约 4–6 个月装），性价比更高，也更显心意。"
+            f"每瓶约 {month_bit}。送礼建议 2–3 瓶。"
             if days
-            else "送礼可先买 2 瓶：一瓶自用试吃、一瓶备用或转送。"
+            else "送礼可先买 2 瓶（试吃 + 备用）。"
         )
         dose = scan.dose_note_zh or guide.get("dose_zh") or f"每日 {daily:g} {form_zh}，随餐服用"
         who = scan.who_zh or guide.get("who_zh") or ""
@@ -356,10 +355,9 @@ def build_guide_card(scan: BottleScan, lang: str) -> dict[str, str]:
             else "병 라벨의 총 수량을 확인하세요"
         )
         gift = (
-            f"한 병은 {month_bit} 분량입니다. "
-            "선물·가족용으로는 2–3병(약 4–6개월)이 실용적입니다."
+            f"한 병 약 {month_bit}. 선물·가족용은 2–3병이 실용적."
             if days
-            else "선물용으로 먼저 2병을 권합니다(체험 1 + 여분 1)."
+            else "선물용은 2병부터 (체험 + 여분)."
         )
         dose = (
             getattr(scan, "dose_note_ko", None)
@@ -380,10 +378,9 @@ def build_guide_card(scan: BottleScan, lang: str) -> dict[str, str]:
             else "Check the pack for total count"
         )
         gift = (
-            f"One bottle lasts {month_bit}. "
-            "For friends/family, 2–3 bottles (~4–6 months) usually feels thoughtful and better value."
+            f"One bottle ≈ {month_bit}. Gifts: 2–3 bottles work well."
             if days
-            else "A practical gift start is 2 bottles — one to try, one as backup."
+            else "Gift tip: start with 2 bottles (try + spare)."
         )
         dose = scan.dose_note_en or guide.get("dose_en") or f"Take {daily:g} {form_en} daily with food"
         who = scan.who_en or guide.get("who_en") or ""
