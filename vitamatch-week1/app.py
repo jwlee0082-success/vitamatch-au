@@ -3602,18 +3602,19 @@ def render_duty_free_basket_panel(*, key_prefix: str = "duty") -> None:
                 st.rerun()
 
 
-def render_return_gift_pass(*, key_prefix: str = "pass") -> None:
-    """Upsell Return Gift Pass after basket / share engagement — never blocks free deals."""
+def render_return_gift_pass(
+    *,
+    key_prefix: str = "pass",
+    include_checkup: bool = True,
+) -> None:
+    """A$7.99 Return Gift Pass + embedded Scan Checkup (not a top-nav tab).
+
+    Free sample previews stay available without Unlock; real report upload
+    requires checkup_unlocked (Pass interest or Test Unlock).
+    """
     lang = current_lang()
     basket = _duty_free_basket()
     used, _left = duty_free_totals(basket)
-    engaged = (
-        used > 0
-        or bool(st.session_state.get("share_card_ready"))
-        or bool(st.session_state.get("pass_cta_seen"))
-    )
-    if not engaged:
-        return
     st.session_state.pass_cta_seen = True
     st.markdown(
         f'<div class="pass-card">'
@@ -3623,6 +3624,7 @@ def render_return_gift_pass(*, key_prefix: str = "pass") -> None:
         f"<li>{esc(t('pass_benefit_1', lang))}</li>"
         f"<li>{esc(t('pass_benefit_2', lang))}</li>"
         f"<li>{esc(t('pass_benefit_3', lang))}</li>"
+        f"<li>{esc(t('pass_benefit_4', lang))}</li>"
         f"</ul></div>",
         unsafe_allow_html=True,
     )
@@ -3635,8 +3637,8 @@ def render_return_gift_pass(*, key_prefix: str = "pass") -> None:
             type="primary",
         ):
             st.session_state.pass_interest = True
+            st.session_state.checkup_unlocked = True
             log_funnel_event("return_gift_pass_click", price_aud=7.99, basket_total=used)
-            # Also mirror into click_logs for warehouse-style funnel joins.
             log_click(
                 product_name="Return Gift Pass",
                 retailer="VitaMatch",
@@ -3653,8 +3655,20 @@ def render_return_gift_pass(*, key_prefix: str = "pass") -> None:
         ):
             log_funnel_event("return_gift_pass_dismiss", basket_total=used)
             st.session_state.pass_cta_seen = True
-    if st.session_state.get("pass_interest"):
+    if st.session_state.get("pass_interest") or st.session_state.get("checkup_unlocked"):
         st.success(t("pass_thanks", lang))
+
+    if include_checkup and not st.session_state.get("_checkup_panel_rendered"):
+        st.session_state["_checkup_panel_rendered"] = True
+        st.markdown(
+            f'<div class="checkup-hero" style="margin-top:0.85rem;">'
+            f"<h2>{esc(t('pass_checkup_heading', lang))}</h2>"
+            f"<p>{esc(t('checkup_blurb', lang))}</p>"
+            f'<span class="zero-badge">{esc(t("checkup_zero_badge", lang))}</span>'
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+        render_scan_checkup_panel(key_prefix=f"{key_prefix}_sc")
 
 
 def _share_channels_html(
@@ -3840,6 +3854,7 @@ def render_ai_purchase_report(
     guide: dict[str, str] | None = None,
     scan_mode: bool = False,
     catalog: list[dict[str, Any]] | None = None,
+    include_pass_checkup: bool = True,
 ) -> None:
     """Dense AI purchase decision report (badges, Smart Save, synergy, share, duty-free)."""
     cat = catalog if catalog is not None else load_catalog()
@@ -4050,8 +4065,12 @@ def render_ai_purchase_report(
         height=110,
     )
 
-    # --- Return Gift Pass upsell (after basket / share engagement) ---
-    render_return_gift_pass(key_prefix=f"{key_prefix}_pass")
+    # --- Return Gift Pass + Scan Checkup (A$7.99 section; not a top-nav tab) ---
+    if include_pass_checkup:
+        render_return_gift_pass(
+            key_prefix=f"{key_prefix}_pass",
+            include_checkup=True,
+        )
     render_medical_disclaimer()
 
 
@@ -4161,6 +4180,7 @@ def render_checkup_nutrient_deals(selected_names: list[str], *, key_prefix: str 
             guide=tip_guide,
             scan_mode=False,
             catalog=catalog,
+            include_pass_checkup=False,
         )
     else:
         render_medical_disclaimer()
@@ -4207,8 +4227,13 @@ def render_checkup_unlock_gate(lang: str) -> None:
         st.rerun()
 
 
-def render_checkup_mode() -> None:
-    """Scan Checkup — free samples, Unlock-gated upload, zero-retention Vision."""
+def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
+    """Scan Checkup body for the A$7.99 Pass section (not a top-nav tab).
+
+    Free sample previews (2) need no Unlock / no Vision. Real uploads require
+    checkup_unlocked, consent, PII-redaction acknowledgment, and zero-retention
+    Vision with ≤1400px JPEG compress + session SHA cache.
+    """
     from checkup_scan import (
         SAMPLE_CHECKUPS,
         CheckupResult,
@@ -4220,51 +4245,44 @@ def render_checkup_mode() -> None:
 
     lang = current_lang()
     unlocked = checkup_is_unlocked()
-    st.markdown(
-        (
-            '<div class="checkup-hero">'
-            f"<h2>{esc(t('checkup_title', lang))}</h2>"
-            f"<p>{esc(t('checkup_blurb', lang))}</p>"
-            f'<span class="zero-badge">{esc(t("checkup_zero_badge", lang))}</span>'
-            "</div>"
-        ),
-        unsafe_allow_html=True,
-    )
 
     # Dev-only Test Unlock — hide by setting checkup_show_test_unlock=False.
+    toggle_key = f"{key_prefix}_test_unlock_toggle"
     if st.session_state.get("checkup_show_test_unlock", True):
         with st.expander(t("checkup_test_unlock", lang), expanded=False):
             st.caption(t("checkup_test_unlock_help", lang))
-            # Seed / sync widget key before instantiate (safe at start of run only).
             want = bool(st.session_state.get("checkup_unlocked"))
-            if "checkup_test_unlock_toggle" not in st.session_state:
-                st.session_state.checkup_test_unlock_toggle = want
-            elif bool(st.session_state.checkup_test_unlock_toggle) != want and want:
-                # Unlock CTA / Pass interest flipped the flag — reflect on the toggle.
-                st.session_state.checkup_test_unlock_toggle = True
-            test_on = st.toggle(
-                t("checkup_test_unlock", lang),
-                key="checkup_test_unlock_toggle",
-            )
+            if toggle_key not in st.session_state:
+                st.session_state[toggle_key] = want
+            elif bool(st.session_state[toggle_key]) != want and want:
+                st.session_state[toggle_key] = True
+            test_on = st.toggle(t("checkup_test_unlock", lang), key=toggle_key)
             if bool(test_on) != bool(st.session_state.get("checkup_unlocked")):
                 st.session_state.checkup_unlocked = bool(test_on)
                 if test_on:
+                    st.session_state.pass_interest = True
                     log_funnel_event("checkup_test_unlock", lang=lang)
                 st.rerun()
             unlocked = checkup_is_unlocked()
 
-    consented = st.checkbox(t("checkup_consent", lang), key="checkup_consent")
-    rx_checked = st.checkbox(t("checkup_rx", lang), key="checkup_rx")
+    consented = st.checkbox(
+        t("checkup_consent", lang),
+        key=f"{key_prefix}_consent",
+    )
+    rx_checked = st.checkbox(
+        t("checkup_rx", lang),
+        key=f"{key_prefix}_rx",
+    )
 
-    # --- Free samples (API cost $0, no Unlock) ---
+    # --- Free samples (API cost $0, no Unlock) — always 2 previews ---
     st.markdown(f"#### {t('checkup_samples_free', lang)}")
     st.caption(t("checkup_samples", lang))
     s1, s2 = st.columns(2)
-    for col, sample in zip((s1, s2), SAMPLE_CHECKUPS):
+    for col, sample in zip((s1, s2), SAMPLE_CHECKUPS[:2]):
         with col:
             if st.button(
                 sample_label(sample, lang),
-                key=f"checkup_sample_{sample['id']}",
+                key=f"{key_prefix}_sample_{sample['id']}",
                 use_container_width=True,
             ):
                 result = sample_by_id(sample["id"])
@@ -4282,19 +4300,19 @@ def render_checkup_mode() -> None:
                     )
                     st.rerun()
 
-    # --- Real upload: Unlock gate ---
+    # --- Real upload: Unlock gate (A$7.99 / Test Unlock) ---
     if unlocked:
         st.success(t("checkup_unlocked_badge", lang))
         if consented:
             uploaded = st.file_uploader(
                 t("checkup_upload", lang),
                 type=["png", "jpg", "jpeg", "webp", "pdf"],
-                key="checkup_upload",
+                key=f"{key_prefix}_upload",
                 accept_multiple_files=False,
             )
             if st.button(
                 t("checkup_analyze", lang),
-                key="checkup_analyze_btn",
+                key=f"{key_prefix}_analyze_btn",
                 type="primary",
                 use_container_width=True,
                 disabled=uploaded is None,
@@ -4355,12 +4373,11 @@ def render_checkup_mode() -> None:
     else:
         render_checkup_unlock_gate(lang)
 
+    pick_key = f"{key_prefix}_nutrient_pick"
     result = CheckupResult.from_session_dict(st.session_state.get("checkup_result"))
     if result is None:
-        # Safe: nutrient multiselect is not mounted on this path.
         if st.session_state.pop("_reset_checkup_pick", False):
-            st.session_state.pop("checkup_nutrient_pick", None)
-        render_medical_disclaimer()
+            st.session_state.pop(pick_key, None)
         return
 
     flags = merge_red_flags(result, rx_checked=bool(rx_checked))
@@ -4401,25 +4418,24 @@ def render_checkup_mode() -> None:
         f.nutrient for f in result.findings if f.nutrient
     ]
     st.markdown(f"#### {t('checkup_pick_nutrients', lang)}")
-    # Canonical list in session — widget key is separate to avoid after-instantiate writes.
     default_sel = [
         n
         for n in (st.session_state.get("checkup_selected_nutrients") or options)
         if n in options
     ] or options
-    if "checkup_nutrient_pick" not in st.session_state:
-        st.session_state.checkup_nutrient_pick = default_sel
+    if pick_key not in st.session_state:
+        st.session_state[pick_key] = default_sel
     picked = st.multiselect(
         t("checkup_pick_nutrients", lang),
         options=options,
-        key="checkup_nutrient_pick",
+        key=pick_key,
         label_visibility="collapsed",
     )
     c1, c2 = st.columns(2)
     with c1:
         if st.button(
             t("checkup_show_deals", lang),
-            key="checkup_go_deals",
+            key=f"{key_prefix}_go_deals",
             type="primary",
             use_container_width=True,
         ):
@@ -4433,10 +4449,9 @@ def render_checkup_mode() -> None:
     with c2:
         if st.button(
             t("checkup_clear", lang),
-            key="checkup_clear_btn",
+            key=f"{key_prefix}_clear_btn",
             use_container_width=True,
         ):
-            # Do not touch checkup_nutrient_pick here — the multiselect already owns it.
             st.session_state.checkup_result = None
             st.session_state.checkup_selected_nutrients = []
             st.session_state.checkup_show_deals = False
@@ -4449,9 +4464,12 @@ def render_checkup_mode() -> None:
         names = list(
             st.session_state.get("checkup_selected_nutrients") or picked or []
         )
-        render_checkup_nutrient_deals(names, key_prefix="checkup")
-    else:
-        render_medical_disclaimer()
+        render_checkup_nutrient_deals(names, key_prefix=f"{key_prefix}_deals")
+
+
+def render_checkup_mode() -> None:
+    """Legacy entry — Scan Checkup now lives inside the A$7.99 Pass section."""
+    render_scan_checkup_panel(key_prefix="checkup")
 
 
 def render_scan_result(scan) -> None:
@@ -4772,6 +4790,7 @@ def main() -> None:
     init_state()
     # Per-run locks / deferred clears (must not survive into the next script run).
     st.session_state.pop("_loc_panel_rendered", None)
+    st.session_state.pop("_checkup_panel_rendered", None)
     _apply_pending_other_text_clear()
     # First visit: request browser location once while user_location is empty.
     maybe_auto_geolocate()
