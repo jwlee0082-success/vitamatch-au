@@ -37,6 +37,7 @@ from i18n import (
 from purchase_report import (
     build_score_badges,
     build_share_card_text,
+    build_verdict,
     caution_text,
     duty_free_totals,
     find_smart_saves,
@@ -777,67 +778,197 @@ st.markdown(
     line-height: 1.55;
   }
   .ai-report {
-    background: linear-gradient(165deg, #F0FDFA 0%, #FFFFFF 42%, #FFF7ED 100%);
-    border: 1px solid #D1FAE5;
+    background: linear-gradient(160deg, #ECFDF5 0%, #FFFFFF 38%, #EEF2FF 100%);
+    border: 1.5px solid #6EE7B7;
     border-radius: 20px;
-    padding: 1.1rem 1.15rem 1.2rem;
+    padding: 1.15rem 1.2rem 1.25rem;
     margin: 0.75rem 0 1.1rem;
+    box-shadow: 0 10px 28px rgba(15, 118, 110, 0.08);
   }
   .ai-report h3 {
-    margin: 0 0 0.75rem;
+    margin: 0 0 0.55rem;
     font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 1.12rem;
+    font-size: 1.14rem;
     font-weight: 800;
     letter-spacing: -0.03em;
-    color: #0F766E;
+    color: #065F46;
+  }
+  .ai-verdict {
+    margin: 0 0 0.85rem;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 1.02rem;
+    font-weight: 800;
+    line-height: 1.45;
+    letter-spacing: -0.02em;
+    color: #064E3B;
   }
   .ai-badge-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.45rem;
-    margin: 0 0 0.95rem;
+    gap: 0.5rem;
+    margin: 0;
   }
   .ai-badge {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
-    padding: 0.42rem 0.72rem;
-    border-radius: 999px;
-    font-size: 0.78rem;
-    font-weight: 700;
+    gap: 0.35rem;
+    padding: 0.5rem 0.85rem;
+    border-radius: 12px;
+    font-size: 0.82rem;
+    font-weight: 800;
     letter-spacing: -0.01em;
-    border: 1px solid transparent;
+    border: 1.5px solid transparent;
+    line-height: 1.25;
   }
-  .ai-badge.value { background: #ECFDF5; color: #047857; border-color: #A7F3D0; }
-  .ai-badge.absorb { background: #EFF6FF; color: #1D4ED8; border-color: #BFDBFE; }
-  .ai-badge.customs-safe { background: #F0FDF4; color: #166534; border-color: #BBF7D0; }
-  .ai-badge.customs-caution { background: #FFFBEB; color: #B45309; border-color: #FDE68A; }
+  .ai-badge.value {
+    background: #059669;
+    color: #ECFDF5;
+    border-color: #047857;
+  }
+  .ai-badge.absorb-premium,
+  .ai-badge.absorb-good {
+    background: #312E81;
+    color: #EEF2FF;
+    border-color: #1E1B4B;
+  }
+  .ai-badge.absorb-budget,
+  .ai-badge.absorb-standard {
+    background: #1D4ED8;
+    color: #EFF6FF;
+    border-color: #1E40AF;
+  }
+  .ai-badge.customs-safe {
+    background: #0F766E;
+    color: #CCFBF1;
+    border-color: #115E59;
+  }
+  .ai-badge.customs-caution {
+    background: #B45309;
+    color: #FFFBEB;
+    border-color: #92400E;
+  }
   .ai-section {
-    margin: 0.85rem 0 0;
-    padding-top: 0.85rem;
-    border-top: 1px solid #E5E7EB;
+    margin: 0.95rem 0 0;
+    padding: 0.95rem 0 0;
+    border-top: 1px solid #D1D5DB;
   }
   .ai-section h4 {
-    margin: 0 0 0.35rem;
+    margin: 0 0 0.45rem;
     font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 0.95rem;
+    font-size: 1rem;
     font-weight: 800;
     color: #111827;
   }
   .ai-section p, .ai-section .ai-muted {
-    margin: 0 0 0.45rem;
+    margin: 0 0 0.55rem;
     color: #4B5563;
     font-size: 0.88rem;
     line-height: 1.55;
   }
-  .smart-save-card {
-    background: #FFFFFF;
-    border: 1px solid #FED7AA;
-    border-radius: 14px;
-    padding: 0.75rem 0.85rem;
-    margin: 0.45rem 0;
+  .smart-save-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin: 0.35rem 0 0.15rem;
   }
-  .smart-save-card strong { color: #C2410C; }
+  @media (max-width: 720px) {
+    .smart-save-grid { grid-template-columns: 1fr; }
+  }
+  .smart-save-card {
+    background: #FFF7ED;
+    border: 1.5px solid #FB923C;
+    border-radius: 16px;
+    padding: 0.9rem 0.95rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    min-height: 100%;
+  }
+  .smart-save-card .smart-save-name {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 800;
+    color: #9A3412;
+    line-height: 1.35;
+  }
+  .smart-save-card .save-pill {
+    display: inline-flex;
+    align-self: flex-start;
+    padding: 0.32rem 0.65rem;
+    border-radius: 999px;
+    background: #EA580C;
+    color: #FFF7ED;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  .smart-save-prices {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.45rem 0.7rem;
+  }
+  .smart-save-prices .price-was {
+    color: #9CA3AF;
+    font-size: 0.9rem;
+    text-decoration: line-through;
+    text-decoration-thickness: 2px;
+  }
+  .smart-save-prices .price-now {
+    color: #9A3412;
+    font-size: 1.15rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .smart-save-prices .price-tag {
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #C2410C;
+  }
+  .dose-scan {
+    display: grid;
+    gap: 0.55rem;
+    margin-top: 0.35rem;
+  }
+  .dose-row {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    gap: 0.65rem;
+    align-items: start;
+    background: #FFFFFF;
+    border: 1px solid #D1D5DB;
+    border-left: 4px solid #0F766E;
+    border-radius: 12px;
+    padding: 0.7rem 0.8rem;
+  }
+  @media (max-width: 560px) {
+    .dose-row { grid-template-columns: 1fr; gap: 0.25rem; }
+  }
+  .dose-row .dose-label {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: #0F766E;
+  }
+  .dose-row.watch .dose-label { color: #B45309; }
+  .dose-row.watch { border-left-color: #F59E0B; background: #FFFBEB; }
+  .dose-row .dose-body {
+    margin: 0;
+    color: #1F2937;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    font-weight: 500;
+  }
+  /* Slimmer secondary CTAs under Smart Save cards */
+  div[data-testid="stHorizontalBlock"]:has(.smart-save-card) + div[data-testid="stHorizontalBlock"] button {
+    border-radius: 10px !important;
+    font-weight: 700 !important;
+    min-height: 2.4rem !important;
+  }
   .duty-bar-wrap {
     background: #F3F4F6;
     border-radius: 999px;
@@ -2640,6 +2771,7 @@ def render_tracked_deal_button(
     flow_type: str,
     key: str,
     label: str | None = None,
+    button_type: str = "primary",
 ) -> None:
     """Streamlit CTA that writes click_logs then exposes the affiliate URL."""
     lang = current_lang()
@@ -2649,7 +2781,8 @@ def render_tracked_deal_button(
         st.caption(t("link_unavailable", lang))
         return
     btn_label = label or t("view_deal", lang)
-    if st.button(btn_label, key=key, use_container_width=True, type="primary"):
+    btn_kind = "secondary" if button_type == "secondary" else "primary"
+    if st.button(btn_label, key=key, use_container_width=True, type=btn_kind):
         # Anonymous session_id only — no name/email/account PII.
         log_click(
             product_name=str(meta["product_name"]),
@@ -2958,12 +3091,15 @@ def render_ai_purchase_report(
     customs_cls = (
         "customs-safe" if badges.customs_code == "safe" else "customs-caution"
     )
+    absorb_cls = f"absorb-{badges.absorption_code}"
+    verdict = build_verdict(badges, lang)
     st.markdown(
         f'<div class="ai-report">'
         f"<h3>{esc(t('report_title', lang))}</h3>"
+        f'<p class="ai-verdict">{esc(verdict)}</p>'
         f'<div class="ai-badge-row">'
         f'<span class="ai-badge value">{esc(t("report_badge_value", lang).format(score=badges.value_score))}</span>'
-        f'<span class="ai-badge absorb">{esc(t("report_badge_absorb", lang).format(label=badges.absorption_label))}</span>'
+        f'<span class="ai-badge {absorb_cls}">{esc(t("report_badge_absorb", lang).format(label=badges.absorption_label))}</span>'
         f'<span class="ai-badge {customs_cls}">{esc(t("report_badge_customs", lang).format(label=badges.customs_label))}</span>'
         f"</div></div>",
         unsafe_allow_html=True,
@@ -2981,47 +3117,78 @@ def render_ai_purchase_report(
     if not saves:
         st.caption(t("report_smart_empty", lang))
     else:
-        cmp_key = "report_smart_scan" if scan_mode else "report_smart_pick"
-        for i, save in enumerate(saves):
-            line = t(cmp_key, lang).format(
-                base=save.baseline_unit,
-                alt=save.alt_unit,
+        unit_suffix = t("report_smart_per_serve", lang)
+        cards_html: list[str] = []
+        for save in saves:
+            pct = (
+                (save.save_per_serve / save.baseline_unit) * 100
+                if save.baseline_unit > 0
+                else 0.0
+            )
+            pill = t("report_smart_save_pill", lang).format(
                 save=save.save_per_bottle,
+                pct=pct,
             )
-            st.markdown(
-                f'<div class="smart-save-card">'
-                f"<div><strong>{esc(save.alt.brand)}</strong> · {esc(save.alt.product_name)}</div>"
-                f"<p style='margin:0.35rem 0 0;font-size:0.88rem;color:#4B5563;'>{esc(line)}</p>"
-                f"</div>",
-                unsafe_allow_html=True,
+            cards_html.append(
+                '<article class="smart-save-card">'
+                f'<div class="smart-save-name">{esc(save.alt.brand)} · '
+                f"{esc(save.alt.product_name)}</div>"
+                f'<span class="save-pill">{esc(pill)}</span>'
+                f'<div class="smart-save-prices">'
+                f'<span class="price-tag">{esc(t("report_smart_was", lang))}</span>'
+                f'<span class="price-was">A${save.baseline_unit:.2f}{esc(unit_suffix)}</span>'
+                f'<span class="price-tag">{esc(t("report_smart_now", lang))}</span>'
+                f'<span class="price-now">A${save.alt_unit:.2f}{esc(unit_suffix)}</span>'
+                f"</div></article>"
             )
-            render_tracked_deal_button(
-                save.alt,
-                flow_type="smart_save",
-                key=f"{key_prefix}_smart_{i}_{save.alt.product_id}",
-                label=t("report_smart_cta", lang),
-            )
+        st.markdown(
+            f'<div class="smart-save-grid">{"".join(cards_html)}</div>',
+            unsafe_allow_html=True,
+        )
+        cols = st.columns(len(saves), gap="medium")
+        for i, (col, save) in enumerate(zip(cols, saves)):
+            with col:
+                render_tracked_deal_button(
+                    save.alt,
+                    flow_type="smart_save",
+                    key=f"{key_prefix}_smart_{i}_{save.alt.product_id}",
+                    label=t("report_smart_cta", lang),
+                    button_type="secondary",
+                )
 
-    # --- Dose + cautions ---
+    # --- Dose + cautions (scan-style rows) ---
     dose_body = (guide or {}).get("dose") or ""
     who_body = (guide or {}).get("who") or ""
     duration_body = (guide or {}).get("duration") or ""
     caution = caution_text(baseline.main_ingredient, lang)
+    dose_rows: list[str] = []
+    if who_body:
+        dose_rows.append(
+            '<div class="dose-row">'
+            f'<span class="dose-label">{esc(t("report_who", lang))}</span>'
+            f'<p class="dose-body">{esc(who_body)}</p></div>'
+        )
+    if dose_body:
+        dose_rows.append(
+            '<div class="dose-row">'
+            f'<span class="dose-label">{esc(t("report_how_to_take", lang))}</span>'
+            f'<p class="dose-body">{esc(dose_body)}</p></div>'
+        )
+    if duration_body:
+        dose_rows.append(
+            '<div class="dose-row">'
+            f'<span class="dose-label">{esc(t("report_duration", lang))}</span>'
+            f'<p class="dose-body">{esc(duration_body)}</p></div>'
+        )
+    dose_rows.append(
+        '<div class="dose-row watch">'
+        f'<span class="dose-label">{esc(t("report_caution_title", lang))}</span>'
+        f'<p class="dose-body">{esc(caution)}</p></div>'
+    )
     st.markdown(
         f'<div class="ai-section">'
         f"<h4>{esc(t('report_dose_title', lang))}</h4>"
-        + (
-            f"<p><b>{esc(t('report_who', lang))}</b> — {esc(who_body)}</p>"
-            if who_body
-            else ""
-        )
-        + (f"<p>{esc(dose_body)}</p>" if dose_body else "")
-        + (
-            f"<p><b>{esc(t('report_duration', lang))}</b> — {esc(duration_body)}</p>"
-            if duration_body
-            else ""
-        )
-        + f"<p><b>{esc(t('report_caution_title', lang))}</b> — {esc(caution)}</p>"
+        f'<div class="dose-scan">{"".join(dose_rows)}</div>'
         f"</div>",
         unsafe_allow_html=True,
     )

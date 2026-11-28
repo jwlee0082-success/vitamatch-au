@@ -162,6 +162,54 @@ class ScoreBadges:
     customs_label: str
 
 
+def build_verdict(badges: ScoreBadges, lang: str) -> str:
+    """One-line bold takeaway shown above the score badges."""
+    score = badges.value_score
+    form = badges.absorption_code
+    customs = badges.customs_code
+    if lang == LANG_ZH:
+        if customs == "caution":
+            return "单价有优势，但通关/入境需额外留意 — 先核对接法规再下单。"
+        if score >= 85 and form == "premium":
+            return "高性价比优选：单价出色，原料形态也属于高吸收档。"
+        if score >= 80 and form in {"premium", "good"}:
+            return "值得入手：性价比高，形态扎实，通关参考偏友好。"
+        if score >= 75 and form == "budget":
+            return "省钱入门首选：单价很香，形态偏基础但仍够日常用。"
+        if score >= 70:
+            return "综合表现不错：价格有竞争力，可按自身需求下单。"
+        if form == "premium":
+            return "原料形态更优，但单价不算最低 — 看重吸收率可选它。"
+        return "先对比下方 Smart Save，再决定是否换更省的同成分款。"
+    if lang == LANG_KO:
+        if customs == "caution":
+            return "단가는 매력적이지만 통관·반입 주의가 있어요 — 규정 확인 후 주문하세요."
+        if score >= 85 and form == "premium":
+            return "가성비 최우선 추천: 1회 단가가 뛰어나고 고흡수 원료 등급입니다."
+        if score >= 80 and form in {"premium", "good"}:
+            return "구매 추천: 가성비·원료 형태·통관 참고가 모두 무난합니다."
+        if score >= 75 and form == "budget":
+            return "절약형 입문 추천: 단가가 좋고, 형태는 기본형이지만 일상용으로 충분합니다."
+        if score >= 70:
+            return "종합 무난: 가격 경쟁력이 있으니 필요에 맞게 선택하세요."
+        if form == "premium":
+            return "원료 등급은 높지만 단가가 최저는 아님 — 흡수율을 중시하면 적합합니다."
+        return "아래 Smart Save에서 더 저렴한 동일 성분 대안을 먼저 비교해 보세요."
+    if customs == "caution":
+        return "Solid unit price, but check KR/CN import rules before you buy."
+    if score >= 85 and form == "premium":
+        return "Top pick: excellent unit price with a high-absorption form."
+    if score >= 80 and form in {"premium", "good"}:
+        return "Worth buying — strong value, solid form, clearance-friendly."
+    if score >= 75 and form == "budget":
+        return "Best starter value — cheap per serve; form is basic but fine for daily use."
+    if score >= 70:
+        return "Competitive overall — a sensible buy if it matches your goals."
+    if form == "premium":
+        return "Better form grade, not the cheapest unit — choose it for absorption."
+    return "Compare Smart Save alternatives below before you commit."
+
+
 @dataclass
 class SmartSaveRow:
     baseline: Recommendation
