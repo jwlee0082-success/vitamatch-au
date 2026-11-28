@@ -230,6 +230,86 @@ ICON_FOCUS = _line_icon(
 )
 ICON_OTHER = _line_icon('<path d="M12 6.5v11M6.5 12h11"/>')
 
+
+def nutrient_badge_html(name: str) -> str:
+    """Compact SVG badge that hints at the nutrient family (line-icon style)."""
+    key = re.sub(r"[^a-z0-9]+", " ", (name or "").lower()).strip()
+    if "b12" in key:
+        tone, mark, glyph = "b12", '<polyline points="4 14 8 14 10.5 8 13.5 16 16 11 20 11"/>', "B12"
+    elif "vitamin c" in key:
+        tone, mark, glyph = "c", '<circle cx="12" cy="12" r="6.5"/><path d="M14.2 9.2a3.6 3.6 0 1 0 0 5.6"/>', "C"
+    elif "vitamin d" in key:
+        tone, mark, glyph = "d", (
+            '<circle cx="12" cy="12" r="3.2"/>'
+            '<path d="M12 4.2v1.6M12 18.2v1.6M4.2 12h1.6M18.2 12h1.6'
+            'M6.4 6.4l1.1 1.1M16.5 16.5l1.1 1.1M6.4 17.6l1.1-1.1M16.5 7.5l1.1-1.1"/>'
+        ), "D"
+    elif "vitamin a" in key:
+        tone, mark, glyph = "a", (
+            '<circle cx="12" cy="12" r="3"/>'
+            '<path d="M3.8 12s3.2-5.2 8.2-5.2S20.2 12 20.2 12s-3.2 5.2-8.2 5.2S3.8 12 3.8 12z"/>'
+        ), "A"
+    elif "zinc" in key:
+        tone, mark, glyph = "zn", '<path d="M7.5 5.5h9l-9 13h9"/>', "Zn"
+    elif "calcium" in key:
+        tone, mark, glyph = "ca", '<path d="M8 19V9.5a4 4 0 0 1 8 0V19M6.5 19h11"/>', "Ca"
+    elif "magnesium" in key:
+        tone, mark, glyph = "mg", '<path d="M4.5 14.5c2.2-4 4.4-6 7.5-6s5.3 2 7.5 6"/>', "Mg"
+    elif "glucosamine" in key:
+        tone, mark, glyph = "glu", (
+            '<circle cx="8.2" cy="12" r="3"/><circle cx="15.8" cy="12" r="3"/>'
+            '<path d="M11.1 12h1.8"/>'
+        ), "Gl"
+    elif "iron" in key:
+        tone, mark, glyph = "fe", '<path d="M12 4.5v9.2"/><circle cx="12" cy="17.2" r="2.3"/>', "Fe"
+    elif "coq10" in key or "co q10" in key:
+        tone, mark, glyph = "q10", (
+            '<path d="M12 3.5l6.2 3.5v7.5L12 18 5.8 14.5V7z"/>'
+            '<circle cx="12" cy="11.5" r="2"/>'
+        ), "Q10"
+    elif "omega" in key or "fish" in key:
+        tone, mark, glyph = "o3", (
+            '<path d="M4 12c3.5-4.5 7-4.5 10.5 0S21.5 16.5 20 12c-1.5-4.5-5-4.5-8.5 0"/>'
+        ), "O3"
+    elif "probiotic" in key:
+        tone, mark, glyph = "pb", (
+            '<circle cx="9" cy="10" r="2.2"/><circle cx="15" cy="10" r="2.2"/>'
+            '<circle cx="12" cy="15.2" r="2.2"/>'
+        ), "Pb"
+    elif "collagen" in key:
+        tone, mark, glyph = "col", '<path d="M7 17c2-6 3.5-9 5-9s3 3 5 9M9.5 12.5h5"/>', "Co"
+    elif "lutein" in key:
+        tone, mark, glyph = "lu", (
+            '<circle cx="12" cy="12" r="3"/>'
+            '<path d="M3.8 12s3.2-5.2 8.2-5.2S20.2 12 20.2 12s-3.2 5.2-8.2 5.2S3.8 12 3.8 12z"/>'
+        ), "Lu"
+    elif "milk thistle" in key:
+        tone, mark, glyph = "mt", (
+            '<path d="M12 19V9"/>'
+            '<path d="M12 9c-3-1.5-5-4-5-6 3 .5 5 2.5 5 6 0-3.5 2-5.5 5-6 0 2-2 4.5-5 6z"/>'
+        ), "Mt"
+    elif "mussel" in key or "green lipped" in key:
+        tone, mark, glyph = "glm", (
+            '<path d="M5.5 13.5c0-4 2.9-7.5 6.5-7.5s6.5 3.5 6.5 7.5c0 2.2-6.5 5.5-6.5 5.5S5.5 15.7 5.5 13.5z"/>'
+        ), "JM"
+    elif "b-complex" in key or "multivitamin" in key or "b complex" in key:
+        tone, mark, glyph = "bc", (
+            '<rect x="5.5" y="6.5" width="13" height="11" rx="2.5"/>'
+            '<path d="M9 10.5h6M9 13.5h4"/>'
+        ), "B+"
+    else:
+        tone, mark, glyph = "gen", '<circle cx="12" cy="12" r="6.5"/><path d="M12 8.5v7M8.5 12h7"/>', "N"
+    svg = (
+        '<svg class="sol-badge-svg" viewBox="0 0 24 24" width="22" height="22" '
+        'fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" '
+        f'stroke-linejoin="round" aria-hidden="true">{mark}</svg>'
+    )
+    return (
+        f"<span class='sol-badge sol-badge-{tone}' title='{esc(name)}'>"
+        f"{svg}<span class='sol-badge-glyph'>{esc(glyph)}</span></span>"
+    )
+
+
 # Step 1: five representative symptoms only (+ Other handled separately).
 SYMPTOMS: list[dict[str, Any]] = [
     {
@@ -2048,74 +2128,146 @@ st.markdown(
     color: #94A3B8;
   }
   .selected-bar {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 0.4rem;
-    margin: 0;
-    min-height: 2rem;
-    overflow-x: auto;
-    overflow-y: hidden;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    padding-bottom: 0.15rem;
-  }
-  .selected-bar::-webkit-scrollbar { display: none; }
-  .sel-chip {
-    display: inline-flex;
+    display: flex !important;
+    flex-wrap: wrap !important;
     align-items: center;
-    flex: 0 0 auto;
+    gap: 0.4rem 0.45rem !important;
+    margin: 0.15rem 0 0.55rem;
+    min-height: 0;
+    overflow: visible;
+    padding: 0;
+  }
+  .sel-chip {
+    display: inline-flex !important;
+    align-items: center;
+    flex: 0 1 auto;
+    max-width: 100%;
     gap: 0.3rem;
+    margin: 0 !important;
     background: #ECFDF5;
     color: #065F46;
     border: 1px solid #A7F3D0;
     border-radius: 999px;
-    padding: 0.32rem 0.75rem;
-    font-size: 0.76rem;
+    padding: 0.34rem 0.72rem;
+    font-size: 0.74rem;
     font-weight: 650;
     letter-spacing: 0;
     white-space: nowrap;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
   }
+  .sol-intro {
+    margin: 0.15rem 0 0.55rem;
+    color: #64748B;
+    font-size: 0.88rem;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+  .sol-selected-label {
+    margin: 0 0 0.35rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #94A3B8;
+  }
 
   .solution-card {
     background: #FFFFFF;
-    border: 1px solid #E5E7EB;
+    border: 1px solid rgba(15, 23, 42, 0.08);
     border-radius: 16px;
-    padding: 1.15rem 1.2rem;
-    margin: 0.7rem 0;
+    padding: 0.95rem 0.95rem 0.9rem;
+    margin: 0;
     height: 100%;
+    min-height: 148px;
     box-sizing: border-box;
-    word-break: keep-all;
-    overflow-wrap: anywhere;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
   }
+  .sol-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.7rem;
+  }
+  .sol-badge {
+    flex: 0 0 auto;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.12rem;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 12px;
+    background: #F0FDFA;
+    color: #0F766E;
+    border: 1px solid #99F6E4;
+  }
+  .sol-badge-svg { display: block; width: 1.15rem; height: 1.15rem; }
+  .sol-badge-glyph {
+    font-family: var(--font-ui) !important;
+    font-size: 0.52rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    line-height: 1;
+    color: inherit;
+  }
+  .sol-badge-c { background: #FFF7ED; color: #C2410C; border-color: #FED7AA; }
+  .sol-badge-d { background: #FFFBEB; color: #B45309; border-color: #FDE68A; }
+  .sol-badge-zn, .sol-badge-fe, .sol-badge-ca, .sol-badge-mg {
+    background: #EFF6FF; color: #1D4ED8; border-color: #BFDBFE;
+  }
+  .sol-badge-glu, .sol-badge-glm { background: #F5F3FF; color: #6D28D9; border-color: #DDD6FE; }
+  .sol-badge-b12, .sol-badge-bc, .sol-badge-q10 { background: #ECFDF5; color: #047857; border-color: #A7F3D0; }
+  .sol-badge-o3, .sol-badge-a, .sol-badge-lu { background: #F0F9FF; color: #0369A1; border-color: #BAE6FD; }
+  .sol-head-text { min-width: 0; flex: 1 1 auto; }
   .solution-card .sol-kicker {
-    font-size: 0.78rem; /* ~12.5px labels */
+    font-size: 0.64rem;
     font-weight: 750;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
-    color: #059669;
-    margin: 0 0 0.35rem;
+    color: #0F766E;
+    margin: 0 0 0.2rem;
     white-space: nowrap;
   }
   .solution-card h3 {
-    margin: 0 0 0.45rem;
+    margin: 0 !important;
     font-family: var(--font-display) !important;
-    font-size: 1.05rem; /* card title — below hero */
-    font-weight: 750;
-    letter-spacing: -0.02em;
-    color: #0B1220;
+    font-size: clamp(0.95rem, 2.6vw, 1.08rem) !important;
+    font-weight: 750 !important;
+    letter-spacing: -0.02em !important;
+    line-height: 1.25 !important;
+    color: #0B1220 !important;
+    overflow-wrap: break-word;
+    word-break: normal;
+    hyphens: none;
   }
-  .solution-card p {
+  .solution-card .sol-impact {
     color: #475569;
-    margin: 0.25rem 0;
+    margin: 0;
+    line-height: 1.4;
+    font-size: 0.86rem;
+    font-weight: 500;
+    overflow-wrap: break-word;
+    word-break: keep-all;
+  }
+  .solution-card .sol-action {
+    margin: auto 0 0;
+    padding-top: 0.35rem;
+    border-top: 1px solid #F1F5F9;
+    color: #0F766E;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
     line-height: 1.35;
-    font-size: 0.88rem;
-    font-weight: 450;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
+  }
+  div[data-testid="stColumn"]:has(.solution-card) > div[data-testid="stVerticalBlock],
+  div[data-testid="stColumn"]:has(.solution-card) > div[data-testid="stVerticalBlock"] > div[data-testid="stElementContainer"]:has(.solution-card),
+  div[data-testid="stColumn"]:has(.solution-card) [data-testid="stMarkdownContainer"],
+  div[data-testid="stColumn"]:has(.solution-card) [data-testid="stMarkdownContainer"] > div {
+    height: 100% !important;
+    flex: 1 1 auto !important;
   }
   .nutrient-pills {
     display: flex;
@@ -2913,7 +3065,10 @@ st.markdown(
       font-size: clamp(1.45rem, 7vw, 1.85rem) !important;
       line-height: 1.12 !important;
     }
-    .solution-card p,
+    .solution-card .sol-impact { font-size: 0.82rem !important; }
+    .solution-card .sol-action { font-size: 0.74rem !important; }
+    .solution-card h3 { font-size: 0.95rem !important; line-height: 1.25 !important; }
+    .sol-badge { width: 2.75rem; height: 2.75rem; border-radius: 11px; }
     .guide-card p,
     .share-card-box,
     .chat-bubble p {
@@ -2974,16 +3129,25 @@ st.markdown(
     .deal-card,
     .solution-card,
     .smart-save-card {
-      border-radius: 18px !important;
+      border-radius: 16px !important;
       box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05) !important;
     }
+    .solution-card {
+      min-height: 138px;
+      padding: 0.85rem 0.8rem 0.8rem;
+      gap: 0.45rem;
+    }
     .deal-title,
-    .solution-card h3,
     .smart-save-card .smart-save-name {
       font-size: 0.9rem !important;
       line-height: 1.4 !important;
       word-break: keep-all !important;
       overflow-wrap: anywhere !important;
+      hyphens: none !important;
+    }
+    .solution-card h3 {
+      word-break: normal !important;
+      overflow-wrap: break-word !important;
       hyphens: none !important;
     }
     .deal-img-wrap {
@@ -4232,7 +4396,10 @@ def render_symptom_step() -> None:
 
 def render_solution_step() -> None:
     lang = current_lang()
-    type_bot_message(f"step2_intro_{lang}", t("step2_intro", lang))
+    st.markdown(
+        f'<p class="sol-intro">{esc(t("step2_intro", lang))}</p>',
+        unsafe_allow_html=True,
+    )
 
     selected_ids = list(st.session_state.selected_symptoms)
     other_text = st.session_state.other_text
@@ -4242,10 +4409,11 @@ def render_solution_step() -> None:
 
     labels = selection_labels(selected_ids, other_text, lang=lang)
     if labels:
+        # Explicit separator spaces keep chips from gluing if flex gap is dropped.
+        chips = " ".join(f'<span class="sel-chip">{esc(x)}</span>' for x in labels)
         st.markdown(
-            '<div class="selected-bar">'
-            + "".join(f'<span class="sel-chip">{esc(x)}</span>' for x in labels)
-            + "</div>",
+            f'<p class="sol-selected-label">{esc(t("sol_selected_label", lang))}</p>'
+            f'<div class="selected-bar">{chips}</div>',
             unsafe_allow_html=True,
         )
 
@@ -4254,36 +4422,40 @@ def render_solution_step() -> None:
             f'<div class="empty">{esc(t("empty_deals", lang))}</div>',
             unsafe_allow_html=True,
         )
+        st.session_state.selected_nutrients = []
     else:
         for i in range(0, len(nutrients), 2):
-            cols = st.columns(2, gap="medium")
+            cols = st.columns(2, gap="small")
             chunk = nutrients[i : i + 2]
             for col, nutrient in zip(cols, chunk):
                 with col:
-                    impact_s = clip_copy(nutrient["impact"], max_chars=78)
+                    impact_s = clip_copy(nutrient["impact"], max_chars=72)
                     action_s = clip_copy(
-                        nutrient["action"].replace("**", ""),
-                        max_chars=56,
-                    )
-                    action_html = esc(action_s).replace(
-                        esc(nutrient["name"]),
-                        f"<b>{esc(nutrient['name'])}</b>",
+                        re.sub(r"\*+", "", nutrient["action"] or ""),
+                        max_chars=42,
                     )
                     st.markdown(
                         (
                             '<div class="solution-card">'
+                            '<div class="sol-head">'
+                            f"{nutrient_badge_html(str(nutrient['name']))}"
+                            '<div class="sol-head-text">'
                             f'<p class="sol-kicker">{esc(t("nutrient_kicker", lang))}</p>'
                             f'<h3>{esc(nutrient["name"])}</h3>'
-                            f"<p>{esc(impact_s)}</p><p>{action_html}</p></div>"
+                            "</div></div>"
+                            f'<p class="sol-impact">{esc(impact_s)}</p>'
+                            f'<p class="sol-action">{esc(action_s)}</p>'
+                            "</div>"
                         ),
                         unsafe_allow_html=True,
                     )
+            # Lone last card: fill empty column so grid stays balanced.
+            if len(chunk) == 1:
+                with cols[1]:
+                    st.markdown('<div aria-hidden="true"></div>', unsafe_allow_html=True)
 
-        pill_html = "".join(
-            f'<span class="nutrient-pill">{esc(n["name"])}</span>' for n in nutrients
-        )
         st.markdown(
-            f'<div class="nutrient-pills">{pill_html}</div>',
+            f'<p class="sol-intro" style="margin-top:0.65rem;">{esc(t("sol_action_hint", lang))}</p>',
             unsafe_allow_html=True,
         )
         st.session_state.selected_nutrients = [n["name"] for n in nutrients]

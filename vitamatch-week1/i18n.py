@@ -245,13 +245,15 @@ UI: dict[str, dict[str, str]] = {
  'other_title': {'zh': '其他', 'en': 'Other', 'ko': '기타'},
  'other_tag': {'zh': '自定义', 'en': 'Custom', 'ko': '직접 입력'},
  'step2_intro': {
-     'zh': '根据你的选择，这些营养素常被优先考虑。',
-     'en': 'Based on your picks, these nutrients are common next steps.',
-     'ko': '선택하신 내용 기준으로 자주 보는 영양소입니다.',
+     'zh': '根据你的选择，优先考虑这些营养素。',
+     'en': 'Based on your selection, these nutrients are worth reviewing first.',
+     'ko': '선택하신 내용 기준으로 먼저 볼 영양소입니다.',
  },
  'nutrient_kicker': {'zh': '营养素', 'en': 'Nutrient', 'ko': '영양소'},
+ 'sol_selected_label': {'zh': '已选症状', 'en': 'Selected concerns', 'ko': '선택한 증상'},
+ 'sol_action_hint': {'zh': '下一步可查看最低价', 'en': 'Next: compare lowest AU prices', 'ko': '다음: 호주 최저가 비교'},
  'back': {'zh': '← 返回', 'en': '← Back', 'ko': '← 뒤로'},
- 'show_deals': {'zh': '查看最低价门店', 'en': 'Show Cheapest Stores', 'ko': '최저가 매장 보기'},
+ 'show_deals': {'zh': '查看最低价', 'en': 'Show lowest deals', 'ko': '최저가 보기'},
  'step3_intro': {
      'zh': '匹配营养素的澳洲最低价 — 先看每种最低价，再看全部列表。',
      'en': 'Lowest AU deals for your nutrients — best per nutrient, then the full list.',
@@ -884,72 +886,72 @@ SYMPTOM_I18N: dict[str, dict[str, dict[str, str]]] = {'tiredness': {'tag': {'zh'
 
 NUTRIENT_I18N: dict[str, dict[str, dict[str, str]]] = {
  'Vitamin B12': {
-     'impact': {'zh': '缺乏 B12 时易疲劳、无力、脑雾。', 'en': 'Low B12 → fatigue, weakness, brain fog.', 'ko': 'B12 부족 → 피로·무력·브레인 포그.'},
-     'action': {'zh': '优先考虑补充 **维生素 B12**。', 'en': 'Prioritise **Vitamin B12**.', 'ko': '**비타민 B12**를 우선 챙기세요.'},
+     'impact': {'zh': '支持精力与清晰度。', 'en': 'Supports energy and mental clarity.', 'ko': '에너지와 맑은 정신에 도움.'},
+     'action': {'zh': '优先考虑 B12', 'en': 'Prioritise B12', 'ko': 'B12 우선 검토'},
  },
  'Iron': {
-     'impact': {'zh': '缺铁时携氧下降，日常易没劲。', 'en': 'Low iron → weaker oxygen delivery and energy.', 'ko': '철분 부족 → 산소 운반·에너지 저하.'},
-     'action': {'zh': '合适时补充 **铁**。', 'en': 'Consider **Iron** when appropriate.', 'ko': '필요할 때 **철분**을 고려하세요.'},
+     'impact': {'zh': '支持携氧与日常体力。', 'en': 'Supports oxygen delivery and stamina.', 'ko': '산소 운반·스태미나에 도움.'},
+     'action': {'zh': '合适时补充铁', 'en': 'Consider iron when appropriate', 'ko': '필요 시 철분 검토'},
  },
  'CoQ10': {
-     'impact': {'zh': '辅酶 Q10 不足时细胞能量感变弱。', 'en': 'Low CoQ10 → cellular energy can feel flat.', 'ko': 'CoQ10 부족 → 세포 에너지감 저하.'},
-     'action': {'zh': '可补充 **辅酶 Q10**。', 'en': 'Try **CoQ10**.', 'ko': '**CoQ10**을 고려하세요.'},
+     'impact': {'zh': '支持细胞能量代谢。', 'en': 'Supports cellular energy metabolism.', 'ko': '세포 에너지 대사에 도움.'},
+     'action': {'zh': '可考虑辅酶 Q10', 'en': 'Consider CoQ10', 'ko': 'CoQ10 검토'},
  },
  'Vitamin C': {
-     'impact': {'zh': '缺乏维生素 C 时免疫与恢复变慢。', 'en': 'Low Vitamin C → slower immune recovery.', 'ko': '비타민 C 부족 → 면역·회복 둔화.'},
-     'action': {'zh': '补充 **维生素 C**。', 'en': 'Add **Vitamin C**.', 'ko': '**비타민 C**를 챙기세요.'},
+     'impact': {'zh': '支持免疫与恢复。', 'en': 'Supports immune recovery.', 'ko': '면역·회복에 도움.'},
+     'action': {'zh': '可补充维生素 C', 'en': 'Consider Vitamin C', 'ko': '비타민 C 검토'},
  },
  'Vitamin D': {
-     'impact': {'zh': '缺 D 影响骨骼、肌肉与季节免疫。', 'en': 'Low Vitamin D → bones, muscle, seasonal immunity.', 'ko': '비타민 D 부족 → 뼈·근육·계절 면역.'},
-     'action': {'zh': '补充 **维生素 D**。', 'en': 'Add **Vitamin D**.', 'ko': '**비타민 D**를 챙기세요.'},
+     'impact': {'zh': '支持骨骼、肌肉与季节免疫。', 'en': 'Supports bones, muscle, and seasonal immunity.', 'ko': '뼈·근육·계절 면역에 도움.'},
+     'action': {'zh': '可补充维生素 D', 'en': 'Consider Vitamin D', 'ko': '비타민 D 검토'},
  },
  'Zinc': {
-     'impact': {'zh': '缺锌时免疫与修复支持变弱。', 'en': 'Low zinc → weaker immune / repair support.', 'ko': '아연 부족 → 면역·회복 지원 약화.'},
-     'action': {'zh': '适量补充 **锌**。', 'en': 'Add **Zinc**.', 'ko': '**아연**을 적절히 챙기세요.'},
+     'impact': {'zh': '支持免疫与组织修复。', 'en': 'Supports immunity and tissue repair.', 'ko': '면역·조직 회복에 도움.'},
+     'action': {'zh': '可适量补充锌', 'en': 'Consider Zinc', 'ko': '아연 검토'},
  },
  'Calcium': {
-     'impact': {'zh': '缺钙时骨强度支持不足。', 'en': 'Low calcium → weaker bone support.', 'ko': '칼슘 부족 → 뼈 강도 지원 약화.'},
-     'action': {'zh': '补充 **钙**。', 'en': 'Add **Calcium**.', 'ko': '**칼슘**을 챙기세요.'},
+     'impact': {'zh': '支持骨骼强度。', 'en': 'Supports bone strength.', 'ko': '뼈 강도에 도움.'},
+     'action': {'zh': '可补充钙', 'en': 'Consider Calcium', 'ko': '칼슘 검토'},
  },
  'Magnesium': {
-     'impact': {'zh': '缺镁时易紧绷、恢复慢、睡眠不安。', 'en': 'Low magnesium → tightness, slow recovery, restless sleep.', 'ko': '마그네슘 부족 → 긴장·회복 지연·수면 불안.'},
-     'action': {'zh': '补充 **镁**。', 'en': 'Add **Magnesium**.', 'ko': '**마그네슘**을 챙기세요.'},
+     'impact': {'zh': '支持放松、恢复与睡眠。', 'en': 'Supports relaxation, recovery, and sleep.', 'ko': '이완·회복·수면에 도움.'},
+     'action': {'zh': '可补充镁', 'en': 'Consider Magnesium', 'ko': '마그네슘 검토'},
  },
  'Glucosamine': {
-     'impact': {'zh': '关节不适时常关注软骨支持。', 'en': 'Joint discomfort → cartilage-support nutrients.', 'ko': '관절 불편 → 연골 지원 성분을 봅니다.'},
-     'action': {'zh': '可考虑 **氨基葡萄糖**。', 'en': 'Consider **Glucosamine**.', 'ko': '**글루코사민**을 고려하세요.'},
+     'impact': {'zh': '支持关节软骨舒适。', 'en': 'Supports joint cartilage comfort.', 'ko': '관절·연골 편안함에 도움.'},
+     'action': {'zh': '可考虑氨基葡萄糖', 'en': 'Consider Glucosamine', 'ko': '글루코사민 검토'},
  },
  'B-Complex / Multivitamin': {
-     'impact': {'zh': 'B 族不足时抗压与能量易失衡。', 'en': 'Low B-vitamins → stress resilience and energy feel off.', 'ko': 'B군 부족 → 스트레스·에너지 균형 흔들림.'},
-     'action': {'zh': '可选 **复合 B / 多种维生素**。', 'en': 'Try a **B-Complex / Multivitamin**.', 'ko': '**B콤플렉스 / 종합비타민**을 고려하세요.'},
+     'impact': {'zh': '支持能量与抗压平衡。', 'en': 'Supports energy and stress balance.', 'ko': '에너지·스트레스 균형에 도움.'},
+     'action': {'zh': '可考虑复合 B', 'en': 'Consider B-complex', 'ko': 'B콤플렉스 검토'},
  },
  'Omega-3 / Fish Oil': {
-     'impact': {'zh': '缺乏 Omega-3 时脑与神经支持变弱。', 'en': 'Low Omega-3 → brain and nerve support can dip.', 'ko': '오메가3 부족 → 뇌·신경 지원 약화.'},
-     'action': {'zh': '补充 **Omega-3 / 鱼油**。', 'en': 'Add **Omega-3 / Fish Oil**.', 'ko': '**오메가3 / 피쉬오일**을 챙기세요.'},
+     'impact': {'zh': '支持脑与神经健康。', 'en': 'Supports brain and nerve health.', 'ko': '뇌·신경 건강에 도움.'},
+     'action': {'zh': '可补充 Omega-3', 'en': 'Consider Omega-3', 'ko': '오메가3 검토'},
  },
  'Vitamin A': {
-     'impact': {'zh': '用眼疲劳时关注维生素 A 护眼。', 'en': 'Screen fatigue → Vitamin A / eye-care often discussed.', 'ko': '화면 피로 → 비타민 A·눈 케어를 봅니다.'},
-     'action': {'zh': '可考虑 **维生素 A**。', 'en': 'Consider **Vitamin A**.', 'ko': '**비타민 A**를 고려하세요.'},
+     'impact': {'zh': '支持用眼与视觉护理。', 'en': 'Supports eye comfort and vision care.', 'ko': '눈 편안함·시력 케어에 도움.'},
+     'action': {'zh': '可考虑维生素 A', 'en': 'Consider Vitamin A', 'ko': '비타민 A 검토'},
  },
  'Probiotics': {
-     'impact': {'zh': '肠道失衡时日常舒适感变差。', 'en': 'Gut imbalance → comfort and regularity feel harder.', 'ko': '장 균형 흔들림 → 편안함·규칙성 저하.'},
-     'action': {'zh': '补充 **益生菌**。', 'en': 'Add **Probiotics**.', 'ko': '**프로바이오틱스**를 챙기세요.'},
+     'impact': {'zh': '支持肠道舒适与平衡。', 'en': 'Supports gut comfort and balance.', 'ko': '장 편안함·균형에 도움.'},
+     'action': {'zh': '可补充益生菌', 'en': 'Consider probiotics', 'ko': '프로바이오틱스 검토'},
  },
  'Collagen': {
-     'impact': {'zh': '发肤甲变弱时常看胶原蛋白。', 'en': 'Weaker hair/skin/nails → collagen often explored.', 'ko': '모발·피부·손톱 약화 → 콜라겐을 봅니다.'},
-     'action': {'zh': '可考虑 **胶原蛋白**。', 'en': 'Consider **Collagen**.', 'ko': '**콜라겐**을 고려하세요.'},
+     'impact': {'zh': '支持发肤甲结构。', 'en': 'Supports hair, skin, and nail structure.', 'ko': '모발·피부·손톱 구조에 도움.'},
+     'action': {'zh': '可考虑胶原蛋白', 'en': 'Consider collagen', 'ko': '콜라겐 검토'},
  },
  'Milk Thistle': {
-     'impact': {'zh': '肝脏保养时常提到奶蓟草。', 'en': 'Liver-care routines often include milk thistle.', 'ko': '간 케어에 밀크씨슬을 자주 씁니다.'},
-     'action': {'zh': '可选 **奶蓟草**。', 'en': 'Try **Milk Thistle**.', 'ko': '**밀크씨슬**을 고려하세요.'},
+     'impact': {'zh': '常用于肝脏保养。', 'en': 'Often used in liver-care routines.', 'ko': '간 케어에 자주 사용.'},
+     'action': {'zh': '可考虑奶蓟草', 'en': 'Consider milk thistle', 'ko': '밀크씨슬 검토'},
  },
  'Lutein': {
-     'impact': {'zh': '用眼疲劳、蓝光多时看叶黄素。', 'en': 'Screen / blue-light fatigue → lutein often discussed.', 'ko': '눈 피로·블루라이트 → 루테인을 봅니다.'},
-     'action': {'zh': '可选 **叶黄素**。', 'en': 'Try **Lutein**.', 'ko': '**루테인**을 고려하세요.'},
+     'impact': {'zh': '支持屏幕用眼舒适。', 'en': 'Supports screen-related eye comfort.', 'ko': '화면 사용 시 눈 편안함에 도움.'},
+     'action': {'zh': '可考虑叶黄素', 'en': 'Consider lutein', 'ko': '루테인 검토'},
  },
  'Green Lipped Mussel': {
-     'impact': {'zh': '关节不适时常看绿唇贻贝。', 'en': 'Joint comfort routines often include green lipped mussel.', 'ko': '관절 불편 → 초록입홍합을 봅니다.'},
-     'action': {'zh': '可选 **绿唇贻贝**。', 'en': 'Try **Green Lipped Mussel**.', 'ko': '**초록입홍합**을 고려하세요.'},
+     'impact': {'zh': '支持关节舒适。', 'en': 'Supports joint comfort.', 'ko': '관절 편안함에 도움.'},
+     'action': {'zh': '可考虑绿唇贻贝', 'en': 'Consider green lipped mussel', 'ko': '초록입홍합 검토'},
  },
 }
 
