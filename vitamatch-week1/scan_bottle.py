@@ -23,9 +23,11 @@ from database import BASE_DIR, DB_PATH, get_connection, init_db
 from i18n import LANG_EN, LANG_KO, LANG_ZH
 from recommend import Recommendation, load_catalog, recommend_supplements
 
-MAX_UPLOAD_BYTES = 4 * 1024 * 1024
-VISION_MAX_EDGE = 1024
-VISION_JPEG_QUALITY = 80
+# Raw phone photos can be ~5–12MB; compress first, then enforce prepared size.
+MAX_RAW_UPLOAD_BYTES = 20 * 1024 * 1024
+MAX_UPLOAD_BYTES = 4 * 1024 * 1024  # post-compress safety ceiling
+VISION_MAX_EDGE = 1280
+VISION_JPEG_QUALITY = 78
 DEFAULT_SESSION_SCAN_LIMIT = 5
 DEFAULT_DAILY_SCAN_LIMIT = 100
 GEMINI_MODEL = "gemini-2.5-flash"
@@ -612,26 +614,60 @@ def sha256_bytes(data: bytes) -> str:
 
 
 def prepare_vision_image(image_bytes: bytes) -> tuple[bytes, str]:
-    """Reject >4MB uploads; resize/compress to ≤1024px JPEG q=80 for Vision."""
-    if len(image_bytes) > MAX_UPLOAD_BYTES:
+    """Compress-first: allow large phone raws, then ≤1280px JPEG q≈78 for Vision.
+
+    Rejects only absurd raw payloads (>20MB) or images that remain >4MB after
+    aggressive re-encode. Always returns JPEG RGB bytes.
+    """
+    if not image_bytes:
+        raise VisionLimitError("file_too_large", "Empty image upload.")
+    if len(image_bytes) > MAX_RAW_UPLOAD_BYTES:
         raise VisionLimitError(
             "file_too_large",
-            f"Image exceeds 4MB ({len(image_bytes) / (1024 * 1024):.1f}MB). Please upload a smaller photo.",
+            (
+                f"Image exceeds {MAX_RAW_UPLOAD_BYTES // (1024 * 1024)}MB raw "
+                f"({len(image_bytes) / (1024 * 1024):.1f}MB). Please retake a smaller photo."
+            ),
         )
     try:
         from PIL import Image
     except ImportError as exc:
         raise VisionLimitError("pillow_missing", "Pillow is required to compress scan photos.") from exc
 
+    def _encode(img: Any, quality: int) -> bytes:
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=quality, optimize=True)
+        return buf.getvalue()
+
     with Image.open(io.BytesIO(image_bytes)) as img:
         img = img.convert("RGB")
         w, h = img.size
         scale = min(1.0, VISION_MAX_EDGE / float(max(w, h, 1)))
         if scale < 1.0:
-            img = img.resize((max(1, int(w * scale)), max(1, int(h * scale))), Image.Resampling.LANCZOS)
-        buf = io.BytesIO()
-        img.save(buf, format="JPEG", quality=VISION_JPEG_QUALITY, optimize=True)
-        return buf.getvalue(), "image/jpeg"
+            img = img.resize(
+                (max(1, int(w * scale)), max(1, int(h * scale))),
+                Image.Resampling.LANCZOS,
+            )
+        prepared = _encode(img, VISION_JPEG_QUALITY)
+        if len(prepared) > MAX_UPLOAD_BYTES:
+            # Second pass: smaller edge + lower quality for stubborn photos.
+            w2, h2 = img.size
+            scale2 = min(1.0, 1024 / float(max(w2, h2, 1)))
+            if scale2 < 1.0:
+                img = img.resize(
+                    (max(1, int(w2 * scale2)), max(1, int(h2 * scale2))),
+                    Image.Resampling.LANCZOS,
+                )
+            prepared = _encode(img, 70)
+        if len(prepared) > MAX_UPLOAD_BYTES:
+            raise VisionLimitError(
+                "file_too_large",
+                (
+                    f"Image still exceeds 4MB after compress "
+                    f"({len(prepared) / (1024 * 1024):.1f}MB). Please retake the label closer."
+                ),
+            )
+        return prepared, "image/jpeg"
 
 
 def cache_get(image_sha: str) -> BottleScan | None:
@@ -977,10 +1013,13 @@ def analyze_bottle_image(
     """
     Cost-controlled Vision path.
     Returns (scan, status, detail_en, detail_zh, provider).
+
+    SHA-256 cache keys: raw upload digest (skip recompress on hit) and
+    prepared JPEG digest (canonical Vision input). Duplicate photos reuse
+    the cached BottleScan and never call Vision again.
     """
-    prepared, prep_mime = prepare_vision_image(image_bytes)
-    digest = sha256_bytes(prepared)
-    cached = cache_get(digest)
+    raw_digest = sha256_bytes(image_bytes)
+    cached = cache_get(raw_digest)
     if cached is not None:
         return (
             cached,
@@ -989,6 +1028,21 @@ def analyze_bottle_image(
             "已命中本地扫描缓存（未调用 Vision API）。",
             "cache",
         )
+
+    prepared, prep_mime = prepare_vision_image(image_bytes)
+    digest = sha256_bytes(prepared)
+    if digest != raw_digest:
+        cached = cache_get(digest)
+        if cached is not None:
+            # Link raw hash → same result so identical re-uploads skip prepare next time.
+            cache_put(raw_digest, cached)
+            return (
+                cached,
+                "cache",
+                "Served from local SHA-256 scan cache (no Vision API call).",
+                "已命中本地扫描缓存（未调用 Vision API）。",
+                "cache",
+            )
 
     anon = (session_id or "").strip()
     if anon:
@@ -1004,6 +1058,11 @@ def analyze_bottle_image(
             f"Daily Vision limit reached ({daily_scan_limit()}). Use a sample scan or text search.",
         )
 
+    def _remember(scan: BottleScan) -> None:
+        cache_put(digest, scan)
+        if digest != raw_digest:
+            cache_put(raw_digest, scan)
+
     notes_en: list[str] = []
     notes_zh: list[str] = []
     gemini_scan, g_status, g_en, g_zh = analyze_with_gemini(prepared, prep_mime, lang=lang)
@@ -1011,7 +1070,7 @@ def analyze_bottle_image(
         bump_daily_vision_count()
         if anon:
             bump_session_vision_count(anon)
-        cache_put(digest, gemini_scan)
+        _remember(gemini_scan)
         return gemini_scan, "vision", g_en, g_zh, "gemini"
     notes_en.append(g_en)
     notes_zh.append(g_zh)
@@ -1021,7 +1080,7 @@ def analyze_bottle_image(
         bump_daily_vision_count()
         if anon:
             bump_session_vision_count(anon)
-        cache_put(digest, openai_scan)
+        _remember(openai_scan)
         return openai_scan, "vision", o_en, o_zh, "openai"
     notes_en.append(o_en)
     notes_zh.append(o_zh)
@@ -1041,7 +1100,7 @@ def _ko_status_line(status: str, hint: str | None = None, extra: str = "") -> st
     """Korean one-liner for Vision / demo fallback status."""
     hint_bit = f" 파일명 힌트 “{hint}” 매칭." if hint else " 아래 샘플·검색으로 바꿀 수 있습니다."
     mapping = {
-        "too_large": "이미지가 4MB를 초과해 데모 결과로 안내합니다." + hint_bit,
+        "too_large": "이미지가 너무 커서 압축 후에도 분석할 수 없어 데모 결과로 안내합니다." + hint_bit,
         "no_key": ".env 로드 후에도 Vision API 키를 인식하지 못해 데모로 안내합니다." + hint_bit,
         "fallback": "Vision 결과가 없어 데모로 안내합니다." + hint_bit,
         "auth_error": "Vision 인증/권한 오류로 데모로 안내합니다." + hint_bit,
@@ -1096,17 +1155,19 @@ def analyze_upload_or_fallback(
             provider=provider,
         )
 
-    if len(image_bytes) > MAX_UPLOAD_BYTES:
+    # Compress-first on the Vision path — do not hard-reject ~5MB phone photos here.
+    # Only absurd raw sizes (>20MB) fall back before prepare_vision_image runs.
+    if len(image_bytes) > MAX_RAW_UPLOAD_BYTES:
         scan, hint = fallback_scan_from_hint(filename_hint)
         return _pack(
             scan,
             "too_large",
             detail=(
-                f"Image exceeds 4MB — demo fallback"
+                f"Image exceeds {MAX_RAW_UPLOAD_BYTES // (1024 * 1024)}MB raw — demo fallback"
                 + (f" matched “{hint}”." if hint else " (no filename keyword; pick a sample or search).")
             ),
             detail_zh=(
-                "图片超过 4MB，已使用演示回退"
+                f"图片原始体积超过 {MAX_RAW_UPLOAD_BYTES // (1024 * 1024)}MB，已使用演示回退"
                 + (f"（按文件名匹配到 “{hint}”）。" if hint else "（未识别文件名关键词，请改选样例或搜索）。")
             ),
             hint=hint,

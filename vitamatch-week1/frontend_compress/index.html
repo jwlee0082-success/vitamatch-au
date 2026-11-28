@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <style>
+      :root { color-scheme: light; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        font-family: "Plus Jakarta Sans", Inter, system-ui, sans-serif;
+        background: transparent;
+      }
+      #wrap { width: 100%; box-sizing: border-box; }
+      .guide {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 3 / 4;
+        max-height: 280px;
+        margin: 0 0 0.75rem;
+        border-radius: 18px;
+        overflow: hidden;
+        background:
+          linear-gradient(180deg, rgba(15, 23, 42, 0.04), rgba(15, 23, 42, 0.12)),
+          #0B1220;
+        border: 1px solid #1E293B;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .frame {
+        width: 58%;
+        height: 72%;
+        border: 2px dashed rgba(94, 234, 212, 0.85);
+        border-radius: 14px;
+        box-shadow: 0 0 0 999px rgba(2, 6, 23, 0.35);
+        position: relative;
+      }
+      .frame::after {
+        content: "";
+        position: absolute;
+        left: 12%;
+        right: 12%;
+        top: 18%;
+        height: 38%;
+        border: 1px solid rgba(153, 246, 228, 0.45);
+        border-radius: 8px;
+      }
+      .guide-hint {
+        position: absolute;
+        bottom: 0.7rem;
+        left: 0.75rem;
+        right: 0.75rem;
+        text-align: center;
+        color: #E2E8F0;
+        font-size: 0.78rem;
+        font-weight: 650;
+        line-height: 1.35;
+        word-break: keep-all;
+      }
+      .preview {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: none;
+      }
+      .preview.on { display: block; }
+      .actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.45rem;
+      }
+      button {
+        border: 0;
+        border-radius: 14px;
+        padding: 0.78rem 0.6rem;
+        font-weight: 750;
+        font-size: 0.86rem;
+        cursor: pointer;
+        font-family: inherit;
+      }
+      #camBtn {
+        background: #14B8A6;
+        color: #042F2E;
+      }
+      #galBtn {
+        background: #0B1220;
+        color: #F8FAFC;
+      }
+      button:disabled { opacity: 0.65; cursor: wait; }
+      #status {
+        margin-top: 0.45rem;
+        min-height: 1.2em;
+        font-size: 0.78rem;
+        color: #64748B;
+        line-height: 1.4;
+        word-break: keep-all;
+      }
+      #status.ok { color: #0F766E; font-weight: 650; }
+      #status.err { color: #B91C1C; }
+      #barWrap {
+        margin-top: 0.4rem;
+        height: 6px;
+        border-radius: 999px;
+        background: #E2E8F0;
+        overflow: hidden;
+        display: none;
+      }
+      #barWrap.on { display: block; }
+      #bar {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #0F766E, #14B8A6);
+        transition: width 0.2s ease;
+      }
+      input[type="file"] { display: none; }
+    </style>
+  </head>
+  <body>
+    <div id="wrap">
+      <div class="guide" aria-hidden="true">
+        <img id="preview" class="preview" alt="" />
+        <div class="frame" id="frame"></div>
+        <div class="guide-hint" id="guideHint">Align the label inside the frame</div>
+      </div>
+      <div class="actions">
+        <button type="button" id="camBtn">Camera</button>
+        <button type="button" id="galBtn">Gallery</button>
+      </div>
+      <div id="barWrap"><div id="bar"></div></div>
+      <div id="status"></div>
+      <input id="camInput" type="file" accept="image/*" capture="environment" />
+      <input id="galInput" type="file" accept="image/*" />
+    </div>
+    <script>
+      const Streamlit = {
+        setFrameHeight(height) {
+          window.parent.postMessage(
+            { isStreamlitMessage: true, type: "streamlit:setFrameHeight", height },
+            "*"
+          );
+        },
+        setComponentValue(value) {
+          window.parent.postMessage(
+            { isStreamlitMessage: true, type: "streamlit:setComponentValue", value },
+            "*"
+          );
+        },
+        setComponentReady() {
+          window.parent.postMessage(
+            { isStreamlitMessage: true, type: "streamlit:componentReady", apiVersion: 1 },
+            "*"
+          );
+        },
+      };
+
+      const MAX_EDGE = 1400;
+      const JPEG_Q = 0.78;
+
+      const camBtn = document.getElementById("camBtn");
+      const galBtn = document.getElementById("galBtn");
+      const camInput = document.getElementById("camInput");
+      const galInput = document.getElementById("galInput");
+      const status = document.getElementById("status");
+      const barWrap = document.getElementById("barWrap");
+      const bar = document.getElementById("bar");
+      const preview = document.getElementById("preview");
+      const frame = document.getElementById("frame");
+      const guideHint = document.getElementById("guideHint");
+
+      let labels = {
+        camera: "Camera",
+        gallery: "Gallery",
+        guide: "Align the label inside the frame",
+        compressing: "Compressing photo…",
+        ready: "Ready · compressed for fast upload",
+        error: "Could not compress this photo. Try again.",
+      };
+
+      function resize() {
+        const h = Math.max(120, document.body.scrollHeight + 8);
+        Streamlit.setFrameHeight(h);
+      }
+
+      function setBusy(on) {
+        camBtn.disabled = on;
+        galBtn.disabled = on;
+        barWrap.classList.toggle("on", on);
+        if (!on) bar.style.width = "0%";
+      }
+
+      function setProgress(pct, msg, cls) {
+        bar.style.width = Math.max(0, Math.min(100, pct)) + "%";
+        status.textContent = msg || "";
+        status.className = cls || "";
+        resize();
+      }
+
+      function loadImage(file) {
+        return new Promise(function (resolve, reject) {
+          const url = URL.createObjectURL(file);
+          const img = new Image();
+          img.onload = function () {
+            URL.revokeObjectURL(url);
+            resolve(img);
+          };
+          img.onerror = function () {
+            URL.revokeObjectURL(url);
+            reject(new Error("decode"));
+          };
+          img.src = url;
+        });
+      }
+
+      function canvasToBlob(canvas, quality) {
+        return new Promise(function (resolve) {
+          canvas.toBlob(
+            function (blob) {
+              resolve(blob);
+            },
+            "image/jpeg",
+            quality
+          );
+        });
+      }
+
+      function blobToDataUrl(blob) {
+        return new Promise(function (resolve, reject) {
+          const reader = new FileReader();
+          reader.onload = function () { resolve(String(reader.result || "")); };
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+      }
+
+      async function compressFile(file) {
+        setBusy(true);
+        setProgress(12, labels.compressing, "");
+        const img = await loadImage(file);
+        setProgress(40, labels.compressing, "");
+        const w0 = img.naturalWidth || img.width;
+        const h0 = img.naturalHeight || img.height;
+        const scale = Math.min(1, MAX_EDGE / Math.max(w0, h0, 1));
+        const w = Math.max(1, Math.round(w0 * scale));
+        const h = Math.max(1, Math.round(h0 * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d", { alpha: false });
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        setProgress(70, labels.compressing, "");
+        const blob = await canvasToBlob(canvas, JPEG_Q);
+        if (!blob) throw new Error("toBlob");
+        const dataUrl = await blobToDataUrl(blob);
+        const b64 = dataUrl.split(",")[1] || "";
+        preview.src = dataUrl;
+        preview.classList.add("on");
+        frame.style.opacity = "0.35";
+        setProgress(100, labels.ready, "ok");
+        setBusy(false);
+        const origKb = Math.round(file.size / 1024);
+        const compKb = Math.round(blob.size / 1024);
+        status.textContent =
+          labels.ready + " · " + origKb + "KB → " + compKb + "KB";
+        resize();
+        return {
+          name: (file.name || "bottle.jpg").replace(/\.[^.]+$/, "") + ".jpg",
+          mime: "image/jpeg",
+          b64: b64,
+          width: w,
+          height: h,
+          original_bytes: file.size,
+          compressed_bytes: blob.size,
+          ts: Date.now(),
+        };
+      }
+
+      async function onPick(file) {
+        if (!file) return;
+        try {
+          const payload = await compressFile(file);
+          Streamlit.setComponentValue(payload);
+        } catch (e) {
+          setBusy(false);
+          setProgress(0, labels.error, "err");
+        }
+      }
+
+      camBtn.addEventListener("click", function () { camInput.click(); });
+      galBtn.addEventListener("click", function () { galInput.click(); });
+      camInput.addEventListener("change", function () {
+        const f = camInput.files && camInput.files[0];
+        camInput.value = "";
+        onPick(f);
+      });
+      galInput.addEventListener("change", function () {
+        const f = galInput.files && galInput.files[0];
+        galInput.value = "";
+        onPick(f);
+      });
+
+      function applyArgs(args) {
+        if (!args) return;
+        labels.camera = args.camera_label || labels.camera;
+        labels.gallery = args.gallery_label || labels.gallery;
+        labels.guide = args.guide_hint || labels.guide;
+        labels.compressing = args.compressing || labels.compressing;
+        labels.ready = args.ready || labels.ready;
+        labels.error = args.error || labels.error;
+        camBtn.textContent = labels.camera;
+        galBtn.textContent = labels.gallery;
+        guideHint.textContent = labels.guide;
+        resize();
+      }
+
+      function onRender(event) {
+        const data = event.data;
+        if (!data || data.type !== "streamlit:render") return;
+        applyArgs(data.args || {});
+      }
+
+      window.addEventListener("message", onRender);
+      Streamlit.setComponentReady();
+      Streamlit.setFrameHeight(360);
+    </script>
+  </body>
+</html>

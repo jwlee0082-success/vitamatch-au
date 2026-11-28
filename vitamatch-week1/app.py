@@ -7,6 +7,7 @@ is used only for Vision rate limits and affiliate click_logs — never name/emai
 
 from __future__ import annotations
 
+import base64
 import html
 import json
 import os
@@ -90,6 +91,11 @@ _GPS_COMPONENT_DIR = Path(__file__).resolve().parent / "frontend_gps"
 _gps_detect_component = components.declare_component(
     "vm_gps_detect",
     path=str(_GPS_COMPONENT_DIR),
+)
+_COMPRESS_COMPONENT_DIR = Path(__file__).resolve().parent / "frontend_compress"
+_compress_photo_component = components.declare_component(
+    "vm_compress_photo",
+    path=str(_COMPRESS_COMPONENT_DIR),
 )
 # Local .env is optional — Railway/production injects env vars directly.
 if _ENV_FILE.is_file():
@@ -3913,6 +3919,85 @@ def _consume_gps_component_value(gps_value: Any) -> bool:
     return True
 
 
+def _consume_compress_component_value(value: Any, *, prefix: str = "scan") -> bool:
+    """Store client-compressed JPEG (base64) in session. Returns True on new photo."""
+    if not isinstance(value, dict):
+        return False
+    b64 = value.get("b64")
+    if not isinstance(b64, str) or not b64:
+        return False
+    ts = value.get("ts")
+    ts_key = f"_{prefix}_compress_ts"
+    if ts == st.session_state.get(ts_key):
+        return False
+    st.session_state[ts_key] = ts
+    st.session_state[f"{prefix}_compressed_b64"] = b64
+    st.session_state[f"{prefix}_compressed_name"] = str(value.get("name") or "bottle.jpg")
+    st.session_state[f"{prefix}_compressed_mime"] = str(value.get("mime") or "image/jpeg")
+    st.session_state[f"{prefix}_compressed_meta"] = {
+        "width": value.get("width"),
+        "height": value.get("height"),
+        "original_bytes": value.get("original_bytes"),
+        "compressed_bytes": value.get("compressed_bytes"),
+    }
+    st.session_state[f"{prefix}_inline_result"] = False
+    st.session_state[f"{prefix}_status_note"] = ""
+    st.session_state[f"{prefix}_status_kind"] = ""
+    if prefix == "scan":
+        st.session_state.scan_demo_reason = ""
+        token = f"compress:{ts}:{value.get('compressed_bytes')}"
+        st.session_state.scan_image_token = token
+    return True
+
+
+def render_compress_capture(
+    *,
+    key: str,
+    prefix: str = "scan",
+) -> dict[str, Any] | None:
+    """Bottle-label guide + client JPEG compress (≤1400px, q≈0.78) before Streamlit upload."""
+    lang = current_lang()
+    payload = _compress_photo_component(
+        camera_label=t("compress_camera", lang),
+        gallery_label=t("compress_gallery", lang),
+        guide_hint=t("compress_guide", lang),
+        compressing=t("compress_progress", lang),
+        ready=t("compress_ready", lang),
+        error=t("compress_error", lang),
+        key=key,
+        default=None,
+    )
+    if _consume_compress_component_value(payload, prefix=prefix):
+        st.rerun()
+    b64 = st.session_state.get(f"{prefix}_compressed_b64")
+    if not isinstance(b64, str) or not b64:
+        render_inapp_browser_banner(lang)
+        return None
+    meta = st.session_state.get(f"{prefix}_compressed_meta") or {}
+    orig = meta.get("original_bytes")
+    comp = meta.get("compressed_bytes")
+    if isinstance(orig, int) and isinstance(comp, int) and orig > 0:
+        st.caption(
+            f"{t('compress_ready', lang)} · {max(1, orig // 1024)}KB → {max(1, comp // 1024)}KB"
+        )
+    if st.button(t("compress_clear", lang), key=f"{prefix}_compress_clear", use_container_width=True):
+        for k in (
+            f"{prefix}_compressed_b64",
+            f"{prefix}_compressed_name",
+            f"{prefix}_compressed_mime",
+            f"{prefix}_compressed_meta",
+            f"_{prefix}_compress_ts",
+        ):
+            st.session_state.pop(k, None)
+        st.rerun()
+    render_inapp_browser_banner(lang)
+    return {
+        "b64": b64,
+        "name": st.session_state.get(f"{prefix}_compressed_name") or "bottle.jpg",
+        "mime": st.session_state.get(f"{prefix}_compressed_mime") or "image/jpeg",
+    }
+
+
 def maybe_auto_geolocate() -> None:
     """On first visit with empty user_location, request browser GPS once (sessionStorage-gated)."""
     if current_user_location().has_coords:
@@ -5615,29 +5700,9 @@ def render_scan_mode() -> None:
         unsafe_allow_html=True,
     )
 
-    photo, uploaded = render_mobile_capture_inputs(
-        camera_label=t("scan_take_photo", lang),
-        upload_label=t("scan_upload_photo", lang),
-        camera_key="scan_camera",
-        upload_key="scan_upload",
-        help_text="",
-        upload_types=["jpg", "jpeg", "png", "webp"],
-        auto_open=True,
-        auto_open_key="_capture_auto_opened",
-        compact=True,
-    )
+    compressed = render_compress_capture(key="scan_compress_capture", prefix="scan")
 
-    image_file = photo or uploaded
-    if image_file is not None:
-        image_token = f"{getattr(image_file, 'name', 'cam')}:{len(image_file.getvalue())}"
-        if st.session_state.get("scan_image_token") != image_token:
-            st.session_state.scan_image_token = image_token
-            st.session_state.scan_inline_result = False
-            st.session_state.scan_status_note = ""
-            st.session_state.scan_status_kind = ""
-            st.session_state.scan_demo_reason = ""
-
-    if image_file is not None:
+    if compressed is not None:
         st.caption(t("scan_analyze_hint", lang))
         if st.button(
             t("scan_analyze_btn", lang),
@@ -5645,9 +5710,12 @@ def render_scan_mode() -> None:
             use_container_width=True,
             type="primary",
         ):
-            raw = image_file.getvalue()
-            mime = getattr(image_file, "type", None) or "image/jpeg"
-            filename_hint = str(getattr(image_file, "name", "") or "")
+            try:
+                raw = base64.b64decode(compressed["b64"])
+            except Exception:  # noqa: BLE001
+                raw = b""
+            mime = str(compressed.get("mime") or "image/jpeg")
+            filename_hint = str(compressed.get("name") or "")
             with st.spinner(t("scan_analyzing", lang)):
                 result = analyze_upload_or_fallback(
                     raw,
@@ -5657,6 +5725,8 @@ def render_scan_mode() -> None:
                     filename_hint=filename_hint,
                     lang=lang,
                 )
+            # Drop large base64 from session after analyze to keep memory light.
+            st.session_state.pop("scan_compressed_b64", None)
             _persist_scan(result.scan)
             st.session_state.scan_inline_result = True
             st.session_state.scan_status_kind = result.status
@@ -5667,33 +5737,33 @@ def render_scan_mode() -> None:
                 st.session_state.scan_demo_reason = ""
             st.rerun()
 
-        if st.session_state.get("scan_inline_result"):
-            note = (st.session_state.get("scan_status_note") or "").strip()
-            kind = (st.session_state.get("scan_status_kind") or "").strip()
-            if note:
-                if kind in {"vision", "cache"}:
-                    st.success(note)
-                elif kind in {
-                    "too_large",
-                    "session_limit",
-                    "daily_limit",
-                    "auth_error",
-                    "quota_error",
-                    "http_error",
-                    "network_error",
-                    "sdk_error",
-                    "error",
-                    "no_key",
-                    "fallback",
-                    "timeout",
-                    "parse_error",
-                }:
-                    st.warning(note)
-                else:
-                    st.info(note)
-            scan = scan_from_session(st.session_state.get("scan_result"))
-            if scan:
-                render_scan_result(scan)
+    if st.session_state.get("scan_inline_result"):
+        note = (st.session_state.get("scan_status_note") or "").strip()
+        kind = (st.session_state.get("scan_status_kind") or "").strip()
+        if note:
+            if kind in {"vision", "cache"}:
+                st.success(note)
+            elif kind in {
+                "too_large",
+                "session_limit",
+                "daily_limit",
+                "auth_error",
+                "quota_error",
+                "http_error",
+                "network_error",
+                "sdk_error",
+                "error",
+                "no_key",
+                "fallback",
+                "timeout",
+                "parse_error",
+            }:
+                st.warning(note)
+            else:
+                st.info(note)
+        scan = scan_from_session(st.session_state.get("scan_result"))
+        if scan:
+            render_scan_result(scan)
 
     st.markdown(
         (

@@ -37,6 +37,11 @@ Optional env vars (app keeps running if unset — Vision falls back to samples /
 
 UI languages: English, 简体中文, 한국어.
 
+## Bottle photo compress (Vivino-style)
+
+- **Client:** camera/gallery picks go through a label guide frame; the browser resizes to a max long edge of **1400px** and JPEG quality **≈0.78** before Streamlit sees the bytes (progress shown in the capture UI).
+- **Server:** `prepare_vision_image` re-normalizes to ≤**1280px** JPEG q**78** (compress-first; raw phone photos up to ~20MB are accepted). SHA-256 of raw + prepared bytes hits `scan_cache` so duplicate scans skip Vision.
+
 ## Notes
 
 - Deal data comes from the local SQLite catalog (`vitamatch.db`). Without it, the guide still runs but deals show empty-state copy.
