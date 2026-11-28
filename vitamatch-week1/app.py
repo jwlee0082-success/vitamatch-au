@@ -66,10 +66,11 @@ from recommend import (
     attach_nearest_store,
     build_image_brand_index,
     build_image_sku_index,
-    coles_cdn_from_product_url,
     load_catalog,
     nearest_from_recommendation,
     recommend_for_selected_nutrients,
+    resolve_verified_image_url,
+    retailer_packshot_from_product_url,
     scrub_recommendation_image,
 )
 from scan_bottle import (
@@ -201,13 +202,13 @@ def has_real_product_image(url: str | None) -> bool:
         return False
     return cleaned.startswith(("http://", "https://"))
 
-# Emoji icons — Streamlit button labels escape HTML, so raw <svg> would show as text.
+# Plain emoji only — Streamlit button labels escape HTML (raw <svg> shows as text).
 ICON_ENERGY = "⚡"
-ICON_SHIELD = "🛡️"
+ICON_SHIELD = "🛡"
 ICON_JOINT = "🦴"
 ICON_MOON = "🌙"
 ICON_FOCUS = "🎯"
-ICON_OTHER = "➕"
+ICON_OTHER = "＋"
 
 # Step 1: five representative symptoms only (+ Other handled separately).
 SYMPTOMS: list[dict[str, Any]] = [
@@ -651,7 +652,7 @@ st.markdown(
     max-width: 960px !important;
     margin: 0 auto !important;
     padding-top: 0.35rem !important;
-    padding-bottom: 118px !important;
+    padding-bottom: 120px !important;
     padding-left: 0.85rem !important;
     padding-right: 0.85rem !important;
   }
@@ -2059,7 +2060,7 @@ st.markdown(
     box-sizing: border-box;
     border-radius: 0;
   }
-  .deal-img-wrap img {
+  .deal-img-wrap img.deal-photo {
     display: block;
     width: 100%;
     height: 100%;
@@ -2067,42 +2068,81 @@ st.markdown(
     max-height: 100%;
     object-fit: contain;
     object-position: center;
+    position: relative;
+    z-index: 1;
+    background: #F3FAF6;
   }
+  .deal-img-fallback {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(160deg, #ECFDF5 0%, #F1F5F9 100%);
+  }
+  .deal-img-fallback span {
+    width: 3.2rem;
+    height: 3.2rem;
+    border-radius: 1rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #0F766E;
+    color: #ECFDF5;
+    font-family: var(--font-display) !important;
+    font-size: 1.35rem;
+    font-weight: 800;
+  }
+  .deal-img-wrap.no-photo img.deal-photo { display: none !important; }
   .deal-body {
     padding: 0.75rem 0.85rem 0.9rem;
     display: flex;
     flex-direction: column;
-    gap: 0.4rem;
+    gap: 0.45rem;
     flex: 1 1 auto;
     min-height: 0;
     position: relative;
     z-index: 1;
   }
+  .deal-body > * {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .deal-body > .deal-price-row,
+  .deal-body > .deal-badges {
+    display: flex !important;
+    width: 100%;
+  }
   .deal-price-row {
     display: flex !important;
+    flex-direction: row !important;
     align-items: baseline;
     flex-wrap: wrap;
-    gap: 0.35rem 0.55rem !important;
-    margin: 0 0 0.15rem !important;
-    row-gap: 0.2rem;
+    gap: 0.4rem 0.65rem !important;
+    margin: 0 0 0.35rem !important;
   }
   .deal-price-row .deal-price,
   .deal-price-row .deal-was {
     display: inline-block !important;
     margin: 0 !important;
+    float: none !important;
   }
   .deal-badges {
     display: flex !important;
+    flex-direction: row !important;
     flex-wrap: wrap;
-    gap: 0.35rem !important;
+    gap: 0.35rem 0.4rem !important;
     align-items: center;
-    margin: 0 0 0.2rem !important;
+    margin: 0 0 0.4rem !important;
   }
   .deal-badges .rank,
   .deal-badges .store,
   .deal-badges .off {
     display: inline-flex !important;
     margin: 0 !important;
+    float: none !important;
   }
   .rank {
     display: inline-flex;
@@ -2145,7 +2185,7 @@ st.markdown(
     letter-spacing: 0.06em;
     overflow-wrap: anywhere;
     word-break: keep-all;
-    margin: 0.1rem 0 0;
+    margin: 0.15rem 0 0.1rem !important;
     line-height: 1.35;
   }
   .deal-title {
@@ -2671,7 +2711,7 @@ st.markdown(
       padding-left: 0.7rem !important;
       padding-right: 0.7rem !important;
       padding-top: 0.2rem !important;
-      padding-bottom: 112px !important;
+      padding-bottom: 120px !important;
     }
     .vm-header {
       margin-left: -0.7rem;
@@ -4103,27 +4143,31 @@ def nearest_store_html(nearest: NearestStore | None, retailer: str) -> str:
     )
 
 
+def _aud(amount: float) -> str:
+    """Format money for Streamlit markdown HTML — escape $ so KaTeX cannot eat it."""
+    return f"A&#36;{amount:.2f}"
+
+
 def render_deal_card(
     rank: int,
     row: Recommendation,
     nearest: NearestStore | None = None,
 ) -> str:
     # Flat one-line HTML: Streamlit markdown treats indented blocks as code.
-    # Single-SKU guard: never paint a photo shared across different brands.
+    # Single-SKU guard: real HTTP packshots only — never SVG bottle drawings.
     image_brands = st.session_state.get("_image_brand_index")
     image_skus = st.session_state.get("_image_sku_index")
-    row = scrub_recommendation_image(
-        row, image_brands=image_brands, image_skus=image_skus
+    photo = resolve_verified_image_url(
+        product_id=row.product_id,
+        brand=row.brand,
+        product_name=row.product_name,
+        image_url=row.image_url,
+        product_url=getattr(row, "product_url", None),
+        image_brands=image_brands,
+        image_skus=image_skus,
     )
-    bottle = bottle_uri_for(row)
-    real_photo = has_real_product_image(row.image_url)
-    derived = coles_cdn_from_product_url(getattr(row, "product_url", None))
-    if real_photo:
-        photo = safe_image_url(row.image_url, fallback=bottle)
-    elif derived:
-        photo = derived
-    else:
-        photo = bottle
+    if not photo:
+        photo = retailer_packshot_from_product_url(getattr(row, "product_url", None))
     title = display_title(row)
     pack = pack_size_label(row)
     store = row.best_retailer or "Store"
@@ -4132,15 +4176,14 @@ def render_deal_card(
         row.regular_price is not None and row.regular_price > row.sale_price
     )
     unit = (
-        f"A${row.unit_price:.4f} / unit"
+        f"{_aud(row.unit_price)} / unit"
         if row.unit_price is not None
         else "Unit price n/a"
     )
     lang = current_lang()
     why = (row.reason or "Matched to your recommended nutrients and current AU deals.").split(";")[0].strip()
     why = localize_reason(re.sub(r"\s+", " ", why), lang)
-    if len(why) > 140:
-        why = why[:137] + "…"
+    why = clip_copy(why, max_chars=88)
     rank_cls = "rank best" if rank == 1 else "rank"
     if rank == 1:
         rank_label = t("lowest_price", lang)
@@ -4163,45 +4206,50 @@ def render_deal_card(
         else f'<span class="deal-cta" style="opacity:.5">{esc(t("link_unavailable", lang))}</span>'
     )
     nearest_block = nearest_store_html(nearest, store)
-    # Fixed-height box + object-fit:contain. Verified/CDN first; clean tile fallback.
-    fb_src = img_src_attr(bottle)
-    media = (
-        f'<div class="deal-img-wrap">'
-        f'<img src="{img_src_attr(photo)}" alt="{esc(title)}" loading="lazy" '
-        f'onerror="this.onerror=null;this.src=\'{fb_src}\';" />'
-        f"</div>"
-    )
     brand_label = clean_product_name(row.brand)
-    # Explicit spaces + block tags keep price/store/brand from mashing if a
-    # WebView strips some inline markup.
-    price_bits = (
-        f'<span class="deal-price">A${row.sale_price:.2f}</span>'
-        + (
-            f' <span class="deal-was">A${row.regular_price:.2f}</span>'
-            if has_was
-            else ""
+    initial = (re.sub(r"[^A-Za-z0-9]", "", brand_label) or "V")[0].upper()
+    if photo and has_real_product_image(photo):
+        media = (
+            f'<div class="deal-img-wrap">'
+            f'<img class="deal-photo" src="{img_src_attr(photo)}" alt="{esc(title)}" '
+            f'loading="lazy" '
+            f'onerror="this.style.display=\'none\';this.parentNode.classList.add(\'no-photo\');" />'
+            f'<div class="deal-img-fallback" aria-hidden="true"><span>{esc(initial)}</span></div>'
+            f"</div>"
         )
-    )
-    badge_bits = (
-        f'<span class="{rank_cls}">{esc(rank_label)}</span>'
-        f' <span class="store">{esc(store)}</span>'
-        + (
-            f' <span class="off">{int(round(row.discount_pct))}% OFF</span>'
-            if has_off
-            else ""
+    else:
+        media = (
+            f'<div class="deal-img-wrap no-photo">'
+            f'<div class="deal-img-fallback" aria-hidden="true"><span>{esc(initial)}</span></div>'
+            f"</div>"
         )
-    )
+    # Block rows + &nbsp; separators — Streamlit KaTeX must not see raw $ amounts.
     return (
         '<article class="deal-card">'
         f"{media}"
         '<div class="deal-body">'
-        f'<p class="deal-price-row">{price_bits}</p>'
-        f'<p class="deal-badges">{badge_bits}</p>'
-        f'<p class="deal-brand">{esc(brand_label)}</p>'
-        f'<p class="deal-title">{esc(title)}</p>'
-        f'<p class="deal-why">{esc(clip_copy(why, max_chars=96))}</p>'
-        f'<p class="deal-unit">{esc(row.main_ingredient or "Supplement")}'
-        f'{(" · " + esc(pack)) if pack else ""} · {esc(unit)}</p>'
+        f'<div class="deal-price-row">'
+        f'<span class="deal-price">{_aud(row.sale_price)}</span>'
+        + (
+            f'<span class="deal-was">{_aud(row.regular_price)}</span>'
+            if has_was
+            else ""
+        )
+        + "</div>"
+        f'<div class="deal-badges">'
+        f'<span class="{rank_cls}">{esc(rank_label)}</span>'
+        f'<span class="store">{esc(store)}</span>'
+        + (
+            f'<span class="off">{int(round(row.discount_pct))}%&nbsp;OFF</span>'
+            if has_off
+            else ""
+        )
+        + "</div>"
+        f'<div class="deal-brand">{esc(brand_label)}</div>'
+        f'<div class="deal-title">{esc(title)}</div>'
+        f'<div class="deal-why">{esc(why)}</div>'
+        f'<div class="deal-unit">{esc(row.main_ingredient or "Supplement")}'
+        f'{(" · " + esc(pack)) if pack else ""} · {unit}</div>'
         f"{cta}"
         f"{nearest_block}"
         "</div></article>"
@@ -4985,7 +5033,7 @@ def render_duty_free_basket_panel(*, key_prefix: str = "duty") -> None:
             f'<div class="strava-gauge-top">'
             f'<span class="strava-gauge-value">¥{used_rmb:,}'
             f'<span class="strava-gauge-denom"> / ¥{limit_rmb:,}</span></span>'
-            f'<span class="strava-gauge-meta">≈ A${gauge["used_aud"]:.0f}</span>'
+            f'<span class="strava-gauge-meta">≈ A&#36;{gauge["used_aud"]:.0f}</span>'
             f"</div>"
             f'<div class="duty-bar-wrap"><div class="{bar_cls}" style="width:{pct}%;"></div></div>'
             f'<p class="duty-caption">{esc(t("report_duty_caption_cn", lang))}</p>'
@@ -4998,8 +5046,8 @@ def render_duty_free_basket_panel(*, key_prefix: str = "duty") -> None:
         meter_html = (
             f'<div class="strava-gauge">'
             f'<div class="strava-gauge-top">'
-            f'<span class="strava-gauge-value">A${total:.2f}</span>'
-            f'<span class="strava-gauge-meta">−A${saved:.2f}</span>'
+            f'<span class="strava-gauge-value">{_aud(total)}</span>'
+            f'<span class="strava-gauge-meta">−{_aud(saved)}</span>'
             f"</div>"
             f'<p class="duty-caption">{esc(t("report_duty_caption_au", lang))}</p>'
             f"</div>"
@@ -5037,7 +5085,7 @@ def render_duty_free_basket_panel(*, key_prefix: str = "duty") -> None:
         price_bit = ""
         try:
             if sale is not None:
-                price_bit = f" · A${float(sale):.2f}"
+                price_bit = f" · {_aud(float(sale))}"
         except (TypeError, ValueError):
             price_bit = ""
         label = (
@@ -5415,9 +5463,9 @@ def render_ai_purchase_report(
                     f'<span class="save-pill">{esc(pill)}</span>'
                     f'<div class="smart-save-prices">'
                     f'<span class="price-tag">{esc(t("report_smart_was", lang))}</span>'
-                    f'<span class="price-was">A${save.baseline_unit:.2f}{esc(unit_suffix)}</span>'
+                    f'<span class="price-was">{_aud(save.baseline_unit)}{esc(unit_suffix)}</span>'
                     f'<span class="price-tag">{esc(t("report_smart_now", lang))}</span>'
-                    f'<span class="price-now">A${save.alt_unit:.2f}{esc(unit_suffix)}</span>'
+                    f'<span class="price-now">{_aud(save.alt_unit)}{esc(unit_suffix)}</span>'
                     f"</div></article>",
                     unsafe_allow_html=True,
                 )

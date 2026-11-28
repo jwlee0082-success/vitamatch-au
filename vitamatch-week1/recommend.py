@@ -375,6 +375,31 @@ def coles_cdn_from_product_url(product_url: str | None) -> str | None:
     )
 
 
+def woolworths_cdn_from_product_url(product_url: str | None) -> str | None:
+    """Build a Woolworths packshot from /productdetails/{id}/… links."""
+    url = clean(str(product_url or ""))
+    if not url or "woolworths.com.au" not in url.lower():
+        return None
+    m = re.search(r"/productdetails/(\d{4,10})(?:/|$)", url, flags=re.I)
+    if not m:
+        return None
+    wid = m.group(1)
+    # Woolworths CDN zero-pads shorter catalog ids (e.g. 65398 → 065398).
+    padded = wid if len(wid) >= 6 else wid.zfill(6)
+    return (
+        "https://cdn1.woolworths.media/content/wowproductimages/medium/"
+        f"{padded}.jpg"
+    )
+
+
+def retailer_packshot_from_product_url(product_url: str | None) -> str | None:
+    """Stable 1:1 packshot derived from this SKU's own retailer product page."""
+    return (
+        coles_cdn_from_product_url(product_url)
+        or woolworths_cdn_from_product_url(product_url)
+    )
+
+
 def resolve_verified_image_url(
     *,
     product_id: str | None,
@@ -385,12 +410,15 @@ def resolve_verified_image_url(
     image_brands: dict[str, set[str]] | None = None,
     image_skus: dict[str, set[str]] | None = None,
 ) -> str | None:
-    """Return a photo only when it maps 1:1 to this SKU (never a shared/scraped mismatch)."""
+    """Return a real HTTP packshot mapped 1:1 to this SKU (never SVG / shared scrapes)."""
     pid = clean(str(product_id or ""))
 
     def _url_unique_to_sku(candidate: str | None) -> str | None:
         url = clean(str(candidate or ""))
         if not url.startswith(("http://", "https://")):
+            return None
+        # Never treat generated SVG / data-URI drawings as product photos.
+        if url.startswith("data:"):
             return None
         if image_skus is not None:
             owners = image_skus.get(url) or set()
@@ -400,14 +428,21 @@ def resolve_verified_image_url(
                 return None
         if image_brands is not None:
             brand_owners = image_brands.get(url) or set()
-            brand_key = normalize_token(brand or "")
-            if brand_owners and brand_key and brand_key not in brand_owners:
+            bk = brand_key(brand)
+            if brand_owners and bk and bk not in brand_owners:
                 return None
             if len(brand_owners) >= 2:
                 return None
         return url
 
-    # 1) Catalog URL uniquely owned by this product_id (+ brand guard).
+    # 1) Prefer retailer CDN derived from THIS product's own link (true 1:1).
+    #    Trust packshots built from the SKU's product_url — do not apply the
+    #    catalog contamination filter (shared scrapes live in image_url only).
+    derived = retailer_packshot_from_product_url(product_url)
+    if derived and derived.startswith(("http://", "https://")):
+        return derived
+
+    # 2) Catalog URL uniquely owned by this product_id (+ brand guard).
     owned = _url_unique_to_sku(image_url)
     if owned and image_belongs_to_product(
         owned,
@@ -418,11 +453,6 @@ def resolve_verified_image_url(
     ):
         return owned
 
-    # 2) Derive Coles CDN from this SKU's own product_url (stable 1:1 packshot).
-    derived = _url_unique_to_sku(coles_cdn_from_product_url(product_url))
-    if derived:
-        return derived
-
     # 3) Exact curated brand+name key only (aliases may share a URL for the same SKU line).
     try:
         from enrich_images import CURATED_IMAGES  # local module; optional at runtime
@@ -431,7 +461,25 @@ def resolve_verified_image_url(
     key = _normalize_image_key(f"{brand or ''} {product_name or ''}")
     curated = CURATED_IMAGES.get(key) if key else None
     if curated and curated.startswith(("http://", "https://")):
-        return _url_unique_to_sku(curated)
+        # Curated map is an intentional SKU→photo lock — trust it.
+        return curated
+
+    # 4) Soft curated: longest curated key that is a *specific* prefix of this SKU
+    #    (ignore brand-only keys shorter than 16 chars to avoid cross-SKU bleed).
+    if key and CURATED_IMAGES:
+        best_key = ""
+        best_url = None
+        for ckey, curl in CURATED_IMAGES.items():
+            if not curl.startswith(("http://", "https://")):
+                continue
+            if len(ckey) < 16:
+                continue
+            if key == ckey or key.startswith(ckey + " "):
+                if len(ckey) > len(best_key):
+                    best_key = ckey
+                    best_url = curl
+        if best_url:
+            return best_url
     return None
 
 

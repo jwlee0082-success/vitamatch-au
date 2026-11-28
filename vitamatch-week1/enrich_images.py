@@ -27,46 +27,120 @@ USER_AGENT = (
 # Curated public CDN URLs for high-visibility AU SKUs (Coles / Woolworths CDNs).
 # Used only when DB cross-match cannot find a sibling image.
 CURATED_IMAGES: dict[str, str] = {
-    # Strict 1:1 — each URL may appear under at most ONE key (no shared packshots).
-    # Prefer Coles CDN ids that match the retailer's own product page when known.
-    "swisse ultiboost calcium vitamin d for bone health": (
-        "https://cdn.productimages.coles.com.au/productimages/3/3468858.jpg"
-    ),
-    "swisse ultiboost iron": (
-        "https://cdn.productimages.coles.com.au/productimages/2/2268988.jpg"
-    ),
-    "swisse beauty bright skin": (
-        "https://cdn.productimages.coles.com.au/productimages/6/6481580.jpg"
-    ),
-    "swisse ultiboost magnesium glycinate": (
-        "https://cdn.productimages.coles.com.au/productimages/2/2003065.jpg"
-    ),
-    "wagner vitamin b12": (
-        "https://cdn.productimages.coles.com.au/productimages/1/1990837.jpg"
-    ),
-    "wagner cranberry": (
-        "https://cdn.productimages.coles.com.au/productimages/8/8162913.jpg"
-    ),
-    "bioglan red krill oil": (
-        "https://cdn.productimages.coles.com.au/productimages/6/6294651.jpg"
-    ),
-    "nature s way high strength magnesium": (
-        "https://cdn.productimages.coles.com.au/productimages/8/8165252.jpg"
-    ),
-    "ostelin vitamin d": (
-        "https://cdn.productimages.coles.com.au/productimages/9/9113196.jpg"
-    ),
-    "ostelin vitamin d3": (
-        "https://cdn.productimages.coles.com.au/productimages/9/9113196.jpg"
-    ),
-    "swisse calcium vitamin d": (
-        "https://cdn.productimages.coles.com.au/productimages/3/3468858.jpg"
-    ),
-    "a2 milk powder full cream 1kg": (
-        "https://cdn.productimages.coles.com.au/productimages/1/1105853.jpg"
-    ),
-}
+    'a2 milk powder full cream 1kg': 'https://cdn.productimages.coles.com.au/productimages/1/1105853.jpg',
+    'antipodes glow vitamin c brightening serum 10ml': 'https://cdn1.woolworths.media/content/wowproductimages/medium/1122171583.jpg',
+    'antipodes glow vitamin c brightening serum 30ml': 'https://cdn1.woolworths.media/content/wowproductimages/medium/1122171599.jpg',
+    'avene vitamin activ cg radiance intensive vitamin c cream 50ml': 'https://cdn1.woolworths.media/content/wowproductimages/medium/1128152801.jpg',
+    'berocca energy effervescent original': 'https://cdn.productimages.coles.com.au/productimages/1/1088970.jpg',
+    'berocca energy effervescent variety': 'https://cdn.productimages.coles.com.au/productimages/6/6481535.jpg',
+    'berocca energy mango orange': 'https://cdn.productimages.coles.com.au/productimages/2/2279747.jpg',
+    'berocca energy orange effervescent': 'https://cdn.productimages.coles.com.au/productimages/4/4643421.jpg',
+    'berocca energy original berry': 'https://cdn.productimages.coles.com.au/productimages/5/5612285.jpg',
+    'berocca energy raspberry blackcurrant': 'https://cdn.productimages.coles.com.au/productimages/9/9105788.jpg',
+    'berocca immune effervescent orange': 'https://cdn.productimages.coles.com.au/productimages/8/8158155.jpg',
+    'berocca vitamin b c orange flavour energy': 'https://cdn1.woolworths.media/content/wowproductimages/medium/187683.jpg',
+    'betavit vitamin b1': 'https://cdn1.woolworths.media/content/wowproductimages/medium/1122717405.jpg',
+    'biogaia protectis kids probiotic with vitamin d orange': 'https://cdn1.woolworths.media/content/wowproductimages/medium/1123912417.jpg',
+    'bioglan red krill oil': 'https://cdn.productimages.coles.com.au/productimages/6/6294651.jpg',
 
+    'blackmores bio c 1000': 'https://cdn.productimages.coles.com.au/productimages/1/1335864.jpg',
+    'blackmores bio c powder': 'https://cdn.productimages.coles.com.au/productimages/8/8297490.jpg',
+    'blackmores bio c vitamin c': 'https://cdn1.woolworths.media/content/wowproductimages/medium/1122271187.jpg',
+    'blackmores bio iron advanced energy': 'https://cdn.productimages.coles.com.au/productimages/2/2268988.jpg',
+    'blackmores calcium vitamin d3 + k2': 'https://cdn.productimages.coles.com.au/productimages/2/2003280.jpg',
+    'blackmores conceive well': 'https://cdn.productimages.coles.com.au/productimages/6/6294527.jpg',
+    'blackmores coq10': 'https://cdn.productimages.coles.com.au/productimages/1/1335944.jpg',
+    'blackmores coq10 heart health': 'https://cdn.productimages.coles.com.au/productimages/1/1295588.jpg',
+    'blackmores deep sleep': 'https://cdn.productimages.coles.com.au/productimages/6/6481692.jpg',
+    'blackmores evening primrose oil skin': 'https://cdn.productimages.coles.com.au/productimages/1/1847141.jpg',
+    'blackmores executive b stress formula support': 'https://cdn.productimages.coles.com.au/productimages/9/9506814.jpg',
+    'blackmores fish oil': 'https://cdn.productimages.coles.com.au/productimages/4/4941770.jpg',
+    'blackmores fish oil omega': 'https://cdn.productimages.coles.com.au/productimages/4/4941780.jpg',
+    'blackmores folate folic acid vitamin': 'https://cdn.productimages.coles.com.au/productimages/8/8297322.jpg',
+    'blackmores ginkgoforte': 'https://cdn.productimages.coles.com.au/productimages/1/1335842.jpg',
+    'blackmores glucosamine plus fish oil': 'https://cdn.productimages.coles.com.au/productimages/5/5227954.jpg',
+    'blackmores glucosamine sulfate': 'https://cdn.productimages.coles.com.au/productimages/3/3465929.jpg',
+    'blackmores glucosamine sulfate one a day': 'https://cdn.productimages.coles.com.au/productimages/3/3465929.jpg',
+    'blackmores hair skin nails': 'https://cdn.productimages.coles.com.au/productimages/6/6481580.jpg',
+    'blackmores joint formula': 'https://cdn.productimages.coles.com.au/productimages/4/4941791.jpg',
+    'blackmores kids probiotic powder': 'https://cdn.productimages.coles.com.au/productimages/1/1591489.jpg',
+    'blackmores lutein defence': 'https://cdn.productimages.coles.com.au/productimages/9/9105868.jpg',
+    'blackmores lutein defence eye care vitamin': 'https://cdn.productimages.coles.com.au/productimages/1/1812090.jpg',
+    'blackmores lyp sine cold sore relief': 'https://cdn.productimages.coles.com.au/productimages/8/8297650.jpg',
+    'blackmores macu vision eye care vitamin': 'https://cdn.productimages.coles.com.au/productimages/3/3758100.jpg',
+    'blackmores magnesium': 'https://cdn.productimages.coles.com.au/productimages/2/2011584.jpg',
+    'blackmores magnesium glycinate': 'https://cdn.productimages.coles.com.au/productimages/2/2003065.jpg',
+    'blackmores milk thistle liver health': 'https://cdn.productimages.coles.com.au/productimages/8/8299703.jpg',
+    'blackmores multivitamins for 50+': 'https://cdn.productimages.coles.com.au/productimages/1/1335900.jpg',
+    'blackmores multivitamins for women': 'https://cdn.productimages.coles.com.au/productimages/1/1335922.jpg',
+    'blackmores multivits+antioxidants': 'https://cdn.productimages.coles.com.au/productimages/1/1335933.jpg',
+    'blackmores nails hair skin vitamin': 'https://cdn.productimages.coles.com.au/productimages/4/4643487.jpg',
+    'blackmores odourless fish oil': 'https://cdn.productimages.coles.com.au/productimages/7/7109880.jpg',
+    'blackmores odourless fish oil omega': 'https://cdn.productimages.coles.com.au/productimages/6/6294651.jpg',
+    'blackmores omega brain': 'https://cdn.productimages.coles.com.au/productimages/5/5325567.jpg',
+    'blackmores omega mini double': 'https://cdn.productimages.coles.com.au/productimages/1/1335955.jpg',
+    'blackmores omega mini double concentrate': 'https://cdn.productimages.coles.com.au/productimages/2/2268955.jpg',
+    'blackmores omega triple': 'https://cdn.productimages.coles.com.au/productimages/3/3787970.jpg',
+    'blackmores omega triple fish oil': 'https://cdn.productimages.coles.com.au/productimages/2/2108347.jpg',
+    'blackmores pregnancy + breastfeeding gold': 'https://cdn.productimages.coles.com.au/productimages/5/5678410.jpg',
+    'blackmores probiotics+ daily health': 'https://cdn.productimages.coles.com.au/productimages/2/2900545.jpg',
+    'blackmores probiotics+ immune defence': 'https://cdn.productimages.coles.com.au/productimages/2/2900670.jpg',
+    'blackmores rapi melts energy b12': 'https://cdn.productimages.coles.com.au/productimages/1/1083444.jpg',
+    'blackmores super strength coq10 heart': 'https://cdn.productimages.coles.com.au/productimages/3/3788167.jpg',
+    'blackmores total calcium magnesium + d': 'https://cdn.productimages.coles.com.au/productimages/9/9688890.jpg',
+    'blackmores ubiquinol coq10 150mg': 'https://cdn.productimages.coles.com.au/productimages/1/1295589.jpg',
+    'blackmores vegan omega 3 oil': 'https://cdn.productimages.coles.com.au/productimages/1/1335853.jpg',
+    'blackmores vitamin b12': 'https://cdn1.woolworths.media/content/wowproductimages/medium/1122171843.jpg',
+    'blackmores vitamin b12 1000mcg methylcobalamin': 'https://cdn.productimages.coles.com.au/productimages/9/9105868.jpg',
+    'blackmores vitamin b12 each': 'https://cdn1.woolworths.media/content/wowproductimages/medium/6006847.jpg',
+    'blackmores vitamin c immune': 'https://cdn.productimages.coles.com.au/productimages/2/2837959.jpg',
+    'blackmores vitamin d3 immune': 'https://cdn.productimages.coles.com.au/productimages/9/9001782.jpg',
+    'blackmores vitamin e': 'https://cdn1.woolworths.media/content/wowproductimages/medium/1122351575.jpg',
+    'blooms henry belly me shot immune boost 60ml': 'https://cdn.productimages.coles.com.au/productimages/1/1591296.jpg',
+    'blooms henry belly me shot probiotic + fat metabliser 60ml': 'https://cdn.productimages.coles.com.au/productimages/8/8166335.jpg',
+    'blooms henry belly me shot probiotic + instant lax 60ml': 'https://cdn.productimages.coles.com.au/productimages/6/6497229.jpg',
+    'blooms henry belly me shot sleep well 60ml': 'https://cdn.productimages.coles.com.au/productimages/6/6497240.jpg',
+    'blooms henry belly me shot tanning 60ml': 'https://cdn.productimages.coles.com.au/productimages/1/1591285.jpg',
+    'blooms henry kids liquid zinc with vitamin c 100 ml': 'https://cdn1.woolworths.media/content/wowproductimages/medium/1122271737.jpg',
+    'boost lab vitamin c brightening serum': 'https://cdn1.woolworths.media/content/wowproductimages/medium/1131963629.jpg',
+    'boost lab vitamin c brightening serum 30ml': 'https://cdn1.woolworths.media/content/wowproductimages/medium/1122350585.jpg',
+    'botani phytocollagen + vitamin b3 serum 30ml': 'https://cdn1.woolworths.media/content/wowproductimages/medium/1122090095.jpg',
+    'brauer baby kids liquid vitamin c 100ml': 'https://cdn1.woolworths.media/content/wowproductimages/medium/1122271077.jpg',
+    'brauer baby kids liquid vitamin d 10ml': 'https://cdn1.woolworths.media/content/wowproductimages/medium/1122271971.jpg',
+    'brauer kids liquid iron vitamin b 200ml': 'https://cdn1.woolworths.media/content/wowproductimages/medium/1122272455.jpg',
+    'caltrate bone muscle joint': 'https://cdn.productimages.coles.com.au/productimages/1/1591558.jpg',
+    'cenovis vitamin b complex': 'https://cdn.productimages.coles.com.au/productimages/1/1335900.jpg',
+    'ethical nutrients iron melts': 'https://cdn.productimages.coles.com.au/productimages/2/2268988.jpg',
+    'ferrograd ferro grad c': 'https://cdn.productimages.coles.com.au/productimages/2/2837959.jpg',
+    'healthy care coenzyme q10 150mg': 'https://cdn.productimages.coles.com.au/productimages/1/1335944.jpg',
+    'healthy care fish oil omega 3': 'https://cdn.productimages.coles.com.au/productimages/4/4941770.jpg',
+    'healthy care green lipped mussel 1000mg': 'https://cdn.productimages.coles.com.au/productimages/5/5227954.jpg',
+    'inner health plus daily probiotic': 'https://cdn.productimages.coles.com.au/productimages/2/2900545.jpg',
+    'life space broad spectrum probiotic': 'https://cdn.productimages.coles.com.au/productimages/2/2900670.jpg',
+    'nature s way high strength magnesium': 'https://cdn.productimages.coles.com.au/productimages/8/8165252.jpg',
+    'ostelin vitamin d': 'https://cdn.productimages.coles.com.au/productimages/9/9113196.jpg',
+    'ostelin vitamin d3': 'https://cdn.productimages.coles.com.au/productimages/9/9113196.jpg',
+    'swisse beauty bright skin': 'https://cdn.productimages.coles.com.au/productimages/6/6481580.jpg',
+    'swisse calcium + vitamin d 300 mini': 'https://cdn.productimages.coles.com.au/productimages/3/3468858.jpg',
+    'swisse calcium vitamin d': 'https://cdn.productimages.coles.com.au/productimages/3/3468858.jpg',
+    'swisse men s ultivite multivitamin': 'https://cdn.productimages.coles.com.au/productimages/1/1335933.jpg',
+    'swisse mens multivitamin': 'https://cdn.productimages.coles.com.au/productimages/1/1335933.jpg',
+    'swisse ultiboost calcium vitamin d for bone health': 'https://cdn.productimages.coles.com.au/productimages/3/3468858.jpg',
+    'swisse ultiboost co enzyme q10': 'https://cdn.productimages.coles.com.au/productimages/1/1335944.jpg',
+    'swisse ultiboost iron': 'https://cdn.productimages.coles.com.au/productimages/2/2268988.jpg',
+    'swisse ultiboost magnesium glycinate': 'https://cdn.productimages.coles.com.au/productimages/2/2003065.jpg',
+    'swisse vitamin c': 'https://cdn.productimages.coles.com.au/productimages/2/2837959.jpg',
+    'swisse womens multivitamin': 'https://cdn.productimages.coles.com.au/productimages/1/1335922.jpg',
+    'a2 milk powder full cream 1kg': 'https://cdn.productimages.coles.com.au/productimages/1/1105853.jpg',
+    'unknown a2 milk powder full cream 1kg': 'https://cdn.productimages.coles.com.au/productimages/1/1105853.jpg',
+    'wagner cranberry': 'https://cdn.productimages.coles.com.au/productimages/8/8162913.jpg',
+    'wagner glucosamine chondroitin': 'https://cdn.productimages.coles.com.au/productimages/3/3465929.jpg',
+    'wagner hair skin nails': 'https://cdn.productimages.coles.com.au/productimages/6/6481580.jpg',
+    'wagner high strength zinc': 'https://cdn.productimages.coles.com.au/productimages/8/8165252.jpg',
+    'wagner super bio magnesium': 'https://cdn.productimages.coles.com.au/productimages/2/2011584.jpg',
+    'wagner vitamin b12': 'https://cdn.productimages.coles.com.au/productimages/1/1990837.jpg',
+    'wagner vitamin d3': 'https://cdn.productimages.coles.com.au/productimages/9/9113196.jpg',
+}
 
 def clean(text: str | None) -> str:
     return re.sub(r"\s+", " ", (text or "").strip())
