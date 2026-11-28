@@ -469,9 +469,10 @@ UI: dict[str, dict[str, str]] = {
  'report_badge_absorb': {'zh': '吸收·原料 {label}',
                          'en': 'Form · {label}',
                          'ko': '원료 · {label}'},
- 'report_badge_customs': {'zh': '通关 {label}',
-                          'en': 'Clearance {label}',
-                          'ko': '통관 {label}'},
+ # customs_status() already returns a full label (e.g. "Clearance-friendly ✓").
+ 'report_badge_customs': {'zh': '{label}',
+                          'en': '{label}',
+                          'ko': '{label}'},
  'report_smart_title': {'zh': 'Smart Save · 更省的同成分替代',
                         'en': 'Smart Save · cheaper same-ingredient picks',
                         'ko': 'Smart Save · 더 싼 동일 성분 대체'},

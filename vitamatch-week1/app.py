@@ -65,6 +65,7 @@ from recommend import (
     Recommendation,
     attach_nearest_store,
     build_image_brand_index,
+    build_image_sku_index,
     load_catalog,
     nearest_from_recommendation,
     recommend_for_selected_nutrients,
@@ -685,6 +686,11 @@ st.markdown(
     background:
       radial-gradient(800px 360px at 12% -8%, rgba(20, 184, 166, 0.08) 0%, transparent 55%),
       linear-gradient(180deg, #F7FAF9 0%, #EEF3F1 100%);
+    overflow-x: hidden !important;
+  }
+  html, body {
+    overflow-x: hidden !important;
+    max-width: 100% !important;
   }
   header[data-testid="stHeader"] { background: transparent; }
   #MainMenu, footer, [data-testid="stDeployButton"], [data-testid="stAppDeployButton"],
@@ -844,26 +850,31 @@ st.markdown(
     right: 0 !important;
     bottom: 0 !important;
     z-index: 10050 !important;
-    width: 100vw !important;
+    width: 100% !important;
     max-width: 960px !important;
     margin: 0 auto !important;
     padding: 0 !important;
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
+    box-sizing: border-box !important;
+    overflow-x: hidden !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-sheet) {
     position: relative !important;
     z-index: 10051 !important;
     margin: 0 !important;
     padding: 0.55rem 0.75rem 0.35rem !important;
-    background: rgba(255,255,255,0.98) !important;
-    border-top: 1px solid #E2E8F0 !important;
+    background: rgba(240, 253, 250, 0.98) !important;
+    border-top: 1px solid #99F6E4 !important;
     border-radius: 18px 18px 0 0 !important;
-    box-shadow: 0 -10px 28px rgba(15, 23, 42, 0.08) !important;
+    box-shadow: 0 -10px 28px rgba(15, 118, 110, 0.1) !important;
+    box-sizing: border-box !important;
+    max-width: 100% !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-sheet) > div[data-testid="stColumn"] {
     flex: 1 1 0 !important;
+    min-width: 0 !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-sheet) .stButton > button {
     min-height: 42px !important;
@@ -880,13 +891,17 @@ st.markdown(
     gap: 0.2rem !important;
     margin: 0 !important;
     padding: 0.35rem 0.45rem calc(0.4rem + env(safe-area-inset-bottom, 0px)) !important;
-    background: #0B1220 !important;
-    border-top: 1px solid #1E293B !important;
-    box-shadow: 0 -10px 28px rgba(2, 6, 23, 0.35) !important;
+    background: linear-gradient(180deg, #F0FDFA 0%, #FFFFFF 55%) !important;
+    border-top: 1px solid #99F6E4 !important;
+    box-shadow: 0 -8px 24px rgba(15, 118, 110, 0.12) !important;
+    box-sizing: border-box !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) > div[data-testid="stColumn"] {
     flex: 1 1 0 !important;
     min-width: 0 !important;
+    max-width: 100% !important;
     position: relative !important;
   }
   /* Icon-above-label face; Streamlit button is a transparent hit target. */
@@ -897,19 +912,24 @@ st.markdown(
     justify-content: center;
     gap: 0.18rem;
     min-height: 58px;
-    padding: 0.4rem 0.2rem 0.35rem;
+    padding: 0.4rem 0.15rem 0.35rem;
     border-radius: 14px;
     pointer-events: none;
     user-select: none;
+    box-sizing: border-box;
+    max-width: 100%;
   }
   .vm-nav-face.on {
-    background: rgba(20, 184, 166, 0.16);
+    background: rgba(13, 148, 136, 0.12);
+    box-shadow: inset 0 0 0 1.5px #14B8A6;
   }
   .vm-nav-ico {
     display: block;
-    font-size: 1.2rem;
+    font-size: 1.15rem;
     line-height: 1;
+    color: #0F766E;
   }
+  .vm-nav-face.on .vm-nav-ico { color: #0D9488; }
   .vm-nav-lbl {
     display: block;
     font-family: var(--font-ui) !important;
@@ -917,10 +937,13 @@ st.markdown(
     font-weight: 750;
     letter-spacing: 0.01em;
     line-height: 1.1;
-    color: #94A3B8;
+    color: #64748B;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
   }
-  .vm-nav-face.on .vm-nav-lbl { color: #5EEAD4; }
+  .vm-nav-face.on .vm-nav-lbl { color: #0F766E; }
   .vm-nav-caret {
     display: inline-block;
     margin-left: 0.12rem;
@@ -959,19 +982,15 @@ st.markdown(
     color: inherit !important;
     background: inherit !important;
   }
-  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-sheet) {
-    background: rgba(15, 23, 42, 0.98) !important;
-    border-top: 1px solid #334155 !important;
-    border-radius: 18px 18px 0 0 !important;
-  }
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-sheet) .stButton > button[kind="primary"] {
-    background: #14B8A6 !important;
-    color: #042F2E !important;
+    background: linear-gradient(180deg, #0F766E, #0D9488) !important;
+    color: #F0FDFA !important;
+    border: none !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-sheet) .stButton > button[kind="secondary"] {
-    background: #1E293B !important;
-    color: #E2E8F0 !important;
-    border: 1px solid #334155 !important;
+    background: #FFFFFF !important;
+    color: #0F766E !important;
+    border: 1px solid #99F6E4 !important;
   }
   .vm-inapp-banner {
     margin: 0 0 0.85rem;
@@ -1897,22 +1916,35 @@ st.markdown(
     flex: none !important;
     height: 108px !important;
   }
-  @media (min-width: 769px) {
-    div[data-testid="stHorizontalBlock"]:has(.solution-card),
-    div[data-testid="stHorizontalBlock"]:has(.deal-card) {
-      display: grid !important;
-      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-      gap: 0.75rem !important;
-      flex-wrap: nowrap !important;
-      align-items: stretch !important;
-    }
-    div[data-testid="stHorizontalBlock"]:has(.solution-card) > div[data-testid="stColumn"],
-    div[data-testid="stHorizontalBlock"]:has(.deal-card) > div[data-testid="stColumn"] {
-      width: auto !important;
-      min-width: 0 !important;
-      max-width: none !important;
-      flex: none !important;
-    }
+  /* Equal-height 2-up deal / solution cards on all breakpoints */
+  div[data-testid="stHorizontalBlock"]:has(.solution-card),
+  div[data-testid="stHorizontalBlock"]:has(.deal-card) {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.65rem !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
+  }
+  div[data-testid="stHorizontalBlock"]:has(.solution-card) > div[data-testid="stColumn"],
+  div[data-testid="stHorizontalBlock"]:has(.deal-card) > div[data-testid="stColumn"] {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    flex: none !important;
+    height: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  div[data-testid="stColumn"]:has(.deal-card) > div[data-testid="stVerticalBlock],
+  div[data-testid="stColumn"]:has(.deal-card) > div[data-testid="stVerticalBlock"] > div[data-testid="stElementContainer"]:has(.deal-card) {
+    height: 100% !important;
+    flex: 1 1 auto !important;
+  }
+  div[data-testid="stColumn"]:has(.deal-card) [data-testid="stMarkdownContainer"] {
+    height: 100%;
+  }
+  div[data-testid="stColumn"]:has(.deal-card) [data-testid="stMarkdownContainer"] > div {
+    height: 100%;
   }
 
   /* Streamlit 1.67+: data-testid is stColumn / stElementContainer */
@@ -2111,30 +2143,42 @@ st.markdown(
     border-radius: 18px;
     overflow: hidden;
     height: 100%;
+    min-height: 100%;
     display: flex;
     flex-direction: column;
     box-shadow: 0 8px 22px rgba(15, 23, 42, 0.05);
   }
   .deal-img-wrap {
+    flex: 0 0 148px;
+    height: 148px;
+    min-height: 148px;
+    max-height: 148px;
     background-color: #F3FAF6;
-    background-repeat: no-repeat, no-repeat;
-    background-position: center, center;
-    background-size: contain, contain;
-    aspect-ratio: 16 / 11;
-    display: grid;
-    place-items: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     overflow: hidden;
     position: relative;
-    padding: 0.7rem;
+    padding: 0.55rem;
     box-sizing: border-box;
     border-radius: 0;
+  }
+  .deal-img-wrap img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    object-position: center;
   }
   .deal-body {
     padding: 0.75rem 0.85rem 0.9rem;
     display: flex;
     flex-direction: column;
     gap: 0.28rem;
-    flex: 1;
+    flex: 1 1 auto;
+    min-height: 0;
   }
   .deal-price-row {
     display: flex;
@@ -2214,7 +2258,7 @@ st.markdown(
     color: #64748B;
     font-size: 13px;
     line-height: 1.4;
-    min-height: 0;
+    min-height: 2.6em;
     font-weight: 500;
   }
   .deal-cta {
@@ -2331,6 +2375,7 @@ st.markdown(
     background: #F9FAF8;
     border: 1px solid #E5E7EB;
     border-radius: 12px;
+    min-height: 3.4em;
   }
   .nearest-label {
     font-size: 0.7rem;
@@ -2748,8 +2793,10 @@ st.markdown(
       hyphens: none !important;
     }
     .deal-img-wrap {
-      aspect-ratio: 16 / 10;
-      max-height: 160px;
+      flex-basis: 132px;
+      height: 132px;
+      min-height: 132px;
+      max-height: 132px;
     }
     .stButton > button,
     div.stButton > button {
@@ -2759,14 +2806,14 @@ st.markdown(
       white-space: normal !important;
       border-radius: 14px !important;
     }
-    /* Deal / nutrient / misc 2-col rows → wide 1-col; keep symptom 2-col + bottom dock + CTA */
-    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(2):last-child):not(:has(.vm-bottom-nav)):not(:has(.vm-bottom-sheet)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)),
-    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child(2):last-child):not(:has(.vm-bottom-nav)):not(:has(.vm-bottom-sheet)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)) {
+    /* Misc 2-col → 1-col on phones; keep symptoms + deals + dock as 2-up */
+    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(2):last-child):not(:has(.vm-bottom-nav)):not(:has(.vm-bottom-sheet)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)):not(:has(.deal-card)):not(:has(.solution-card)):not(:has(.duty-dest-marker)),
+    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child(2):last-child):not(:has(.vm-bottom-nav)):not(:has(.vm-bottom-sheet)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)):not(:has(.deal-card)):not(:has(.solution-card)):not(:has(.duty-dest-marker)) {
       flex-direction: column !important;
       gap: 0.85rem !important;
     }
-    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(2):last-child):not(:has(.vm-bottom-nav)):not(:has(.vm-bottom-sheet)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)) > div[data-testid="stColumn"],
-    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child(2):last-child):not(:has(.vm-bottom-nav)):not(:has(.vm-bottom-sheet)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)) > div[data-testid="column"] {
+    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(2):last-child):not(:has(.vm-bottom-nav)):not(:has(.vm-bottom-sheet)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)):not(:has(.deal-card)):not(:has(.solution-card)):not(:has(.duty-dest-marker)) > div[data-testid="stColumn"],
+    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child(2):last-child):not(:has(.vm-bottom-nav)):not(:has(.vm-bottom-sheet)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)):not(:has(.deal-card)):not(:has(.solution-card)):not(:has(.duty-dest-marker)) > div[data-testid="column"] {
       width: 100% !important;
       flex: 1 1 100% !important;
       min-width: 100% !important;
@@ -4082,10 +4129,13 @@ def render_deal_card(
     # Flat one-line HTML: Streamlit markdown treats indented blocks as code.
     # Single-SKU guard: never paint a photo shared across different brands.
     image_brands = st.session_state.get("_image_brand_index")
-    row = scrub_recommendation_image(row, image_brands=image_brands)
+    image_skus = st.session_state.get("_image_sku_index")
+    row = scrub_recommendation_image(
+        row, image_brands=image_brands, image_skus=image_skus
+    )
     bottle = bottle_uri_for(row)
     real_photo = has_real_product_image(row.image_url)
-    photo = safe_image_url(row.image_url, fallback=bottle) if real_photo else ""
+    photo = safe_image_url(row.image_url, fallback=bottle) if real_photo else bottle
     title = display_title(row)
     pack = pack_size_label(row)
     store = row.best_retailer or "Store"
@@ -4131,17 +4181,12 @@ def render_deal_card(
         else f'<span class="deal-cta" style="opacity:.5">{esc(t("link_unavailable", lang))}</span>'
     )
     nearest_block = nearest_store_html(nearest, store)
-    # CSS layered backgrounds: real photo on top, branded bottle underneath.
-    # If the remote photo 404s, the bottle remains — never a "No image" box.
-    # (Streamlit strips <img onerror>, so we avoid <img> for deal media.)
-    layers = (
-        f"url('{img_src_attr(photo)}'), url('{img_src_attr(bottle)}')"
-        if photo
-        else f"url('{img_src_attr(bottle)}')"
-    )
+    # Fixed-height box + object-fit:contain. Photo is SKU-scrubbed; bottle SVG
+    # is the safe fallback when no matching product image exists.
     media = (
-        f'<div class="deal-img-wrap" role="img" aria-label="{esc(title)}" '
-        f'style="background-image:{layers};"></div>'
+        f'<div class="deal-img-wrap">'
+        f'<img src="{img_src_attr(photo)}" alt="{esc(title)}" loading="lazy" />'
+        f"</div>"
     )
     return (
         '<article class="deal-card">'
@@ -4617,6 +4662,7 @@ def render_recommend_step() -> None:
     try:
         catalog = load_catalog(DB_PATH)
         st.session_state["_image_brand_index"] = build_image_brand_index(catalog)
+        st.session_state["_image_sku_index"] = build_image_sku_index(catalog)
         per_nutrient, rows = recommend_for_selected_nutrients(
             prefer or selected_names,
             nutrient_labels=selected_names,
@@ -5550,6 +5596,7 @@ def render_checkup_nutrient_deals(selected_names: list[str], *, key_prefix: str 
     try:
         catalog = load_catalog(DB_PATH)
         st.session_state["_image_brand_index"] = build_image_brand_index(catalog)
+        st.session_state["_image_sku_index"] = build_image_sku_index(catalog)
         per_nutrient, rows = recommend_for_selected_nutrients(
             prefer or selected_names,
             nutrient_labels=selected_names,
@@ -6026,6 +6073,7 @@ def render_scan_result(scan) -> None:
     catalog = load_catalog(DB_PATH) if db_ready() else []
     if catalog:
         st.session_state["_image_brand_index"] = build_image_brand_index(catalog)
+        st.session_state["_image_sku_index"] = build_image_sku_index(catalog)
 
     if deals:
         for row in deals:

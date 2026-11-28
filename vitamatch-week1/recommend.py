@@ -286,25 +286,49 @@ def build_image_brand_index(
     return index
 
 
+def build_image_sku_index(
+    products: Sequence[dict[str, Any]],
+) -> dict[str, set[str]]:
+    """Map each image_url → set of product_ids that claim it (single-SKU lock)."""
+    index: dict[str, set[str]] = {}
+    for product in products:
+        url = clean(str(product.get("image_url") or ""))
+        if not url.startswith(("http://", "https://")) or "static.example" in url:
+            continue
+        pid = clean(str(product.get("product_id") or ""))
+        if not pid:
+            continue
+        index.setdefault(url, set()).add(pid)
+    return index
+
+
 def image_belongs_to_product(
     image_url: str | None,
     *,
     brand: str | None,
+    product_id: str | None = None,
     image_brands: dict[str, set[str]] | None = None,
+    image_skus: dict[str, set[str]] | None = None,
 ) -> bool:
-    """Reject photos that are shared across different brands (cross-SKU contamination)."""
+    """Reject photos shared across brands or SKUs (cross-product contamination)."""
     url = clean(str(image_url or ""))
     if not url.startswith(("http://", "https://")) or "static.example" in url:
         return False
-    if not image_brands:
-        return True
-    owners = image_brands.get(url) or set()
-    if len(owners) >= 2:
-        # Contaminated CDN / curated reuse — never show on a deal card.
-        return False
-    bk = brand_key(brand)
-    if owners and bk and bk not in owners:
-        return False
+    pid = clean(str(product_id or ""))
+    if image_skus is not None:
+        sku_owners = image_skus.get(url) or set()
+        if len(sku_owners) >= 2:
+            return False
+        if sku_owners and pid and pid not in sku_owners:
+            return False
+    if image_brands is not None:
+        owners = image_brands.get(url) or set()
+        if len(owners) >= 2:
+            # Contaminated CDN / curated reuse — never show on a deal card.
+            return False
+        bk = brand_key(brand)
+        if owners and bk and bk not in owners:
+            return False
     return True
 
 
@@ -312,11 +336,18 @@ def scrub_product_image(
     product: dict[str, Any],
     *,
     image_brands: dict[str, set[str]] | None = None,
+    image_skus: dict[str, set[str]] | None = None,
 ) -> dict[str, Any]:
     """Return a copy with image_url cleared when it fails the single-SKU brand guard."""
     out = dict(product)
     url = out.get("image_url")
-    if not image_belongs_to_product(url, brand=out.get("brand"), image_brands=image_brands):
+    if not image_belongs_to_product(
+        url,
+        brand=out.get("brand"),
+        product_id=out.get("product_id"),
+        image_brands=image_brands,
+        image_skus=image_skus,
+    ):
         out["image_url"] = None
     return out
 
@@ -562,7 +593,11 @@ def load_catalog(db_path: Path = DB_PATH) -> list[dict[str, Any]]:
 
     catalog = list(best.values())
     image_brands = build_image_brand_index(catalog)
-    return [scrub_product_image(p, image_brands=image_brands) for p in catalog]
+    image_skus = build_image_sku_index(catalog)
+    return [
+        scrub_product_image(p, image_brands=image_brands, image_skus=image_skus)
+        for p in catalog
+    ]
 
 
 def _tags_of(product: dict[str, Any]) -> set[str]:
@@ -629,9 +664,16 @@ def scrub_recommendation_image(
     rec: Recommendation,
     *,
     image_brands: dict[str, set[str]] | None,
+    image_skus: dict[str, set[str]] | None = None,
 ) -> Recommendation:
-    """Drop cross-brand contaminated photos while keeping all other SKU fields intact."""
-    if image_belongs_to_product(rec.image_url, brand=rec.brand, image_brands=image_brands):
+    """Drop cross-brand/SKU contaminated photos while keeping all other fields intact."""
+    if image_belongs_to_product(
+        rec.image_url,
+        brand=rec.brand,
+        product_id=rec.product_id,
+        image_brands=image_brands,
+        image_skus=image_skus,
+    ):
         return rec
     if rec.image_url is None:
         return rec
@@ -1035,14 +1077,23 @@ def recommend_for_selected_nutrients(
 
     combined = combined[: max(limit, len(per_nutrient))]
     # Guarantee photo/brand/title/price/url all belong to one SKU — drop
-    # cross-brand contaminated CDN images before UI render.
+    # cross-brand / cross-SKU contaminated CDN images before UI render.
     image_brands = build_image_brand_index(products)
+    image_skus = build_image_sku_index(products)
     per_nutrient = [
-        (label, scrub_recommendation_image(rec, image_brands=image_brands))
+        (
+            label,
+            scrub_recommendation_image(
+                rec, image_brands=image_brands, image_skus=image_skus
+            ),
+        )
         for label, rec in per_nutrient
     ]
     combined = [
-        scrub_recommendation_image(rec, image_brands=image_brands) for rec in combined
+        scrub_recommendation_image(
+            rec, image_brands=image_brands, image_skus=image_skus
+        )
+        for rec in combined
     ]
     if user_location is not None:
         cache: dict[str, NearestStore | None] = {}
