@@ -358,20 +358,20 @@ OTHER_KEYWORD_NUTRIENTS: list[tuple[tuple[str, ...], list[dict[str, Any]]]] = [
             {
                 "name": "Omega-3 / Fish Oil",
                 "query": "omega-3",
-                "impact": "If eye comfort is low, Omega-3s are sometimes included in routines for tear film support.",
+                "impact": "Eye comfort → Omega-3s often support tear film.",
                 "action": "Add **Omega-3 / Fish Oil**.",
             },
             {
                 "name": "Lutein",
                 "query": "lutein",
-                "impact": "If screen fatigue is high, lutein is often discussed for everyday eye comfort.",
-                "action": "To help improve your symptoms, getting more **Lutein** can be a great choice.",
+                "impact": "Screen fatigue → lutein for eye comfort.",
+                "action": "Try **Lutein**.",
             },
             {
                 "name": "Vitamin A",
                 "query": "vitamin a",
-                "impact": "If screen fatigue is high, Vitamin A / eye-support blends are often discussed alongside rest habits.",
-                "action": "To help improve your symptoms, getting more **Vitamin A** can be a great choice.",
+                "impact": "Screen fatigue → Vitamin A / eye-care + rest.",
+                "action": "Consider **Vitamin A**.",
             },
         ],
     ),
@@ -381,8 +381,8 @@ OTHER_KEYWORD_NUTRIENTS: list[tuple[tuple[str, ...], list[dict[str, Any]]]] = [
             {
                 "name": "Probiotics",
                 "query": "probiotic",
-                "impact": "If gut balance is off, comfort and regularity can feel harder day to day.",
-                "action": "To help improve your symptoms, getting more **Probiotics** can be a great choice.",
+                "impact": "Gut imbalance → comfort and regularity feel harder.",
+                "action": "Add **Probiotics**.",
             },
         ],
     ),
@@ -392,8 +392,8 @@ OTHER_KEYWORD_NUTRIENTS: list[tuple[tuple[str, ...], list[dict[str, Any]]]] = [
             {
                 "name": "Collagen",
                 "query": "collagen",
-                "impact": "If hair, skin, or nails feel weaker, collagen-supportive routines are commonly explored.",
-                "action": "To help improve your symptoms, getting more **Collagen** can be a great choice.",
+                "impact": "Weaker hair/skin/nails → collagen often explored.",
+                "action": "Consider **Collagen**.",
             },
             {
                 "name": "B-Complex / Multivitamin",
@@ -426,7 +426,7 @@ OTHER_KEYWORD_NUTRIENTS: list[tuple[tuple[str, ...], list[dict[str, Any]]]] = [
             {
                 "name": "Milk Thistle",
                 "query": "milk thistle",
-                "impact": "Milk thistle (silymarin) is often discussed for everyday liver-care routines.",
+                "impact": "Liver-care routines often include milk thistle.",
                 "action": "To help support your goals, **Milk Thistle** is a popular AU pharmacy pick.",
             },
         ],
@@ -460,7 +460,7 @@ OTHER_KEYWORD_NUTRIENTS: list[tuple[tuple[str, ...], list[dict[str, Any]]]] = [
             {
                 "name": "Vitamin B12",
                 "query": "vitamin b12",
-                "impact": "If you lack Vitamin B12, fatigue and brain fog can linger.",
+                "impact": "Low B12 → fatigue and brain fog.",
                 "action": "Getting more **Vitamin B12** can be a practical next step.",
             },
         ],
@@ -488,7 +488,7 @@ DEFAULT_OTHER_NUTRIENTS: list[dict[str, Any]] = [
     {
         "name": "Magnesium",
         "query": "magnesium",
-        "impact": "If you lack Magnesium, muscle tension, sleep quality, and recovery can feel off.",
+        "impact": "Low magnesium → tension, sleep, recovery.",
         "action": "Add **Magnesium**.",
     },
     {
