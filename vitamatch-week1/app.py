@@ -4238,6 +4238,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         SAMPLE_CHECKUPS,
         CheckupResult,
         analyze_checkup_upload,
+        checkup_copy,
         merge_red_flags,
         sample_by_id,
         sample_label,
@@ -4304,20 +4305,22 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
     if unlocked:
         st.success(t("checkup_unlocked_badge", lang))
         if consented:
-            st.caption(t("checkup_capture_hint", lang))
+            st.caption(checkup_copy("checkup_capture_hint", lang))
             cam_col, up_col = st.columns(2, gap="small")
             with cam_col:
                 photo = st.camera_input(
-                    t("checkup_camera", lang),
+                    checkup_copy("checkup_camera", lang),
                     key=f"{key_prefix}_camera",
                 )
+                st.caption(checkup_copy("checkup_camera_permission", lang))
             with up_col:
                 uploaded = st.file_uploader(
-                    t("checkup_upload", lang),
+                    checkup_copy("checkup_upload", lang),
                     type=["png", "jpg", "jpeg", "webp", "pdf"],
                     key=f"{key_prefix}_upload",
                     accept_multiple_files=False,
                 )
+                st.caption(checkup_copy("checkup_camera_fallback", lang))
             # Prefer the freshest non-empty source; camera and upload share the
             # same compress → SHA cache → Zero-Retention Vision path.
             image_file = photo or uploaded

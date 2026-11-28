@@ -269,6 +269,83 @@ def sample_label(row: dict[str, Any], lang: str) -> str:
     return str(row.get("label_en") or "")
 
 
+# Local fallbacks so camera UI never shows raw key names if i18n reload lags.
+_CHECKUP_CAPTURE_COPY: dict[str, dict[str, str]] = {
+    "checkup_camera": {
+        LANG_EN: "Take a photo of your redacted report",
+        LANG_ZH: "用摄像头拍摄已打码报告",
+        LANG_KO: "가린 결과지를 카메라로 촬영",
+    },
+    "checkup_capture_hint": {
+        LANG_EN: (
+            "Allow camera access in the browser, then tap Take Photo. "
+            "If you have no camera or deny permission, use Upload on the right "
+            "(gallery / file). Redact names, DOB, Medicare / national ID first — "
+            "photo and upload both follow Zero-Retention (discarded after analysis)."
+        ),
+        LANG_ZH: (
+            "请先允许浏览器摄像头权限，然后点击 Take Photo。"
+            "若没有摄像头或拒绝权限，请改用右侧上传（相册/文件）。"
+            "上传前请遮挡姓名、出生日期、Medicare/身份证等；"
+            "拍照与上传均 Zero-Retention（分析后丢弃）。"
+        ),
+        LANG_KO: (
+            "브라우저에서 카메라 권한을 허용한 뒤 Take Photo를 누르세요. "
+            "카메라가 없거나 권한을 거부했다면 오른쪽 업로드(갤러리/파일)를 이용하세요. "
+            "이름·생년월일·메디케어/주민번호 등을 먼저 가리세요. "
+            "촬영·업로드 모두 Zero-Retention(분석 후 폐기)입니다."
+        ),
+    },
+    "checkup_camera_permission": {
+        LANG_EN: "Allow camera permission so the Take Photo button can activate.",
+        LANG_ZH: "需允许摄像头权限后，Take Photo 才会可用。",
+        LANG_KO: "카메라 권한을 허용해야 Take Photo 버튼을 사용할 수 있습니다.",
+    },
+    "checkup_camera_fallback": {
+        LANG_EN: (
+            "No camera or permission denied? Use the file upload beside it "
+            "(gallery / file picker)."
+        ),
+        LANG_ZH: "无摄像头或权限被拒绝时，请使用旁边的文件上传（相册/文件选择）。",
+        LANG_KO: (
+            "카메라가 없거나 권한을 거부했다면 옆의 파일 업로드"
+            "(갤러리/파일 선택)를 이용하세요."
+        ),
+    },
+    "checkup_upload": {
+        LANG_EN: "Upload redacted report (image or PDF)",
+        LANG_ZH: "上传已打码报告（图片或 PDF）",
+        LANG_KO: "가린 결과지 업로드 (이미지 또는 PDF)",
+    },
+}
+
+
+def checkup_copy(key: str, lang: str) -> str:
+    """Resolve checkup capture UI copy (i18n first, local fallback second).
+
+    Prevents raw keys like ``checkup_camera`` from leaking into the UI when
+    Streamlit reloads ``app.py`` before ``i18n`` is refreshed.
+    """
+    try:
+        from i18n import UI, t
+
+        row = UI.get(key) or {}
+        if row:
+            text = t(key, lang)
+            if text and text != key:
+                return text
+    except Exception:  # noqa: BLE001
+        pass
+    local = _CHECKUP_CAPTURE_COPY.get(key) or {}
+    return (
+        local.get(lang)
+        or local.get(LANG_EN)
+        or local.get(LANG_ZH)
+        or local.get(LANG_KO)
+        or key
+    )
+
+
 def scrub_diagnostic_language(text: str) -> str:
     """Replace hard diagnostic phrasing with softer reference wording."""
     if not text:
