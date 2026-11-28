@@ -655,12 +655,12 @@ st.markdown(
   #MainMenu, footer, [data-testid="stDeployButton"], [data-testid="stAppDeployButton"],
   [data-testid="stStatusWidget"], section[data-testid="stSidebar"] { display: none !important; }
   .block-container {
-    max-width: 740px !important;
+    max-width: 960px !important;
     margin: 0 auto !important;
-    padding-top: 1.15rem !important;
-    padding-bottom: 3.5rem !important;
-    padding-left: 1.15rem !important;
-    padding-right: 1.15rem !important;
+    padding-top: 1.2rem !important;
+    padding-bottom: 2.5rem !important;
+    padding-left: 1rem !important;
+    padding-right: 1rem !important;
   }
 
   /* Kill Streamlit default pink/red focus rings on segmented controls & buttons. */
@@ -823,17 +823,28 @@ st.markdown(
     }
   }
 
-  /* Primary Streamlit CTAs — match healthcare retail feel */
-  .stButton > button {
+  /* Primary Streamlit CTAs — uniform height, one-line labels */
+  .stButton > button,
+  div.stButton > button {
+    width: 100% !important;
+    min-height: 46px !important;
     font-family: var(--font-ui) !important;
     font-weight: 700 !important;
+    font-size: 0.9rem !important;
     letter-spacing: 0 !important;
-    line-height: 1.35 !important;
-    border-radius: 12px !important;
+    line-height: 1.25 !important;
+    border-radius: 999px !important;
     font-variant-numeric: tabular-nums;
-    white-space: normal !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    padding: 0.45rem 0.6rem !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
   }
-  .stButton > button[kind="primary"] {
+  .stButton > button[kind="primary"],
+  div.stButton > button[kind="primary"] {
     background: linear-gradient(180deg, #0F766E, #0D9488) !important;
     border: none !important;
     color: #fff !important;
@@ -1401,25 +1412,27 @@ st.markdown(
   .sym-tile.on .sym-tile-check { display: block; }
 
   /*
-    Force 2-up grid at EVERY width (Streamlit otherwise stacks columns
-    below ~640px / narrow Cursor webviews → looks like a 1-col list).
+    Desktop/tablet: keep symptom / solution / deal cards in a 2-up grid.
+    Mobile (≤768px): fall back to full-width single column below.
   */
-  div[data-testid="stHorizontalBlock"]:has(.sym-tile),
-  div[data-testid="stHorizontalBlock"]:has(.solution-card),
-  div[data-testid="stHorizontalBlock"]:has(.deal-card) {
-    display: grid !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 0.75rem !important;
-    flex-wrap: nowrap !important;
-    align-items: stretch !important;
-  }
-  div[data-testid="stHorizontalBlock"]:has(.sym-tile) > div[data-testid="stColumn"],
-  div[data-testid="stHorizontalBlock"]:has(.solution-card) > div[data-testid="stColumn"],
-  div[data-testid="stHorizontalBlock"]:has(.deal-card) > div[data-testid="stColumn"] {
-    width: auto !important;
-    min-width: 0 !important;
-    max-width: none !important;
-    flex: none !important;
+  @media (min-width: 769px) {
+    div[data-testid="stHorizontalBlock"]:has(.sym-tile),
+    div[data-testid="stHorizontalBlock"]:has(.solution-card),
+    div[data-testid="stHorizontalBlock"]:has(.deal-card) {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 0.75rem !important;
+      flex-wrap: nowrap !important;
+      align-items: stretch !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.sym-tile) > div[data-testid="stColumn"],
+    div[data-testid="stHorizontalBlock"]:has(.solution-card) > div[data-testid="stColumn"],
+    div[data-testid="stHorizontalBlock"]:has(.deal-card) > div[data-testid="stColumn"] {
+      width: auto !important;
+      min-width: 0 !important;
+      max-width: none !important;
+      flex: none !important;
+    }
   }
 
   /* Streamlit 1.67+: data-testid is stColumn / stElementContainer */
@@ -2038,17 +2051,6 @@ st.markdown(
   }
   .cta-row { margin-top: 0.85rem; }
 
-  div.stButton > button {
-    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
-    font-weight: 650 !important;
-    border-radius: 999px !important;
-    letter-spacing: 0 !important;
-  }
-  div.stButton > button[kind="primary"] {
-    background: #111827 !important;
-    border-color: #111827 !important;
-    color: #fff !important;
-  }
   div.stButton > button:disabled,
   div.stButton > button[disabled] {
     background: #E5E7EB !important;
@@ -2056,14 +2058,73 @@ st.markdown(
     color: #4B5563 !important;
     opacity: 1 !important;
   }
+
+  /* Equal-height columns inside every Streamlit row */
   div[data-testid="stHorizontalBlock"] {
     align-items: stretch !important;
+    gap: 0.65rem !important;
   }
-  div[data-testid="stColumn"] {
+  div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"],
+  div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {
     display: flex !important;
     flex-direction: column !important;
   }
-  div[data-testid="stColumn"] > div { height: 100%; }
+  div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] > div,
+  div[data-testid="stHorizontalBlock"] > div[data-testid="column"] > div {
+    flex: 1 1 auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100%;
+  }
+
+  /* Custom cards: equal height + CJK-safe wrapping */
+  .vm-card,
+  .deal-card,
+  .solution-card,
+  .smart-save-card,
+  [data-testid="stVerticalBlockBorderWrapper"] {
+    height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    word-break: keep-all !important;
+    overflow-wrap: break-word !important;
+  }
+
+  /* Mobile layout polish */
+  @media (max-width: 768px) {
+    h1 { font-size: 1.75rem !important; line-height: 1.2 !important; }
+    h2 { font-size: 1.35rem !important; line-height: 1.3 !important; }
+    h3 { font-size: 1.1rem !important; line-height: 1.35 !important; }
+    .step-pill {
+      font-size: 0.68rem !important;
+      padding: 0.42rem 0.4rem !important;
+    }
+    .stButton > button,
+    div.stButton > button {
+      font-size: 0.78rem !important;
+      padding: 0.4rem 0.35rem !important;
+      min-height: 42px !important;
+    }
+    /* 2-column rows → full-width stack (keep 3+ column rows horizontal) */
+    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(2):last-child):not(:has(.vm-top-controls)):not(:has(.vm-deal-cta-row)),
+    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child(2):last-child):not(:has(.vm-top-controls)):not(:has(.vm-deal-cta-row)) {
+      flex-direction: column !important;
+      gap: 0.85rem !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(2):last-child):not(:has(.vm-top-controls)):not(:has(.vm-deal-cta-row)) > div[data-testid="stColumn"],
+    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child(2):last-child):not(:has(.vm-top-controls)):not(:has(.vm-deal-cta-row)) > div[data-testid="column"] {
+      width: 100% !important;
+      flex: 1 1 100% !important;
+      min-width: 100% !important;
+    }
+    div[data-testid="stImage"] img {
+      max-height: 140px !important;
+      width: auto !important;
+      margin: 0 auto !important;
+      object-fit: contain !important;
+    }
+  }
   .stTextInput input {
     border-radius: 12px !important;
     border-color: #E5E7EB !important;
