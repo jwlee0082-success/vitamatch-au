@@ -21,6 +21,14 @@ UI: dict[str, dict[str, str]] = {'tagline': {'zh': '智能保健品指南 · 澳
  'mode_checkup_tab': {'zh': '体检', 'en': 'Checkup', 'ko': '검진'},
  'nav_symptoms': {'zh': '症状', 'en': 'Symptoms', 'ko': '증상'},
  'nav_scan': {'zh': '扫描', 'en': 'Scan', 'ko': '스캔'},
+ 'nav_language': {'zh': '语言', 'en': 'Language', 'ko': '언어'},
+ 'scan_take_photo': {'zh': '拍照', 'en': 'Take Photo', 'ko': '사진 촬영'},
+ 'scan_upload_photo': {'zh': '上传照片', 'en': 'Upload Photo', 'ko': '사진 업로드'},
+ 'scan_capture_help': {
+     'zh': '优先使用后置摄像头；若权限被拒，请改用上传（相册）。',
+     'en': 'Uses the rear camera when available. If permission is blocked, use Upload (gallery).',
+     'ko': '가능하면 후면 카메라를 사용합니다. 권한이 막히면 Upload(갤러리)를 이용하세요.',
+ },
  'scan_pick_title': {'zh': '选择扫描方式', 'en': 'Choose a scan', 'ko': '스캔 방식 선택'},
  'scan_pick_blurb': {
      'zh': '拍摄保健品瓶身，或上传已打码体检报告。',

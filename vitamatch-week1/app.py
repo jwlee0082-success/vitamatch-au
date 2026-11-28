@@ -658,7 +658,7 @@ st.markdown(
     max-width: 960px !important;
     margin: 0 auto !important;
     padding-top: 0.85rem !important;
-    padding-bottom: 6.5rem !important;
+    padding-bottom: 88px !important;
     padding-left: 1rem !important;
     padding-right: 1rem !important;
   }
@@ -676,15 +676,19 @@ st.markdown(
     display: flex;
     flex-direction: column;
     gap: 0;
-    margin: 0;
+    margin: 0 0 0.55rem;
   }
   .vm-brand-row {
     display: flex;
     align-items: center;
-    gap: 0.55rem;
+    gap: 8px;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    flex-shrink: 0;
+    min-width: 0;
   }
   .vm-logo {
-    flex-shrink: 0;
+    flex-shrink: 0 !important;
     display: block;
     width: 34px !important;
     height: 34px !important;
@@ -693,23 +697,33 @@ st.markdown(
   .vm-title-row {
     display: flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: 8px;
+    flex-wrap: nowrap;
+    white-space: nowrap;
+    flex-shrink: 0;
     min-height: 34px;
   }
-  .vm-name {
+  .vm-name,
+  h1.vm-name {
     margin: 0 !important;
     padding: 0 !important;
     font-family: var(--font-display) !important;
-    font-size: clamp(1.15rem, 3.6vw, 1.35rem);
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    color: var(--ink);
+    font-size: 1.28rem !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.02em !important;
+    color: var(--ink) !important;
     line-height: 1.1 !important;
+    white-space: nowrap !important;
+    word-break: keep-all !important;
+    overflow-wrap: normal !important;
+    flex-shrink: 0 !important;
+    max-width: none !important;
   }
   .vm-au {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
     background: linear-gradient(135deg, #CCFBF1, #F0FDFA);
     color: var(--mint-deep);
     border: 1px solid #99F6E4;
@@ -719,12 +733,15 @@ st.markdown(
     font-size: 0.62rem;
     font-weight: 800;
     letter-spacing: 0.08em;
+    white-space: nowrap;
   }
   .vm-tagline { display: none; }
 
-  /* ---- Compact language control (top) ---- */
-  .vm-lang-controls,
+  /* Hidden markers for :has() targeting */
+  .vm-bottom-dock,
+  .vm-bottom-sheet,
   .vm-bottom-nav,
+  .vm-capture-stack,
   .vm-scan-pick-mark {
     height: 0;
     margin: 0;
@@ -732,8 +749,10 @@ st.markdown(
     overflow: hidden;
     visibility: hidden;
   }
-  div[data-testid="stElementContainer"]:has(.vm-lang-controls),
+  div[data-testid="stElementContainer"]:has(.vm-bottom-dock),
+  div[data-testid="stElementContainer"]:has(.vm-bottom-sheet),
   div[data-testid="stElementContainer"]:has(.vm-bottom-nav),
+  div[data-testid="stElementContainer"]:has(.vm-capture-stack),
   div[data-testid="stElementContainer"]:has(.vm-scan-pick-mark) {
     display: none !important;
     height: 0 !important;
@@ -741,159 +760,107 @@ st.markdown(
     padding: 0 !important;
     min-height: 0 !important;
   }
-  div[data-testid="stHorizontalBlock"]:has(.vm-lang-controls) {
-    display: flex !important;
-    flex-direction: row !important;
-    flex-wrap: nowrap !important;
-    align-items: center !important;
-    justify-content: space-between !important;
-    gap: 0.55rem !important;
-    margin: 0 0 0.55rem !important;
-  }
-  div[data-testid="stHorizontalBlock"]:has(.vm-lang-controls) > div[data-testid="stColumn"]:first-child {
-    flex: 1 1 auto !important;
-    min-width: 0 !important;
-  }
-  div[data-testid="stHorizontalBlock"]:has(.vm-lang-controls) > div[data-testid="stColumn"]:last-child {
-    flex: 0 0 auto !important;
-    width: auto !important;
-    max-width: 52% !important;
-  }
-  div[data-testid="stHorizontalBlock"]:has(.vm-lang-controls) [data-testid="stButtonGroup"] > div {
-    display: flex !important;
-    flex-wrap: nowrap !important;
-    gap: 0.1rem !important;
-    padding: 0.12rem !important;
-    background: rgba(255,255,255,0.95) !important;
-    border: 1px solid #E2E8F0 !important;
-    border-radius: 999px !important;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
-  }
-  div[data-testid="stHorizontalBlock"]:has(.vm-lang-controls) [data-testid="stButtonGroup"] button {
-    flex: 1 1 0 !important;
-    min-width: 0 !important;
-    height: 1.85rem !important;
-    min-height: 1.85rem !important;
-    padding: 0 0.42rem !important;
-    border-radius: 999px !important;
-    border: none !important;
-    box-shadow: none !important;
-    font-family: var(--font-ui) !important;
-    font-size: 0.72rem !important;
-    font-weight: 650 !important;
-    letter-spacing: 0 !important;
-    white-space: nowrap !important;
-    color: #64748B !important;
-    background: transparent !important;
-  }
-  div[data-testid="stHorizontalBlock"]:has(.vm-lang-controls)
-    [data-testid="stButtonGroup"] button[kind="primary"],
-  div[data-testid="stHorizontalBlock"]:has(.vm-lang-controls)
-    [data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"],
-  div[data-testid="stHorizontalBlock"]:has(.vm-lang-controls)
-    [data-testid="stButtonGroup"] button[aria-checked="true"] {
-    background: #0F766E !important;
-    color: #F0FDFA !important;
-    font-weight: 750 !important;
-  }
 
-  /* ---- Fixed bottom app nav (Symptoms / Scan) ---- */
-  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) {
+  /* ---- Fixed bottom dock: optional sheet + 3-tab nav ---- */
+  div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .vm-bottom-dock) {
     position: fixed !important;
     left: 0 !important;
     right: 0 !important;
     bottom: 0 !important;
+    z-index: 999 !important;
+    width: 100vw !important;
+    max-width: 960px !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-sheet) {
+    position: relative !important;
     z-index: 1000 !important;
+    margin: 0 !important;
+    padding: 0.55rem 0.75rem 0.35rem !important;
+    background: rgba(255,255,255,0.98) !important;
+    border-top: 1px solid #E2E8F0 !important;
+    border-radius: 18px 18px 0 0 !important;
+    box-shadow: 0 -10px 28px rgba(15, 23, 42, 0.08) !important;
+  }
+  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-sheet) > div[data-testid="stColumn"] {
+    flex: 1 1 0 !important;
+  }
+  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-sheet) .stButton > button {
+    min-height: 42px !important;
+    border-radius: 12px !important;
+    font-size: 0.82rem !important;
+    white-space: nowrap !important;
+  }
+  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) {
+    position: relative !important;
+    z-index: 1001 !important;
     display: flex !important;
     flex-direction: row !important;
     align-items: stretch !important;
-    justify-content: center !important;
-    gap: 0 !important;
+    gap: 0.25rem !important;
     margin: 0 !important;
-    padding: 0.45rem 0.85rem calc(0.45rem + env(safe-area-inset-bottom, 0px)) !important;
-    background: rgba(255,255,255,0.96) !important;
+    padding: 0.4rem 0.65rem calc(0.4rem + env(safe-area-inset-bottom, 0px)) !important;
+    background: rgba(255,255,255,0.98) !important;
     border-top: 1px solid #E2E8F0 !important;
-    box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.06) !important;
+    box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.06) !important;
     backdrop-filter: blur(10px);
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) > div[data-testid="stColumn"] {
     flex: 1 1 0 !important;
-    max-width: 480px !important;
+    min-width: 0 !important;
   }
-  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) [data-testid="stButtonGroup"] > div {
+  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) .stButton > button {
     width: 100% !important;
-    display: flex !important;
-    gap: 0.2rem !important;
-    padding: 0.2rem !important;
-    background: #F1F5F4 !important;
-    border-radius: 18px !important;
-    border: 1px solid #E2E8F0 !important;
-  }
-  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) [data-testid="stButtonGroup"] button {
-    flex: 1 1 0 !important;
-    height: 2.7rem !important;
-    min-height: 2.7rem !important;
+    min-height: 48px !important;
+    height: 48px !important;
     border-radius: 14px !important;
-    border: none !important;
+    border: 1px solid transparent !important;
     box-shadow: none !important;
     font-family: var(--font-ui) !important;
-    font-size: 0.84rem !important;
+    font-size: 0.78rem !important;
     font-weight: 700 !important;
     letter-spacing: 0 !important;
     color: #64748B !important;
     background: transparent !important;
+    white-space: nowrap !important;
+    padding: 0 0.25rem !important;
   }
-  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav)
-    [data-testid="stButtonGroup"] button[kind="primary"],
-  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav)
-    [data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"],
-  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav)
-    [data-testid="stButtonGroup"] button[aria-checked="true"] {
-    background: #FFFFFF !important;
+  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) .stButton > button[kind="primary"] {
+    background: #ECFDF5 !important;
     color: #0F766E !important;
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08) !important;
+    border-color: #A7F3D0 !important;
   }
 
-  /* Scan picker cards */
-  .vm-scan-pick {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 0.75rem;
-    margin: 0.35rem 0 1rem;
-  }
-  .vm-scan-card {
+  /* Capture stack — camera / upload / search never collide */
+  .vm-capture-block {
     background: #FFFFFF;
     border: 1px solid #E2E8F0;
-    border-radius: 18px;
-    padding: 1.05rem 1.1rem;
-    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+    border-radius: 16px;
+    padding: 0.85rem 0.9rem;
+    margin: 0 0 0.75rem;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
   }
-  .vm-scan-card h3 {
-    margin: 0 0 0.3rem;
-    font-family: var(--font-display);
-    font-size: 1.05rem;
+  .vm-capture-block h4 {
+    margin: 0 0 0.45rem;
+    font-family: var(--font-ui);
+    font-size: 0.86rem;
     font-weight: 750;
     color: #0F172A;
     letter-spacing: 0;
   }
-  .vm-scan-card p {
-    margin: 0;
+  .vm-capture-block p {
+    margin: 0 0 0.55rem;
     color: #64748B;
-    font-size: 0.86rem;
-    line-height: 1.45;
-    word-break: keep-all;
+    font-size: 0.78rem;
+    line-height: 1.4;
   }
-  .vm-scan-kicker {
-    display: inline-flex;
-    margin-bottom: 0.45rem;
-    padding: 0.18rem 0.55rem;
-    border-radius: 999px;
-    background: #ECFDF5;
-    color: #0F766E;
-    font-size: 0.68rem;
-    font-weight: 750;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+  div[data-testid="stVerticalBlock"]:has(.vm-capture-stack) [data-testid="stCameraInput"],
+  div[data-testid="stVerticalBlock"]:has(.vm-capture-stack) [data-testid="stFileUploader"] {
+    width: 100% !important;
   }
 
   /* Primary Streamlit CTAs — uniform height, one-line labels */
@@ -1441,10 +1408,10 @@ st.markdown(
   .sym-tile {
     background: #FFFFFF;
     border: 1px solid #E5E7EB;
-    border-radius: 18px;
+    border-radius: 16px;
     padding: 0.75rem 0.8rem 0.7rem;
-    min-height: 132px;
-    height: 132px;
+    min-height: 138px;
+    height: 138px;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
@@ -1521,7 +1488,7 @@ st.markdown(
     min-width: 0 !important;
     max-width: none !important;
     flex: none !important;
-    height: 132px !important;
+    height: 138px !important;
   }
   @media (min-width: 769px) {
     div[data-testid="stHorizontalBlock"]:has(.solution-card),
@@ -2242,7 +2209,12 @@ st.markdown(
     .block-container {
       padding-left: 0.75rem !important;
       padding-right: 0.75rem !important;
-      padding-bottom: 6.8rem !important;
+      padding-bottom: 88px !important;
+    }
+    .vm-name,
+    h1.vm-name {
+      font-size: 1.18rem !important;
+      white-space: nowrap !important;
     }
     h1 { font-size: 1.35rem !important; line-height: 1.2 !important; }
     h2 { font-size: 1.15rem !important; line-height: 1.3 !important; }
@@ -2256,8 +2228,8 @@ st.markdown(
       border-radius: 12px !important;
     }
     .sym-tile {
-      min-height: 132px;
-      height: 132px;
+      min-height: 138px;
+      height: 138px;
       padding: 0.7rem 0.7rem 0.65rem;
       border-radius: 16px;
     }
@@ -2294,14 +2266,14 @@ st.markdown(
       white-space: normal !important;
       border-radius: 14px !important;
     }
-    /* Deal / nutrient / misc 2-col rows → wide 1-col; keep symptom 2-col + lang + CTA */
-    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(2):last-child):not(:has(.vm-lang-controls)):not(:has(.vm-bottom-nav)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)),
-    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child(2):last-child):not(:has(.vm-lang-controls)):not(:has(.vm-bottom-nav)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)) {
+    /* Deal / nutrient / misc 2-col rows → wide 1-col; keep symptom 2-col + bottom dock + CTA */
+    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(2):last-child):not(:has(.vm-bottom-nav)):not(:has(.vm-bottom-sheet)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)),
+    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child(2):last-child):not(:has(.vm-bottom-nav)):not(:has(.vm-bottom-sheet)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)) {
       flex-direction: column !important;
       gap: 0.85rem !important;
     }
-    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(2):last-child):not(:has(.vm-lang-controls)):not(:has(.vm-bottom-nav)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)) > div[data-testid="stColumn"],
-    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child(2):last-child):not(:has(.vm-lang-controls)):not(:has(.vm-bottom-nav)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)) > div[data-testid="column"] {
+    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(2):last-child):not(:has(.vm-bottom-nav)):not(:has(.vm-bottom-sheet)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)) > div[data-testid="stColumn"],
+    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child(2):last-child):not(:has(.vm-bottom-nav)):not(:has(.vm-bottom-sheet)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)) > div[data-testid="column"] {
       width: 100% !important;
       flex: 1 1 100% !important;
       min-width: 100% !important;
@@ -2383,8 +2355,9 @@ def init_state() -> None:
         "pass_interest": False,
         "lang": DEFAULT_LANG,
         "app_mode": "guide",  # guide | scan | checkup
-        "nav_root": "symptoms",  # symptoms | scan (bottom app bar)
-        "scan_kind": None,  # None | bottle | checkup — pick sheet when Scan is open
+        "nav_root": "symptoms",  # symptoms | scan (content); language is sheet-only
+        "nav_sheet": None,  # None | scan | language — sheet above bottom bar
+        "scan_kind": None,  # None | bottle | checkup
         "scan_result": None,
         "scan_query": "",
         "scan_inline_result": False,
@@ -2570,45 +2543,19 @@ def db_ready() -> bool:
 
 
 def render_brand_header() -> None:
-    """Compact top bar: brand + language only (modes live in the bottom nav)."""
-    lang = current_lang()
-    brand_col, lang_col = st.columns([1.35, 1], gap="small")
-    with brand_col:
-        st.markdown(
-            (
-                '<div class="vm-header">'
-                '<div class="vm-brand-row">'
-                f"{CAPSULE_LOGO_SVG}"
-                '<div class="vm-title-row">'
-                '<h1 class="vm-name">VitaMatch</h1>'
-                '<span class="vm-au">AU</span>'
-                "</div></div></div>"
-            ),
-            unsafe_allow_html=True,
-        )
-    with lang_col:
-        # Marker must live inside the columns block so CSS :has() can target the row.
-        st.markdown('<div class="vm-lang-controls"></div>', unsafe_allow_html=True)
-        lang_labels = {
-            LANG_EN: t("lang_en_short", lang),
-            LANG_ZH: t("lang_zh_short", lang),
-            LANG_KO: t("lang_ko_short", lang),
-        }
-        if "lang_seg" not in st.session_state or st.session_state.lang_seg not in SUPPORTED_LANGS:
-            st.session_state.lang_seg = lang
-        picked_lang = st.segmented_control(
-            "Language",
-            options=[LANG_EN, LANG_ZH, LANG_KO],
-            format_func=lambda code: lang_labels.get(code, code),
-            key="lang_seg",
-            label_visibility="collapsed",
-            width="stretch",
-            wrap=False,
-            required=True,
-        )
-        if picked_lang and picked_lang != lang:
-            set_lang(picked_lang)
-            st.rerun()
+    """Simple top brand row — modes/language live in the bottom dock."""
+    st.markdown(
+        (
+            '<div class="vm-header">'
+            '<div class="vm-brand-row">'
+            f"{CAPSULE_LOGO_SVG}"
+            '<div class="vm-title-row">'
+            '<h1 class="vm-name">VitaMatch</h1>'
+            '<span class="vm-au">AU</span>'
+            "</div></div></div>"
+        ),
+        unsafe_allow_html=True,
+    )
 
 
 def _sync_nav_from_mode() -> None:
@@ -2622,48 +2569,190 @@ def _sync_nav_from_mode() -> None:
             st.session_state.scan_kind = "bottle" if mode == "scan" else "checkup"
 
 
+def _inject_capture_environment() -> None:
+    """Best-effort: mark file inputs for rear-camera capture on mobile browsers."""
+    try:
+        import streamlit.components.v1 as components
+
+        components.html(
+            """
+<script>
+(function () {
+  function apply(doc) {
+    if (!doc) return;
+    doc.querySelectorAll('input[type="file"]').forEach(function (el) {
+      try {
+        el.setAttribute('capture', 'environment');
+        var accept = (el.getAttribute('accept') || '');
+        if (!accept || accept.indexOf('image') === -1) {
+          el.setAttribute('accept', 'image/*');
+        }
+      } catch (e) {}
+    });
+  }
+  var docs = [];
+  try { docs.push(document); } catch (e) {}
+  try { if (window.parent && window.parent.document) docs.push(window.parent.document); } catch (e) {}
+  docs.forEach(apply);
+  setTimeout(function () { docs.forEach(apply); }, 400);
+  setTimeout(function () { docs.forEach(apply); }, 1200);
+})();
+</script>
+            """,
+            height=0,
+        )
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def render_mobile_capture_inputs(
+    *,
+    camera_label: str,
+    upload_label: str,
+    camera_key: str,
+    upload_key: str,
+    help_text: str | None = None,
+    upload_types: list[str] | None = None,
+) -> tuple[object | None, object | None]:
+    """Stacked Take Photo + Upload Photo controls that stay readable on phones."""
+    types = upload_types or ["jpg", "jpeg", "png", "webp"]
+    st.markdown('<div class="vm-capture-stack"></div>', unsafe_allow_html=True)
+    st.markdown(
+        (
+            '<div class="vm-capture-block">'
+            f"<h4>{esc(camera_label)}</h4>"
+            f"<p>{esc(help_text or '')}</p>"
+            "</div>"
+        ),
+        unsafe_allow_html=True,
+    )
+    photo = st.camera_input(camera_label, key=camera_key, label_visibility="collapsed")
+    st.markdown(
+        (
+            '<div class="vm-capture-block">'
+            f"<h4>{esc(upload_label)}</h4>"
+            "</div>"
+        ),
+        unsafe_allow_html=True,
+    )
+    uploaded = st.file_uploader(
+        upload_label,
+        type=types,
+        key=upload_key,
+        accept_multiple_files=False,
+        label_visibility="collapsed",
+    )
+    _inject_capture_environment()
+    return photo, uploaded
+
+
 def render_bottom_nav() -> None:
-    """Mobile-app style bottom bar: Symptoms | Scan."""
+    """Fixed bottom dock: Symptoms | Scan | Language (+ sheet submenus)."""
     lang = current_lang()
     _sync_nav_from_mode()
     root = st.session_state.get("nav_root") or "symptoms"
     if root not in ("symptoms", "scan"):
         root = "symptoms"
         st.session_state.nav_root = root
+    sheet = st.session_state.get("nav_sheet")
 
-    nav_col, = st.columns(1)
-    with nav_col:
-        st.markdown('<div class="vm-bottom-nav"></div>', unsafe_allow_html=True)
-        labels = {
-            "symptoms": t("nav_symptoms", lang),
-            "scan": t("nav_scan", lang),
-        }
-        if "nav_root_seg" not in st.session_state or st.session_state.nav_root_seg not in labels:
-            st.session_state.nav_root_seg = root
-        picked = st.segmented_control(
-            "Navigate",
-            options=["symptoms", "scan"],
-            format_func=lambda code: labels.get(code, code),
-            key="nav_root_seg",
-            label_visibility="collapsed",
-            width="stretch",
-            wrap=False,
-            required=True,
-        )
-        if picked and picked != root:
-            st.session_state.nav_root = picked
-            if picked == "symptoms":
+    # Outer wrapper marker — CSS pins this vertical block to the viewport bottom.
+    with st.container():
+        st.markdown('<div class="vm-bottom-dock"></div>', unsafe_allow_html=True)
+
+        if sheet == "scan":
+            st.markdown('<div class="vm-bottom-sheet"></div>', unsafe_allow_html=True)
+            b1, b2 = st.columns(2, gap="small")
+            with b1:
+                if st.button(
+                    t("scan_pick_bottle_title", lang),
+                    key="nav_sheet_bottle",
+                    type="primary",
+                    use_container_width=True,
+                ):
+                    st.session_state.nav_root = "scan"
+                    st.session_state.scan_kind = "bottle"
+                    st.session_state.app_mode = "scan"
+                    st.session_state.nav_sheet = None
+                    st.rerun()
+            with b2:
+                if st.button(
+                    t("scan_pick_checkup_title", lang),
+                    key="nav_sheet_checkup",
+                    type="secondary",
+                    use_container_width=True,
+                ):
+                    st.session_state.nav_root = "scan"
+                    st.session_state.scan_kind = "checkup"
+                    st.session_state.app_mode = "checkup"
+                    st.session_state.nav_sheet = None
+                    st.rerun()
+
+        if sheet == "language":
+            st.markdown('<div class="vm-bottom-sheet"></div>', unsafe_allow_html=True)
+            l1, l2, l3 = st.columns(3, gap="small")
+            lang_btns = [
+                (l1, LANG_EN, t("lang_en_short", lang), "nav_lang_en"),
+                (l2, LANG_ZH, t("lang_zh_short", lang), "nav_lang_zh"),
+                (l3, LANG_KO, t("lang_ko_short", lang), "nav_lang_ko"),
+            ]
+            for col, code, label, key in lang_btns:
+                with col:
+                    is_active = code == lang
+                    if st.button(
+                        label,
+                        key=key,
+                        type="primary" if is_active else "secondary",
+                        use_container_width=True,
+                    ):
+                        st.session_state.nav_sheet = None
+                        if code != lang:
+                            set_lang(code)
+                        st.rerun()
+
+        c1, c2, c3 = st.columns(3, gap="small")
+        with c1:
+            st.markdown('<div class="vm-bottom-nav"></div>', unsafe_allow_html=True)
+            if st.button(
+                t("nav_symptoms", lang),
+                key="nav_tab_symptoms",
+                type="primary" if root == "symptoms" and not sheet else "secondary",
+                use_container_width=True,
+            ):
+                st.session_state.nav_root = "symptoms"
                 st.session_state.app_mode = "guide"
                 st.session_state.scan_kind = None
-            else:
-                # Open Scan hub — show Bottle / Checkup picker until chosen.
-                st.session_state.scan_kind = None
-                st.session_state.app_mode = "scan"
-            st.rerun()
+                st.session_state.nav_sheet = None
+                st.rerun()
+        with c2:
+            if st.button(
+                t("nav_scan", lang),
+                key="nav_tab_scan",
+                type="primary" if root == "scan" or sheet == "scan" else "secondary",
+                use_container_width=True,
+            ):
+                # Toggle Scan submenu (Bottle / Checkup) above the bar.
+                if sheet == "scan":
+                    st.session_state.nav_sheet = None
+                else:
+                    st.session_state.nav_sheet = "scan"
+                    st.session_state.nav_root = "scan"
+                    if not st.session_state.get("scan_kind"):
+                        st.session_state.app_mode = "scan"
+                st.rerun()
+        with c3:
+            if st.button(
+                t("nav_language", lang),
+                key="nav_tab_language",
+                type="primary" if sheet == "language" else "secondary",
+                use_container_width=True,
+            ):
+                st.session_state.nav_sheet = None if sheet == "language" else "language"
+                st.rerun()
 
 
 def render_scan_picker() -> None:
-    """Choose Bottle vs Checkup after tapping Scan in the bottom nav."""
+    """Fallback content when Scan is active but no Bottle/Checkup chosen yet."""
     lang = current_lang()
     st.markdown(
         (
@@ -2673,63 +2762,10 @@ def render_scan_picker() -> None:
         ),
         unsafe_allow_html=True,
     )
-    bottle_col, checkup_col = st.columns(2, gap="small")
-    with bottle_col:
-        st.markdown(
-            (
-                '<div class="vm-scan-card">'
-                f'<span class="vm-scan-kicker">{esc(t("mode_scan_tab", lang))}</span>'
-                f'<h3>{esc(t("scan_pick_bottle_title", lang))}</h3>'
-                f'<p>{esc(t("scan_pick_bottle_blurb", lang))}</p>'
-                "</div>"
-            ),
-            unsafe_allow_html=True,
-        )
-        if st.button(
-            t("scan_pick_bottle_title", lang),
-            key="scan_pick_bottle",
-            type="primary",
-            use_container_width=True,
-        ):
-            st.session_state.nav_root = "scan"
-            st.session_state.scan_kind = "bottle"
-            st.session_state.app_mode = "scan"
-            st.rerun()
-    with checkup_col:
-        st.markdown(
-            (
-                '<div class="vm-scan-card">'
-                f'<span class="vm-scan-kicker">{esc(t("mode_checkup_tab", lang))}</span>'
-                f'<h3>{esc(t("scan_pick_checkup_title", lang))}</h3>'
-                f'<p>{esc(t("scan_pick_checkup_blurb", lang))}</p>'
-                "</div>"
-            ),
-            unsafe_allow_html=True,
-        )
-        if st.button(
-            t("scan_pick_checkup_title", lang),
-            key="scan_pick_checkup",
-            type="secondary",
-            use_container_width=True,
-        ):
-            st.session_state.nav_root = "scan"
-            st.session_state.scan_kind = "checkup"
-            st.session_state.app_mode = "checkup"
-            st.rerun()
-
-
-def render_scan_change_link() -> None:
-    """Allow switching Bottle ↔ Checkup without leaving the Scan tab."""
-    lang = current_lang()
-    if st.button(
-        t("scan_pick_change", lang),
-        key="scan_pick_change_btn",
-        type="secondary",
-        use_container_width=True,
-    ):
-        st.session_state.scan_kind = None
-        st.session_state.app_mode = "scan"
-        st.rerun()
+    st.info(t("scan_pick_blurb", lang))
+    # Open the bottom sheet so Bottle / Checkup are one tap away.
+    if st.session_state.get("nav_sheet") != "scan":
+        st.session_state.nav_sheet = "scan"
 
 
 def render_progress(step: int) -> None:
@@ -4662,21 +4698,16 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                 f'<div class="vm-inapp-tip">{esc(checkup_copy("checkup_inapp_browser", lang))}</div>',
                 unsafe_allow_html=True,
             )
-            cam_col, up_col = st.columns(2, gap="small")
-            with cam_col:
-                photo = st.camera_input(
-                    checkup_copy("checkup_camera", lang),
-                    key=f"{key_prefix}_camera",
-                )
-                st.caption(checkup_copy("checkup_camera_permission", lang))
-            with up_col:
-                uploaded = st.file_uploader(
-                    checkup_copy("checkup_upload", lang),
-                    type=["png", "jpg", "jpeg", "webp", "pdf"],
-                    key=f"{key_prefix}_upload",
-                    accept_multiple_files=False,
-                )
-                st.caption(checkup_copy("checkup_camera_fallback", lang))
+            photo, uploaded = render_mobile_capture_inputs(
+                camera_label=t("scan_take_photo", lang),
+                upload_label=t("scan_upload_photo", lang),
+                camera_key=f"{key_prefix}_camera",
+                upload_key=f"{key_prefix}_upload",
+                help_text=t("scan_capture_help", lang),
+                upload_types=["png", "jpg", "jpeg", "webp", "pdf"],
+            )
+            st.caption(checkup_copy("checkup_camera_permission", lang))
+            st.caption(checkup_copy("checkup_camera_fallback", lang))
             # Prefer the freshest non-empty source; camera and upload share the
             # same compress → SHA cache → Zero-Retention Vision path.
             image_file = photo or uploaded
@@ -5015,15 +5046,14 @@ def render_scan_mode() -> None:
         f'<div class="vm-inapp-tip">{esc(checkup_copy("checkup_inapp_browser", lang))}</div>',
         unsafe_allow_html=True,
     )
-    cam_col, up_col = st.columns(2)
-    with cam_col:
-        photo = st.camera_input(t("scan_camera", lang), key="scan_camera")
-    with up_col:
-        uploaded = st.file_uploader(
-            t("scan_upload", lang),
-            type=["jpg", "jpeg", "png", "webp"],
-            key="scan_upload",
-        )
+    photo, uploaded = render_mobile_capture_inputs(
+        camera_label=t("scan_take_photo", lang),
+        upload_label=t("scan_upload_photo", lang),
+        camera_key="scan_camera",
+        upload_key="scan_upload",
+        help_text=t("scan_capture_help", lang),
+        upload_types=["jpg", "jpeg", "png", "webp"],
+    )
 
     image_file = photo or uploaded
     # New upload/camera input clears prior inline result until Analyze is pressed again.
@@ -5095,25 +5125,29 @@ def render_scan_mode() -> None:
             if scan:
                 render_scan_result(scan)
 
-    st.markdown(f"**{t('scan_search', lang)}**")
-    q1, q2 = st.columns([3, 1])
-    with q1:
-        query = st.text_input(
-            t("scan_search", lang),
-            key="scan_query",
-            placeholder=t("scan_search_ph", lang),
-            label_visibility="collapsed",
-        )
-    with q2:
-        if st.button(t("scan_search_btn", lang), use_container_width=True, key="scan_search_go"):
-            found = search_catalog_scan(query)
-            if found:
-                st.session_state.scan_inline_result = False
-                st.session_state.scan_demo_reason = ""
-                _persist_scan(found)
-                st.rerun()
-            else:
-                st.warning(t("no_match_product", lang))
+    st.markdown(
+        (
+            '<div class="vm-capture-block">'
+            f"<h4>{esc(t('scan_search', lang))}</h4>"
+            "</div>"
+        ),
+        unsafe_allow_html=True,
+    )
+    query = st.text_input(
+        t("scan_search", lang),
+        key="scan_query",
+        placeholder=t("scan_search_ph", lang),
+        label_visibility="collapsed",
+    )
+    if st.button(t("scan_search_btn", lang), use_container_width=True, key="scan_search_go"):
+        found = search_catalog_scan(query)
+        if found:
+            st.session_state.scan_inline_result = False
+            st.session_state.scan_demo_reason = ""
+            _persist_scan(found)
+            st.rerun()
+        else:
+            st.warning(t("no_match_product", lang))
 
     st.caption(t("scan_demo_hint", lang))
     # Keep sample picker usable even after a fallback so users can replace the result.
@@ -5188,15 +5222,14 @@ def main() -> None:
         elif scan_kind == "checkup" or mode == "checkup":
             st.session_state.app_mode = "checkup"
             st.session_state.scan_kind = "checkup"
-            render_scan_change_link()
             render_checkup_mode()
         else:
             st.session_state.app_mode = "scan"
             st.session_state.scan_kind = "bottle"
-            render_scan_change_link()
             render_scan_mode()
     else:
         st.session_state.app_mode = "guide"
+        st.session_state.nav_root = "symptoms"
         step = int(st.session_state.flow_step)
         render_progress(step)
         if step <= 1:
