@@ -462,6 +462,57 @@ def _soft_product_key(brand: str | None, name: str | None) -> str:
     return blob
 
 
+_KIDS_AUDIENCE = re.compile(
+    r"\b(baby|infant|kids?|children|child|toddler|paediatric|pediatric|"
+    r"소아|유아|영아|어린이|儿童|婴儿|幼儿|宝宝)\b",
+    re.I,
+)
+_LIQUID_FORM = re.compile(r"\b(liquid|drops?|syrup|oil|spray|액상|滴剂|液体)\b", re.I)
+
+
+def _product_audience_blob(*parts: str | None) -> str:
+    return " ".join(str(p or "") for p in parts)
+
+
+def _is_kids_audience(*parts: str | None) -> bool:
+    return bool(_KIDS_AUDIENCE.search(_product_audience_blob(*parts)))
+
+
+def _is_liquid_form(*parts: str | None) -> bool:
+    return bool(_LIQUID_FORM.search(_product_audience_blob(*parts)))
+
+
+def _comparable_smart_save(
+    baseline: Recommendation,
+    product: dict[str, Any],
+    *,
+    base_unit: float,
+    alt_unit: float,
+) -> bool:
+    """Reject audience/form mismatches and incomparable unit-price outliers."""
+    base_parts = (
+        baseline.brand,
+        baseline.product_name,
+        baseline.raw_title,
+        baseline.main_ingredient,
+    )
+    alt_parts = (
+        product.get("brand"),
+        product.get("product_name"),
+        product.get("raw_title"),
+        product.get("main_ingredient"),
+    )
+    if _is_kids_audience(*base_parts) != _is_kids_audience(*alt_parts):
+        return False
+    if _is_liquid_form(*base_parts) != _is_liquid_form(*alt_parts):
+        return False
+    # Unit prices from drops vs tablets often differ by 50–100× — not a real save.
+    ratio = alt_unit / base_unit if base_unit > 0 else 0.0
+    if ratio < 0.20 or ratio >= 1.0:
+        return False
+    return True
+
+
 def find_smart_saves(
     baseline: Recommendation,
     catalog: list[dict[str, Any]] | None = None,
@@ -491,6 +542,10 @@ def find_smart_saves(
         up = p.get("unit_price")
         if not up or up <= 0 or up >= base_unit:
             continue
+        if not _comparable_smart_save(
+            baseline, p, base_unit=base_unit, alt_unit=float(up)
+        ):
+            continue
         candidates.append((float(up), p))
     # Cheapest first, then soft-dedupe so near-clones (e.g. “… each”) collapse.
     candidates.sort(key=lambda x: (x[0], x[1].get("sale_price") or 0))
@@ -511,13 +566,16 @@ def find_smart_saves(
         except (KeyError, TypeError, ValueError):
             continue
         alt_count = int(p.get("total_count") or 0) or 0
+        # Prefer bottle saving on overlapping serve counts, capped vs retail delta.
         save_serve = base_unit - up
         serves = alt_count if alt_count > 0 else 60
-        save_bottle = round(save_serve * serves, 2)
+        save_bottle = round(save_serve * min(serves, 90), 2)
+        retail_delta = max(0.0, float(baseline.sale_price) - float(alt.sale_price))
         if save_bottle <= 0:
-            save_bottle = round(
-                max(0.0, float(baseline.sale_price) - float(alt.sale_price)), 2
-            )
+            save_bottle = round(retail_delta, 2)
+        else:
+            # Avoid absurd “save A$190” when unit definitions differ slightly.
+            save_bottle = round(min(save_bottle, max(retail_delta * 2, retail_delta + 15.0)), 2)
         out.append(
             SmartSaveRow(
                 baseline=baseline,

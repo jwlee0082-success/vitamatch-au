@@ -1456,6 +1456,20 @@ st.markdown(
   .nutrient-section {
     margin: 0.85rem 0 0.35rem;
   }
+  .nutrient-chip {
+    display: inline-flex;
+    align-items: center;
+    margin: 0 0 0.45rem;
+    padding: 0.28rem 0.65rem;
+    border-radius: 999px;
+    background: #111827;
+    color: #F9FAFB;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
   .nutrient-section h3 {
     margin: 0 0 0.25rem;
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
