@@ -55,9 +55,11 @@ from purchase_report import (
 from recommend import (
     Recommendation,
     attach_nearest_store,
+    build_image_brand_index,
     load_catalog,
     nearest_from_recommendation,
     recommend_for_selected_nutrients,
+    scrub_recommendation_image,
 )
 from scan_bottle import (
     SAMPLE_BOTTLES,
@@ -3430,15 +3432,32 @@ def selection_labels(
 
 
 def form_label_for(row: Recommendation) -> str:
+    """Pack / dose label derived only from this Recommendation (single SKU)."""
     parts: list[str] = []
     if row.main_ingredient:
         parts.append(str(row.main_ingredient))
     # Prefer count / pack hint from raw title when present.
     raw = (row.raw_title or row.product_name or "").lower()
-    m = re.search(r"(\d+)\s*(tablets?|capsules?|softgels?|gummies|ml|g)\b", raw)
+    m = re.search(
+        r"(\d+)\s*(tablets?|capsules?|softgels?|gummies|chewables?|ml|g|pack)\b",
+        raw,
+    )
     if m:
         parts.append(f"{m.group(1)} {m.group(2)}")
     return " · ".join(parts) if parts else "Daily wellness"
+
+
+def pack_size_label(row: Recommendation) -> str:
+    """Short pack-size fragment from the same SKU title (empty if unknown)."""
+    raw = (row.raw_title or row.product_name or "")
+    m = re.search(
+        r"(\d+)\s*(tablets?|capsules?|softgels?|gummies|chewables?|ml|g|pack)\b",
+        raw,
+        flags=re.I,
+    )
+    if not m:
+        return ""
+    return f"{m.group(1)} {m.group(2).lower()}"
 
 
 def bottle_uri_for(row: Recommendation) -> str:
@@ -3776,10 +3795,14 @@ def render_deal_card(
     nearest: NearestStore | None = None,
 ) -> str:
     # Flat one-line HTML: Streamlit markdown treats indented blocks as code.
+    # Single-SKU guard: never paint a photo shared across different brands.
+    image_brands = st.session_state.get("_image_brand_index")
+    row = scrub_recommendation_image(row, image_brands=image_brands)
     bottle = bottle_uri_for(row)
     real_photo = has_real_product_image(row.image_url)
     photo = safe_image_url(row.image_url, fallback=bottle) if real_photo else ""
     title = display_title(row)
+    pack = pack_size_label(row)
     store = row.best_retailer or "Store"
     off = (
         f'<span class="off">{int(round(row.discount_pct))}% OFF</span>'
@@ -3844,7 +3867,8 @@ def render_deal_card(
         f'<span class="store">{esc(store)}</span>{off}</div>'
         f'<div class="deal-brand">{esc(row.brand or "")}</div>'
         f'<h3 class="deal-title">{esc(title)}</h3>'
-        f'<div class="deal-unit">{esc(row.main_ingredient or "Supplement")} · {esc(unit)}</div>'
+        f'<div class="deal-unit">{esc(row.main_ingredient or "Supplement")}'
+        f'{(" · " + esc(pack)) if pack else ""} · {esc(unit)}</div>'
         f'<div><span class="deal-price">A${row.sale_price:.2f}</span>{was}</div>'
         f'<div class="deal-why">{esc(why)}</div>'
         f"{cta}"
@@ -4227,6 +4251,7 @@ def render_recommend_step() -> None:
     catalog: list[dict[str, Any]] = []
     try:
         catalog = load_catalog(DB_PATH)
+        st.session_state["_image_brand_index"] = build_image_brand_index(catalog)
         per_nutrient, rows = recommend_for_selected_nutrients(
             prefer or selected_names,
             nutrient_labels=selected_names,
@@ -5028,6 +5053,7 @@ def render_checkup_nutrient_deals(selected_names: list[str], *, key_prefix: str 
     rows: list[Recommendation] = []
     try:
         catalog = load_catalog(DB_PATH)
+        st.session_state["_image_brand_index"] = build_image_brand_index(catalog)
         per_nutrient, rows = recommend_for_selected_nutrients(
             prefer or selected_names,
             nutrient_labels=selected_names,
@@ -5486,6 +5512,8 @@ def render_scan_result(scan) -> None:
     origin = render_location_panel(key_prefix="scan")
     deals = find_matching_deals(scan, limit=3)
     catalog = load_catalog(DB_PATH) if db_ready() else []
+    if catalog:
+        st.session_state["_image_brand_index"] = build_image_brand_index(catalog)
 
     if deals:
         for row in deals:

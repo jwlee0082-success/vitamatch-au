@@ -249,6 +249,78 @@ def clean(text: str | None) -> str:
     return re.sub(r"\s+", " ", (text or "").strip())
 
 
+def recover_text_field(text: str | None) -> str:
+    """Recover accidental JSON/dict dumps like "{'en': ' Vitamin D3 '}"."""
+    value = clean(text)
+    if value.startswith("{") and ("en" in value or "ko" in value or "zh" in value):
+        m = re.search(r"['\"]en['\"]\s*:\s*['\"]([^'\"]+)['\"]", value)
+        if m:
+            return clean(m.group(1))
+        m = re.search(r"['\"]ko['\"]\s*:\s*['\"]([^'\"]+)['\"]", value)
+        if m:
+            return clean(m.group(1))
+        m = re.search(r"['\"]zh['\"]\s*:\s*['\"]([^'\"]+)['\"]", value)
+        if m:
+            return clean(m.group(1))
+    return value
+
+
+def brand_key(brand: str | None) -> str:
+    """Normalize brand for ownership checks (Nature's Own ≈ natures own)."""
+    return re.sub(r"[^a-z0-9]+", "", (brand or "").lower())
+
+
+def build_image_brand_index(
+    products: Sequence[dict[str, Any]],
+) -> dict[str, set[str]]:
+    """Map each image_url → set of brand_keys that claim it in this catalog."""
+    index: dict[str, set[str]] = {}
+    for product in products:
+        url = clean(str(product.get("image_url") or ""))
+        if not url.startswith(("http://", "https://")) or "static.example" in url:
+            continue
+        key = brand_key(str(product.get("brand") or ""))
+        if not key:
+            continue
+        index.setdefault(url, set()).add(key)
+    return index
+
+
+def image_belongs_to_product(
+    image_url: str | None,
+    *,
+    brand: str | None,
+    image_brands: dict[str, set[str]] | None = None,
+) -> bool:
+    """Reject photos that are shared across different brands (cross-SKU contamination)."""
+    url = clean(str(image_url or ""))
+    if not url.startswith(("http://", "https://")) or "static.example" in url:
+        return False
+    if not image_brands:
+        return True
+    owners = image_brands.get(url) or set()
+    if len(owners) >= 2:
+        # Contaminated CDN / curated reuse — never show on a deal card.
+        return False
+    bk = brand_key(brand)
+    if owners and bk and bk not in owners:
+        return False
+    return True
+
+
+def scrub_product_image(
+    product: dict[str, Any],
+    *,
+    image_brands: dict[str, set[str]] | None = None,
+) -> dict[str, Any]:
+    """Return a copy with image_url cleared when it fails the single-SKU brand guard."""
+    out = dict(product)
+    url = out.get("image_url")
+    if not image_belongs_to_product(url, brand=out.get("brand"), image_brands=image_brands):
+        out["image_url"] = None
+    return out
+
+
 def to_float(value: Any) -> float | None:
     if value is None or value == "":
         return None
@@ -410,6 +482,8 @@ def load_catalog(db_path: Path = DB_PATH) -> list[dict[str, Any]]:
         ).fetchall()
 
     best: dict[str, dict[str, Any]] = {}
+    # Keep a same-SKU photo candidate when the cheapest deal row has no image.
+    photo_by_pid: dict[str, str] = {}
     for row in rows:
         pid = row["product_id"]
         sale = to_float(row["sale_price"])
@@ -420,12 +494,16 @@ def load_catalog(db_path: Path = DB_PATH) -> list[dict[str, Any]]:
         if image_url and "static.example" in image_url:
             image_url = None
         has_photo = bool(image_url and image_url.startswith(("http://", "https://")))
+        if has_photo and pid not in photo_by_pid:
+            # First photo seen for this product_id (rows ordered by price ASC).
+            photo_by_pid[pid] = image_url  # type: ignore[assignment]
         current_photo = bool(
             current
             and current.get("image_url")
             and str(current["image_url"]).startswith(("http://", "https://"))
         )
         # Prefer cheaper; at the same price prefer a real product photo.
+        # Never mix fields across product_ids — only within the same SKU.
         take = current is None or sale < current["sale_price"] or (
             sale == current["sale_price"] and has_photo and not current_photo
         )
@@ -436,11 +514,15 @@ def load_catalog(db_path: Path = DB_PATH) -> list[dict[str, Any]]:
                 discount = round((1 - sale / regular) * 100, 2)
             total_count = to_int(row["total_count"])
             dose_amount = to_float(row["dose_amount"])
+            # All commercial fields come from this same weekly_deals row + master SKU.
+            brand = recover_text_field(row["brand"])
+            product_name = recover_text_field(row["product_name"])
+            raw_title = recover_text_field(row["raw_title"])
             best[pid] = {
                 "product_id": pid,
-                "brand": clean(row["brand"]),
-                "product_name": clean(row["product_name"]),
-                "main_ingredient": clean(row["main_ingredient"]) or None,
+                "brand": brand,
+                "product_name": product_name,
+                "main_ingredient": recover_text_field(row["main_ingredient"]) or None,
                 "dose_amount": dose_amount,
                 "dose_unit": clean(row["dose_unit"]) or None,
                 "total_count": total_count,
@@ -453,14 +535,34 @@ def load_catalog(db_path: Path = DB_PATH) -> list[dict[str, Any]]:
                 "unit_price": unit_price(sale, total_count, dose_amount),
                 "product_url": row["product_url"],
                 "image_url": image_url,
-                "raw_title": row["raw_title"],
+                "raw_title": raw_title,
                 "affiliate_url": (
                     (clean(row["affiliate_url"]) or None)
                     if "affiliate_url" in row.keys()
                     else None
                 ),
             }
-    return list(best.values())
+        elif (
+            current is not None
+            and not current_photo
+            and has_photo
+            and sale == current["sale_price"]
+        ):
+            # Same SKU + same price: attach photo from this deal row only.
+            current["image_url"] = image_url
+
+    # Same-SKU photo fill: if cheapest row lacked an image, reuse a photo from
+    # another weekly_deals row with the SAME product_id only (never cross-SKU).
+    for pid, product in best.items():
+        if product.get("image_url"):
+            continue
+        donor = photo_by_pid.get(pid)
+        if donor:
+            product["image_url"] = donor
+
+    catalog = list(best.values())
+    image_brands = build_image_brand_index(catalog)
+    return [scrub_product_image(p, image_brands=image_brands) for p in catalog]
 
 
 def _tags_of(product: dict[str, Any]) -> set[str]:
@@ -498,11 +600,16 @@ def _to_recommendation(product: dict[str, Any], score: float, reasons: list[str]
     pid = str(product.get("product_id") or "").strip()
     if not pid:
         raise KeyError("product_id")
+    brand = recover_text_field(str(product.get("brand") or ""))
+    product_name = recover_text_field(
+        str(product.get("product_name") or product.get("raw_title") or "Supplement")
+    )
+    raw_title = recover_text_field(product.get("raw_title"))
     return Recommendation(
         product_id=pid,
-        brand=str(product.get("brand") or ""),
-        product_name=str(product.get("product_name") or product.get("raw_title") or "Supplement"),
-        main_ingredient=product.get("main_ingredient"),
+        brand=brand,
+        product_name=product_name,
+        main_ingredient=recover_text_field(product.get("main_ingredient")) or None,
         health_tags=product.get("health_tags"),
         best_retailer=str(product.get("best_retailer") or "Store"),
         sale_price=sale,
@@ -513,8 +620,44 @@ def _to_recommendation(product: dict[str, Any], score: float, reasons: list[str]
         image_url=product.get("image_url"),
         score=score,
         reason="; ".join(reasons) if reasons else "Matched selected nutrient + current AU deal",
-        raw_title=product.get("raw_title"),
+        raw_title=raw_title or None,
         affiliate_url=product.get("affiliate_url"),
+    )
+
+
+def scrub_recommendation_image(
+    rec: Recommendation,
+    *,
+    image_brands: dict[str, set[str]] | None,
+) -> Recommendation:
+    """Drop cross-brand contaminated photos while keeping all other SKU fields intact."""
+    if image_belongs_to_product(rec.image_url, brand=rec.brand, image_brands=image_brands):
+        return rec
+    if rec.image_url is None:
+        return rec
+    return Recommendation(
+        product_id=rec.product_id,
+        brand=rec.brand,
+        product_name=rec.product_name,
+        main_ingredient=rec.main_ingredient,
+        health_tags=rec.health_tags,
+        best_retailer=rec.best_retailer,
+        sale_price=rec.sale_price,
+        regular_price=rec.regular_price,
+        discount_pct=rec.discount_pct,
+        unit_price=rec.unit_price,
+        product_url=rec.product_url,
+        image_url=None,
+        score=rec.score,
+        reason=rec.reason,
+        raw_title=rec.raw_title,
+        affiliate_url=rec.affiliate_url,
+        nearest_store_name=rec.nearest_store_name,
+        nearest_store_address=rec.nearest_store_address,
+        nearest_distance_km=rec.nearest_distance_km,
+        nearest_walk_minutes=rec.nearest_walk_minutes,
+        nearest_drive_minutes=rec.nearest_drive_minutes,
+        nearest_maps_url=rec.nearest_maps_url,
     )
 
 
@@ -891,6 +1034,16 @@ def recommend_for_selected_nutrients(
         combined = [rec for _, rec in per_nutrient]
 
     combined = combined[: max(limit, len(per_nutrient))]
+    # Guarantee photo/brand/title/price/url all belong to one SKU — drop
+    # cross-brand contaminated CDN images before UI render.
+    image_brands = build_image_brand_index(products)
+    per_nutrient = [
+        (label, scrub_recommendation_image(rec, image_brands=image_brands))
+        for label, rec in per_nutrient
+    ]
+    combined = [
+        scrub_recommendation_image(rec, image_brands=image_brands) for rec in combined
+    ]
     if user_location is not None:
         cache: dict[str, NearestStore | None] = {}
         per_nutrient = [

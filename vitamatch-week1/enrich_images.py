@@ -37,17 +37,13 @@ CURATED_IMAGES: dict[str, str] = {
     "swisse ultiboost iron": "https://cdn.productimages.coles.com.au/productimages/2/2268988.jpg",
     "swisse beauty bright skin": "https://cdn.productimages.coles.com.au/productimages/6/6481580.jpg",
     "swisse ultiboost magnesium glycinate": "https://cdn.productimages.coles.com.au/productimages/2/2003065.jpg",
-    "wagner vitamin d3": "https://cdn.productimages.coles.com.au/productimages/9/9113196.jpg",
+    # One curated URL per brand+product family — never reuse another brand's packshot.
     "wagner hair skin nails": "https://cdn.productimages.coles.com.au/productimages/6/6481580.jpg",
     "wagner super bio magnesium": "https://cdn.productimages.coles.com.au/productimages/8/8165252.jpg",
-    "wagner glucosamine chondroitin": "https://cdn.productimages.coles.com.au/productimages/2/2003065.jpg",
-    "wagner high strength zinc": "https://cdn.productimages.coles.com.au/productimages/8/8165252.jpg",
     "wagner vitamin b12": "https://cdn.productimages.coles.com.au/productimages/1/1990837.jpg",
     "wagner cranberry": "https://cdn.productimages.coles.com.au/productimages/8/8162913.jpg",
     "bioglan red krill oil": "https://cdn.productimages.coles.com.au/productimages/6/6294651.jpg",
     "nature s way high strength magnesium": "https://cdn.productimages.coles.com.au/productimages/8/8165252.jpg",
-    "blackmores glucosamine sulfate": "https://cdn.productimages.coles.com.au/productimages/2/2003065.jpg",
-    "healthy care fish oil": "https://cdn.productimages.coles.com.au/productimages/4/4941770.jpg",
     "ostelin vitamin d3": "https://cdn.productimages.coles.com.au/productimages/9/9113196.jpg",
     "ostelin vitamin d": "https://cdn.productimages.coles.com.au/productimages/9/9113196.jpg",
     "a2 milk powder full cream 1kg": "https://cdn.productimages.coles.com.au/productimages/1/1105853.jpg",
@@ -306,24 +302,28 @@ def cross_match_url(
 
 
 def curated_url(row: sqlite3.Row) -> str | None:
+    """Exact / same-brand curated match only — never borrow another brand's packshot."""
     brand = normalize_key(row["brand"])
     name = normalize_key(title_of(row))
     blob = f"{brand} {name}".strip()
     if blob in CURATED_IMAGES:
         return CURATED_IMAGES[blob]
-    # Prefix / containment match against curated keys
-    for key, url in CURATED_IMAGES.items():
-        if key in blob or blob in key:
-            return url
-    # brand + first meaningful ingredient words
+    # Same-brand prefix only (brand token must lead the curated key).
+    if brand:
+        for key, url in CURATED_IMAGES.items():
+            if not key.startswith(brand):
+                continue
+            if key == blob or key in blob or (name and name in key):
+                return url
+    # brand + ingredient, still same-brand keys only
     ing = normalize_key(row["main_ingredient"])
     if brand and ing:
         key2 = f"{brand} {ing}"
-        for ckey, url in CURATED_IMAGES.items():
-            if brand in ckey and any(tok in ckey for tok in ing.split()[:2]):
-                return url
         if key2 in CURATED_IMAGES:
             return CURATED_IMAGES[key2]
+        for ckey, url in CURATED_IMAGES.items():
+            if ckey.startswith(brand) and any(tok in ckey for tok in ing.split()[:2]):
+                return url
     return None
 
 
