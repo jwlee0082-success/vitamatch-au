@@ -9,19 +9,39 @@ Safety rules (AU TGA + KR personal-data risk reduction):
 from __future__ import annotations
 
 import base64
+import hashlib
+import io
 import json
+import os
 import re
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from i18n import LANG_EN, LANG_KO, LANG_ZH
 from scan_bottle import (
+    GEMINI_MODEL,
+    GEMINI_MODEL_FALLBACKS,
+    OPENAI_MODEL,
     _env_key,
     _parse_json_blob,
     gemini_key_present,
     load_vision_env,
     openai_key_present,
     vision_keys_present,
+)
+
+# Cost / latency controls for real uploads (samples never hit Vision).
+CHECKUP_MAX_EDGE_PX = 1400
+CHECKUP_JPEG_QUALITY = 78
+CHECKUP_GEMINI_MODELS = tuple(
+    dict.fromkeys(
+        (
+            os.getenv("CHECKUP_GEMINI_MODEL") or GEMINI_MODEL or "gemini-2.5-flash",
+            *GEMINI_MODEL_FALLBACKS,
+            "gemini-2.5-flash",
+            "gemini-2.0-flash",
+        )
+    )
 )
 
 # Banned diagnostic phrasing (prompt + soft filter on model output).
@@ -351,6 +371,75 @@ def _result_from_vision_json(data: dict[str, Any], source: str) -> CheckupResult
     )
 
 
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def compress_checkup_image(
+    image_bytes: bytes,
+    *,
+    mime: str = "image/jpeg",
+    max_edge: int = CHECKUP_MAX_EDGE_PX,
+    quality: int = CHECKUP_JPEG_QUALITY,
+) -> tuple[bytes, str]:
+    """Downscale longest edge and re-encode as JPEG in memory (never writes disk)."""
+    if not image_bytes:
+        return b"", "image/jpeg"
+    # PDF / unknown: leave bytes untouched (Vision may still reject; caller handles).
+    low_mime = (mime or "").lower()
+    if "pdf" in low_mime:
+        return image_bytes, mime or "application/pdf"
+    try:
+        from PIL import Image  # type: ignore
+    except ImportError:
+        return image_bytes, mime or "image/jpeg"
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as img:
+            img = img.convert("RGB")
+            w, h = img.size
+            longest = max(w, h)
+            if longest > max_edge:
+                scale = max_edge / float(longest)
+                img = img.resize(
+                    (max(1, int(w * scale)), max(1, int(h * scale))),
+                    Image.Resampling.LANCZOS,
+                )
+            buf = io.BytesIO()
+            img.save(buf, format="JPEG", quality=quality, optimize=True)
+            return buf.getvalue(), "image/jpeg"
+    except Exception:  # noqa: BLE001
+        return image_bytes, mime or "image/jpeg"
+
+
+def cache_get_result(
+    cache: dict[str, Any] | None,
+    image_sha: str,
+) -> CheckupResult | None:
+    """Session-only structured result cache — never stores image bytes."""
+    if not cache or not image_sha:
+        return None
+    raw = cache.get(image_sha)
+    if not isinstance(raw, dict):
+        return None
+    return CheckupResult.from_session_dict(raw)
+
+
+def cache_put_result(
+    cache: dict[str, Any] | None,
+    image_sha: str,
+    result: CheckupResult,
+) -> dict[str, Any]:
+    bucket: dict[str, Any] = cache if isinstance(cache, dict) else {}
+    if not image_sha:
+        return bucket
+    bucket[image_sha] = result.to_session_dict()
+    # Cap session memory — keep newest ~12 hashes.
+    if len(bucket) > 12:
+        for old in list(bucket.keys())[:-12]:
+            bucket.pop(old, None)
+    return bucket
+
+
 def _analyze_with_openai(image_bytes: bytes, mime: str, lang: str) -> CheckupResult | None:
     api_key = _env_key("OPENAI_API_KEY")
     if not api_key:
@@ -363,7 +452,7 @@ def _analyze_with_openai(image_bytes: bytes, mime: str, lang: str) -> CheckupRes
         client = OpenAI(api_key=api_key)
         b64 = base64.b64encode(image_bytes).decode("ascii")
         resp = client.chat.completions.create(
-            model="gpt-4o-mini",
+            model=OPENAI_MODEL or "gpt-4o-mini",
             messages=[
                 {
                     "role": "user",
@@ -388,52 +477,59 @@ def _analyze_with_openai(image_bytes: bytes, mime: str, lang: str) -> CheckupRes
 
 
 def _analyze_with_gemini(image_bytes: bytes, mime: str, lang: str) -> CheckupResult | None:
+    import urllib.error
     import urllib.request
 
     api_key = _env_key("GEMINI_API_KEY", "GOOGLE_API_KEY")
     if not api_key:
         return None
-    model = "gemini-2.0-flash"
-    url = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        f"?key={api_key}"
-    )
-    payload = {
-        "contents": [
-            {
-                "parts": [
-                    {"text": checkup_vision_prompt(lang)},
-                    {
-                        "inline_data": {
-                            "mime_type": mime,
-                            "data": base64.b64encode(image_bytes).decode("ascii"),
-                        }
-                    },
-                ]
-            }
-        ]
-    }
-    try:
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
+    prompt = checkup_vision_prompt(lang)
+    b64 = base64.b64encode(image_bytes).decode("ascii")
+    for model in CHECKUP_GEMINI_MODELS:
+        if not model:
+            continue
+        url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+            f"?key={api_key}"
         )
-        with urllib.request.urlopen(req, timeout=45) as resp:  # noqa: S310
-            body = json.loads(resp.read().decode("utf-8"))
-        text = (
-            body.get("candidates", [{}])[0]
-            .get("content", {})
-            .get("parts", [{}])[0]
-            .get("text", "")
-        )
-        data = _parse_json_blob(text or "")
-        if not data:
-            return None
-        return _result_from_vision_json(data, "vision_gemini")
-    except Exception:  # noqa: BLE001
-        return None
+        payload = {
+            "contents": [
+                {
+                    "parts": [
+                        {"text": prompt},
+                        {
+                            "inline_data": {
+                                "mime_type": mime,
+                                "data": b64,
+                            }
+                        },
+                    ]
+                }
+            ]
+        }
+        try:
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=45) as resp:  # noqa: S310
+                body = json.loads(resp.read().decode("utf-8"))
+            text = (
+                body.get("candidates", [{}])[0]
+                .get("content", {})
+                .get("parts", [{}])[0]
+                .get("text", "")
+            )
+            data = _parse_json_blob(text or "")
+            if data:
+                return _result_from_vision_json(data, "vision_gemini")
+        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError):
+            continue
+        except Exception:  # noqa: BLE001
+            continue
+    return None
 
 
 def analyze_checkup_upload(
@@ -442,46 +538,65 @@ def analyze_checkup_upload(
     mime: str = "image/jpeg",
     lang: str = LANG_EN,
     filename: str = "",
-) -> tuple[CheckupResult | None, str]:
+    session_cache: dict[str, Any] | None = None,
+) -> tuple[CheckupResult | None, str, dict[str, Any]]:
     """Analyze in RAM only. Caller must drop `image_bytes` after return.
 
-    Returns (result|None, status_code).
+    Returns (result|None, status_code, updated_session_cache).
     Never writes the upload to disk or returns bytes in the result.
+    Session cache stores structured JSON only (keyed by SHA-256 of compressed bytes).
     """
+    cache: dict[str, Any] = session_cache if isinstance(session_cache, dict) else {}
     load_vision_env()
     if not image_bytes:
-        return None, "empty"
-    # Soft size guard — reject oversized payloads without saving them.
-    if len(image_bytes) > 8 * 1024 * 1024:
-        return None, "too_large"
+        return None, "empty", cache
+    if len(image_bytes) > 12 * 1024 * 1024:
+        return None, "too_large", cache
+
+    compressed, out_mime = compress_checkup_image(image_bytes, mime=mime)
+    # Drop original reference ASAP inside this function; caller also clears.
+    image_bytes = None  # noqa: F841
+    image_sha = sha256_bytes(compressed)
+    cached = cache_get_result(cache, image_sha)
+    if cached is not None:
+        cached.discarded_upload = True
+        return cached, "cache_hit", cache
 
     result: CheckupResult | None = None
     if vision_keys_present():
-        if gemini_key_present():
-            result = _analyze_with_gemini(image_bytes, mime, lang)
-        if result is None and openai_key_present():
-            result = _analyze_with_openai(image_bytes, mime, lang)
+        try:
+            if gemini_key_present():
+                result = _analyze_with_gemini(compressed, out_mime, lang)
+            if result is None and openai_key_present():
+                result = _analyze_with_openai(compressed, out_mime, lang)
+        except Exception:  # noqa: BLE001 — never crash the Streamlit app
+            result = None
+
+    # Always discard compressed buffer after Vision call.
+    compressed = b""
 
     if result is None:
-        # No vision / parse failure — do not invent a clinical reading from the file.
-        # Offer a gentle non-diagnostic fallback only when filename hints at a sample topic.
+        # Do not invent a clinical reading — soft filename heuristic only.
         low = (filename or "").lower()
         if any(k in low for k in ("iron", "ferritin", "vitamin d", "fatigue", "피로", "铁", "维生素d")):
             result = sample_by_id("sample_fatigue_d_iron")
             if result:
                 result.source = "heuristic"
                 result.discarded_upload = True
-                return result, "heuristic_sample"
+                return result, "heuristic_sample", cache
         if any(k in low for k in ("liver", "lipid", "alt", "omega", "간", "지질", "肝", "血脂")):
             result = sample_by_id("sample_lipid_liver")
             if result:
                 result.source = "heuristic"
                 result.discarded_upload = True
-                return result, "heuristic_sample"
-        return None, "need_sample_or_vision"
+                return result, "heuristic_sample", cache
+        if not vision_keys_present():
+            return None, "no_vision_key", cache
+        return None, "need_sample_or_vision", cache
 
     result.discarded_upload = True
-    return result, result.source
+    cache = cache_put_result(cache, image_sha, result)
+    return result, result.source, cache
 
 
 def merge_red_flags(result: CheckupResult, *, rx_checked: bool) -> list[str]:

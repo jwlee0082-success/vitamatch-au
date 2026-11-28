@@ -452,6 +452,56 @@ UI: dict[str, dict[str, str]] = {'tagline': {'zh': '智能保健品指南 · 澳
                    'en': 'Clear this reference result',
                    'ko': '이번 참고 결과 지우기'},
  'checkup_status_label': {'zh': '参考状态', 'en': 'Reference status', 'ko': '참고 상태'},
+ 'checkup_samples_free': {
+     'zh': '免费样例预览（不调用 Vision，无 Unlock）',
+     'en': 'Free sample previews (no Vision call · no Unlock needed)',
+     'ko': '무료 샘플 미리보기 (Vision 호출 없음 · Unlock 불필요)',
+ },
+ 'checkup_unlock_title': {
+     'zh': '解锁我的报告分析 · A$7.99',
+     'en': 'Unlock my report analysis · A$7.99',
+     'ko': '내 결과지 분석 잠금 해제 · A$7.99',
+ },
+ 'checkup_unlock_blurb': {
+     'zh': '实际上传已打码体检/血液报告需要 Return Gift Pass。可先用上方免费样例体验完整结果流。',
+     'en': 'Uploading your own redacted checkup/blood panel needs the Return Gift Pass. Try a free sample above first to see the full result flow.',
+     'ko': '실제 가린 검진·혈액 결과지 업로드는 Return Gift Pass가 필요합니다. 위 무료 샘플로 전체 결과 흐름을 먼저 확인해 보세요.',
+ },
+ 'checkup_unlock_cta': {
+     'zh': 'A$7.99 Unlock · 启用实际上传',
+     'en': 'A$7.99 Unlock · enable my upload',
+     'ko': 'A$7.99 Unlock · 내 업로드 활성화',
+ },
+ 'checkup_unlock_hint': {
+     'zh': '请先用样例确认结果样式，再决定是否 Unlock。',
+     'en': 'Try a sample first to see how results look, then Unlock when ready.',
+     'ko': '샘플로 결과 형태를 먼저 확인한 뒤 Unlock 하세요.',
+ },
+ 'checkup_unlocked_badge': {
+     'zh': '已 Unlock · 可上传自己的已打码报告',
+     'en': 'Unlocked · you can upload your own redacted report',
+     'ko': 'Unlock됨 · 가린 본인 결과지를 업로드할 수 있습니다',
+ },
+ 'checkup_test_unlock': {
+     'zh': 'Test Unlock（仅测试 · 切换 session checkup_unlocked）',
+     'en': 'Test Unlock (dev only · toggles session checkup_unlocked)',
+     'ko': 'Test Unlock (테스트 전용 · session checkup_unlocked 전환)',
+ },
+ 'checkup_test_unlock_help': {
+     'zh': '部署前联调开关。上线时可隐藏此区块。',
+     'en': 'Pre-payment QA switch. Hide this block in production.',
+     'ko': '결제 연동 전 QA 스위치입니다. 운영 배포 시 이 블록을 숨기세요.',
+ },
+ 'checkup_status_no_key': {
+     'zh': '未配置 Vision Key。文件未保存 — 请改用免费样例，或配置密钥后再试。',
+     'en': 'No Vision key configured. Nothing was saved — try a free sample, or add a key and retry.',
+     'ko': 'Vision 키가 없습니다. 저장되지 않았습니다 — 무료 샘플을 쓰거나 키 설정 후 다시 시도하세요.',
+ },
+ 'checkup_status_cache': {
+     'zh': '命中会话缓存（未重复调用 Vision）· 上传内容已丢弃。',
+     'en': 'Session cache hit (no repeat Vision call) · upload discarded.',
+     'ko': '세션 캐시 적중 (Vision 재호출 없음) · 업로드 폐기됨.',
+ },
  'medical_disclaimer_title': {
      'zh': '医疗免责声明',
      'en': 'Medical disclaimer',

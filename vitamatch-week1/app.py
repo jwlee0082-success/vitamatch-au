@@ -1936,6 +1936,9 @@ def init_state() -> None:
         "checkup_result": None,
         "checkup_selected_nutrients": [],
         "checkup_show_deals": False,
+        "checkup_unlocked": False,
+        "checkup_vision_cache": {},  # sha256 → structured result dict only
+        "checkup_show_test_unlock": True,  # hide in production by setting False
     }
     for key, value in defaults.items():
         if key not in st.session_state:
@@ -3920,8 +3923,49 @@ def render_checkup_nutrient_deals(selected_names: list[str], *, key_prefix: str 
         render_medical_disclaimer()
 
 
+def checkup_is_unlocked() -> bool:
+    """Pass interest or explicit checkup unlock (incl. Test Unlock) enables real uploads."""
+    if st.session_state.get("checkup_unlocked"):
+        return True
+    if st.session_state.get("pass_interest"):
+        st.session_state.checkup_unlocked = True
+        return True
+    return False
+
+
+def render_checkup_unlock_gate(lang: str) -> None:
+    """A$7.99 unlock card when real uploads are locked — samples stay free."""
+    st.markdown(
+        f'<div class="pass-card">'
+        f"<h4>{esc(t('checkup_unlock_title', lang))}</h4>"
+        f"<p>{esc(t('checkup_unlock_blurb', lang))}</p>"
+        f"<p style='margin:0.35rem 0 0;opacity:0.9;font-size:0.88rem;'>"
+        f"{esc(t('checkup_unlock_hint', lang))}</p>"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+    if st.button(
+        t("checkup_unlock_cta", lang),
+        key="checkup_unlock_cta_btn",
+        type="primary",
+        use_container_width=True,
+    ):
+        st.session_state.checkup_unlocked = True
+        st.session_state.pass_interest = True
+        st.session_state.pass_cta_seen = True
+        log_funnel_event("checkup_unlock_click", price_aud=7.99, lang=lang)
+        log_click(
+            product_name="Checkup Unlock Pass",
+            retailer="VitaMatch",
+            sale_price=7.99,
+            flow_type="checkup_unlock",
+            session_id=ensure_anon_session_id(),
+        )
+        st.rerun()
+
+
 def render_checkup_mode() -> None:
-    """Scan Checkup — consent gate, zero-retention upload, samples, deal handoff."""
+    """Scan Checkup — free samples, Unlock-gated upload, zero-retention Vision."""
     from checkup_scan import (
         SAMPLE_CHECKUPS,
         CheckupResult,
@@ -3932,6 +3976,7 @@ def render_checkup_mode() -> None:
     )
 
     lang = current_lang()
+    unlocked = checkup_is_unlocked()
     st.markdown(
         (
             '<div class="checkup-hero">'
@@ -3943,10 +3988,34 @@ def render_checkup_mode() -> None:
         unsafe_allow_html=True,
     )
 
+    # Dev-only Test Unlock — hide by setting checkup_show_test_unlock=False.
+    if st.session_state.get("checkup_show_test_unlock", True):
+        with st.expander(t("checkup_test_unlock", lang), expanded=False):
+            st.caption(t("checkup_test_unlock_help", lang))
+            # Seed / sync widget key before instantiate (safe at start of run only).
+            want = bool(st.session_state.get("checkup_unlocked"))
+            if "checkup_test_unlock_toggle" not in st.session_state:
+                st.session_state.checkup_test_unlock_toggle = want
+            elif bool(st.session_state.checkup_test_unlock_toggle) != want and want:
+                # Unlock CTA / Pass interest flipped the flag — reflect on the toggle.
+                st.session_state.checkup_test_unlock_toggle = True
+            test_on = st.toggle(
+                t("checkup_test_unlock", lang),
+                key="checkup_test_unlock_toggle",
+            )
+            if bool(test_on) != bool(st.session_state.get("checkup_unlocked")):
+                st.session_state.checkup_unlocked = bool(test_on)
+                if test_on:
+                    log_funnel_event("checkup_test_unlock", lang=lang)
+                st.rerun()
+            unlocked = checkup_is_unlocked()
+
     consented = st.checkbox(t("checkup_consent", lang), key="checkup_consent")
     rx_checked = st.checkbox(t("checkup_rx", lang), key="checkup_rx")
 
-    st.markdown(f"#### {t('checkup_samples', lang)}")
+    # --- Free samples (API cost $0, no Unlock) ---
+    st.markdown(f"#### {t('checkup_samples_free', lang)}")
+    st.caption(t("checkup_samples", lang))
     s1, s2 = st.columns(2)
     for col, sample in zip((s1, s2), SAMPLE_CHECKUPS):
         with col:
@@ -3962,68 +4031,86 @@ def render_checkup_mode() -> None:
                         result.suggested_nutrients
                     )
                     st.session_state.checkup_show_deals = False
-                    # Never store sample image bytes (there are none).
                     log_funnel_event(
                         "checkup_sample",
                         sample_id=sample["id"],
                         lang=lang,
+                        unlocked=unlocked,
                     )
                     st.rerun()
 
-    uploaded = None
-    if consented:
-        uploaded = st.file_uploader(
-            t("checkup_upload", lang),
-            type=["png", "jpg", "jpeg", "webp", "pdf"],
-            key="checkup_upload",
-            accept_multiple_files=False,
-        )
-        if st.button(
-            t("checkup_analyze", lang),
-            key="checkup_analyze_btn",
-            type="primary",
-            use_container_width=True,
-            disabled=uploaded is None,
-        ):
-            raw: bytes | None = None
-            mime = "image/jpeg"
-            fname = ""
-            try:
-                if uploaded is not None:
-                    fname = getattr(uploaded, "name", "") or ""
-                    mime = getattr(uploaded, "type", None) or "image/jpeg"
-                    raw = uploaded.getvalue()
-                result, status = analyze_checkup_upload(
-                    raw,
-                    mime=mime,
-                    lang=lang,
-                    filename=fname,
-                )
-            finally:
-                # Zero-retention: drop local reference immediately.
-                raw = None
-            if result is None:
-                if status == "too_large":
-                    st.warning(t("checkup_status_large", lang))
+    # --- Real upload: Unlock gate ---
+    if unlocked:
+        st.success(t("checkup_unlocked_badge", lang))
+        if consented:
+            uploaded = st.file_uploader(
+                t("checkup_upload", lang),
+                type=["png", "jpg", "jpeg", "webp", "pdf"],
+                key="checkup_upload",
+                accept_multiple_files=False,
+            )
+            if st.button(
+                t("checkup_analyze", lang),
+                key="checkup_analyze_btn",
+                type="primary",
+                use_container_width=True,
+                disabled=uploaded is None,
+            ):
+                raw: bytes | None = None
+                mime = "image/jpeg"
+                fname = ""
+                status = "empty"
+                result = None
+                try:
+                    if uploaded is not None:
+                        fname = getattr(uploaded, "name", "") or ""
+                        mime = getattr(uploaded, "type", None) or "image/jpeg"
+                        raw = uploaded.getvalue()
+                    cache = st.session_state.get("checkup_vision_cache")
+                    if not isinstance(cache, dict):
+                        cache = {}
+                    result, status, cache = analyze_checkup_upload(
+                        raw,
+                        mime=mime,
+                        lang=lang,
+                        filename=fname,
+                        session_cache=cache,
+                    )
+                    st.session_state.checkup_vision_cache = cache
+                except Exception:  # noqa: BLE001
+                    result = None
+                    status = "need_sample_or_vision"
+                finally:
+                    raw = None
+                if result is None:
+                    if status == "too_large":
+                        st.warning(t("checkup_status_large", lang))
+                    elif status == "no_vision_key":
+                        st.warning(t("checkup_status_no_key", lang))
+                    else:
+                        st.warning(t("checkup_status_fail", lang))
                 else:
-                    st.warning(t("checkup_status_fail", lang))
-            else:
-                st.session_state.checkup_result = result.to_session_dict()
-                st.session_state.checkup_selected_nutrients = list(
-                    result.suggested_nutrients
-                )
-                st.session_state.checkup_show_deals = False
-                log_funnel_event(
-                    "checkup_analyze",
-                    source=result.source,
-                    status=status,
-                    lang=lang,
-                    discarded=True,
-                )
-                st.success(t("checkup_status_ok", lang))
-                st.rerun()
+                    st.session_state.checkup_result = result.to_session_dict()
+                    st.session_state.checkup_selected_nutrients = list(
+                        result.suggested_nutrients
+                    )
+                    st.session_state.checkup_show_deals = False
+                    log_funnel_event(
+                        "checkup_analyze",
+                        source=result.source,
+                        status=status,
+                        lang=lang,
+                        discarded=True,
+                    )
+                    if status == "cache_hit":
+                        st.success(t("checkup_status_cache", lang))
+                    else:
+                        st.success(t("checkup_status_ok", lang))
+                    st.rerun()
+        else:
+            st.caption(t("checkup_consent_need", lang))
     else:
-        st.caption(t("checkup_consent_need", lang))
+        render_checkup_unlock_gate(lang)
 
     result = CheckupResult.from_session_dict(st.session_state.get("checkup_result"))
     if result is None:
