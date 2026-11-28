@@ -383,12 +383,12 @@ UI: dict[str, dict[str, str]] = {
                       'a condition.',
                 'ko': '의료 조언이 아닙니다. 특히 임신·복약·만성질환이 있다면 보충 전에 전문의와 상담하세요.'},
  'privacy_summary': {
-     'zh': '一般营养与比价信息 · 非医疗建议 · 部分链接可能产生联盟佣金 · 无需登录。',
-     'en': 'General nutrition & price info · Not medical advice · Affiliate commissions possible · No account needed.',
-     'ko': '일반 영양·가격 정보 · 의료 조언 아님 · 제휴 수수료 가능 · 계정 불필요.',
+     'zh': '仅供一般营养与比价参考 — 非医疗建议；请核对标签并咨询医生。部分联盟链接可能产生佣金，您无需额外付费。',
+     'en': 'General nutrition & price info only — not medical advice; check labels & consult a GP. Affiliate links may earn a commission at no extra cost to you.',
+     'ko': '일반 영양·가격 정보만 제공합니다 — 의료 조언이 아니며, 라벨을 확인하고 GP와 상담하세요. 제휴 링크로 수수료가 발생할 수 있으나 추가 비용은 없습니다.',
  },
  'privacy_expander_title': {'zh': '隐私与免责声明', 'en': 'Privacy & Disclaimer', 'ko': '개인정보 및 면책 고지'},
- 'privacy_footer_kicker': {'zh': '重要说明', 'en': 'Important notices', 'ko': '중요 안내'},
+ 'privacy_footer_kicker': {'zh': '法律说明', 'en': 'Legal', 'ko': '법적 고지'},
  'privacy_health_title': {'zh': '健康信息免责', 'en': 'Health disclaimer', 'ko': '건강 정보 면책'},
  'privacy_health_body': {
      'zh': '一般营养与价格比较信息，不构成诊断或处方。服用前请核对标签，并咨询合格专业人士。',
@@ -422,11 +422,16 @@ UI: dict[str, dict[str, str]] = {
  'privacy_link_policy': {'zh': '隐私政策', 'en': 'Privacy Policy', 'ko': '개인정보처리방침'},
  'privacy_link_terms': {'zh': '使用条款', 'en': 'Terms of Use', 'ko': '이용약관'},
  'privacy_link_contact': {'zh': '联系我们', 'en': 'Contact', 'ko': '문의'},
- 'privacy_abn_label': {'zh': '澳洲商业号码 ABN', 'en': 'Australian Business Number (ABN)', 'ko': '호주 사업자번호 (ABN)'},
+ 'privacy_abn_label': {'zh': 'ABN', 'en': 'ABN', 'ko': 'ABN'},
  'privacy_abn_pending': {
-     'zh': 'ABN 详情请通过邮件查询',
-     'en': 'ABN details on request via email',
-     'ko': 'ABN은 이메일로 안내합니다',
+     'zh': '待登记 / 邮件查询',
+     'en': 'on request',
+     'ko': '문의 시 안내',
+ },
+ 'privacy_operated_au': {
+     'zh': '于澳洲运营',
+     'en': 'Operated in Australia',
+     'ko': '호주에서 운영',
  },
  'privacy_contact_hint': {
      'zh': '澳洲运营 · 邮件咨询',

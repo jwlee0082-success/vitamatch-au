@@ -7350,127 +7350,85 @@ def render_scan_mode() -> None:
             render_scan_result(scan)
 
 
-def _footer_notice_icon(kind: str) -> str:
-    """Mini SVG badge for footer notice cards."""
-    marks = {
-        "health": (
-            '<path d="M20 6.5v27"/><path d="M10.5 16.5h19"/>'
-            '<circle cx="20" cy="20" r="13"/>'
-        ),
-        "affiliate": (
-            '<path d="M14 18l-5 5 5 5"/><path d="M9 23h14.5a6.5 6.5 0 0 0 0-13H22"/>'
-        ),
-        "privacy": (
-            '<path d="M20 6.5l11 4.5v8.2c0 6.2-4.5 11.4-11 13-6.5-1.6-11-6.8-11-13V11z"/>'
-            '<path d="M15.5 20.2l3 3 6-6.5"/>'
-        ),
-    }
-    mark = marks.get(kind, marks["privacy"])
-    colors = {
-        "health": ("#ECFDF5", "#047857", "#A7F3D0"),
-        "affiliate": ("#FFF7ED", "#C2410C", "#FED7AA"),
-        "privacy": ("#EFF6FF", "#1D4ED8", "#BFDBFE"),
-    }
-    bg, fg, bd = colors.get(kind, colors["privacy"])
-    return (
-        f"<span style='flex:0 0 auto;display:inline-flex;align-items:center;"
-        f"justify-content:center;width:2.55rem;height:2.55rem;border-radius:11px;"
-        f"background:{bg};color:{fg};border:1px solid {bd};box-sizing:border-box;'>"
-        f"<svg viewBox='0 0 40 40' width='22' height='22' fill='none' stroke='currentColor' "
-        f"stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' "
-        f"aria-hidden='true'>{mark}</svg></span>"
-    )
-
-
 def build_privacy_footer_html(lang: str) -> str:
-    """AU .com.au-ready notices: 3 concise cards + Privacy / Terms / ABN / contact."""
+    """Compact AU .com.au footer: one card, short disclaimer, legal links, ABN line."""
     contact = (os.getenv("VITAMATCH_CONTACT_EMAIL") or "hello@vitamatch.com.au").strip()
     abn = (os.getenv("VITAMATCH_ABN") or "").strip()
-    abn_line = (
-        f"{t('privacy_abn_label', lang)}: {abn}"
-        if abn
-        else f"{t('privacy_abn_label', lang)} — {t('privacy_abn_pending', lang)}"
-    )
+    abn_value = abn if abn else t("privacy_abn_pending", lang)
     mail_href = f"mailto:{contact}"
-
-    def notice_card(kind: str, title_key: str, body_key: str) -> str:
-        return (
-            "<article style='background:#FFFFFF;border:1px solid rgba(15,23,42,0.08);"
-            "border-radius:13px;padding:0.8rem 0.8rem 0.75rem;box-sizing:border-box;"
-            "display:flex;gap:0.65rem;align-items:flex-start;"
-            "box-shadow:0 4px 14px rgba(15,23,42,0.035);'>"
-            f"{_footer_notice_icon(kind)}"
-            "<div style='min-width:0;flex:1 1 auto;'>"
-            "<h3 style='margin:0 0 0.25rem;font-size:0.82rem;font-weight:750;"
-            f"letter-spacing:-0.015em;color:#0B1220;line-height:1.3;'>{esc(t(title_key, lang))}</h3>"
-            "<p style='margin:0;color:#64748B;font-size:0.74rem;font-weight:500;"
-            f"line-height:1.45;overflow-wrap:break-word;word-break:keep-all;'>{esc(t(body_key, lang))}</p>"
-            "</div></article>"
-        )
-
-    cards = "".join(
-        [
-            notice_card("health", "privacy_health_title", "privacy_health_body"),
-            notice_card("affiliate", "privacy_affiliate_title", "privacy_affiliate_body"),
-            notice_card("privacy", "privacy_anon_title", "privacy_anon_body"),
-        ]
+    meta = (
+        f"{t('privacy_operated_au', lang)} · "
+        f"{t('privacy_abn_label', lang)}: {abn_value} · {contact}"
     )
 
     link_style = (
-        "display:inline-flex;align-items:center;padding:0.28rem 0.55rem;border-radius:999px;"
-        "background:#F8FAFC;border:1px solid #E2E8F0;color:#0F766E;text-decoration:none;"
-        "font-size:0.7rem;font-weight:700;line-height:1.2;"
+        "display:inline-flex;align-items:center;justify-content:center;"
+        "padding:0.28rem 0.55rem;border-radius:8px;background:#F8FAFC;"
+        "border:1px solid #E2E8F0;color:#0F766E;text-decoration:none;"
+        "font-size:0.72rem;font-weight:700;line-height:1.2;white-space:nowrap;"
     )
     links = (
-        f"<a href='#vm-privacy-policy' style='{link_style}'>{esc(t('privacy_link_policy', lang))}</a>"
-        f"<a href='#vm-terms-of-use' style='{link_style}'>{esc(t('privacy_link_terms', lang))}</a>"
-        f"<a href='{esc(mail_href)}' style='{link_style}'>{esc(t('privacy_link_contact', lang))}</a>"
+        f"<a href='#vm-privacy-policy' style='{link_style}'>"
+        f"{esc(t('privacy_link_policy', lang))}</a>"
+        f"<a href='#vm-terms-of-use' style='{link_style}'>"
+        f"{esc(t('privacy_link_terms', lang))}</a>"
+        f"<a href='{esc(mail_href)}' style='{link_style}'>"
+        f"{esc(t('privacy_link_contact', lang))}</a>"
     )
 
+    # Collapsed by default — full policy/terms only when tapped.
     details = (
-        "<details id='vm-privacy-policy' style='margin:0.55rem 0 0;padding:0.65rem 0.75rem;"
-        "border:1px solid #E2E8F0;border-radius:12px;background:#FFFFFF;'>"
-        f"<summary style='cursor:pointer;font-size:0.78rem;font-weight:750;color:#0B1220;'>"
-        f"{esc(t('privacy_policy_title', lang))}</summary>"
-        "<p style='margin:0.45rem 0 0;color:#64748B;font-size:0.74rem;line-height:1.45;'>"
+        "<details id='vm-privacy-policy' style='margin:0.45rem 0 0;'>"
+        f"<summary style='display:none'>{esc(t('privacy_policy_title', lang))}</summary>"
+        "<p style='margin:0.35rem 0 0;color:#64748B;font-size:0.7rem;line-height:1.4;'>"
         f"{esc(t('privacy_policy_body', lang))}</p></details>"
-        "<details id='vm-terms-of-use' style='margin:0.4rem 0 0;padding:0.65rem 0.75rem;"
-        "border:1px solid #E2E8F0;border-radius:12px;background:#FFFFFF;'>"
-        f"<summary style='cursor:pointer;font-size:0.78rem;font-weight:750;color:#0B1220;'>"
-        f"{esc(t('privacy_terms_title', lang))}</summary>"
-        "<p style='margin:0.45rem 0 0;color:#64748B;font-size:0.74rem;line-height:1.45;'>"
+        "<details id='vm-terms-of-use' style='margin:0.25rem 0 0;'>"
+        f"<summary style='display:none'>{esc(t('privacy_terms_title', lang))}</summary>"
+        "<p style='margin:0.35rem 0 0;color:#64748B;font-size:0.7rem;line-height:1.4;'>"
         f"{esc(t('privacy_terms_body', lang))}</p></details>"
     )
 
     return (
-        "<div id='vm-legal-root' style='font-family:Plus Jakarta Sans,Segoe UI,sans-serif;"
-        "width:100%;box-sizing:border-box;margin:0.85rem 0 0.25rem;'>"
+        "<div id='vm-legal-root' style='font-family:Figtree,Manrope,Segoe UI,sans-serif;"
+        "width:100%;box-sizing:border-box;margin:0.55rem 0 0.15rem;'>"
         "<div style='background:#FFFFFF;border:1px solid rgba(15,23,42,0.08);"
-        "border-radius:14px;padding:0.9rem 0.9rem 0.85rem;box-sizing:border-box;"
-        "box-shadow:0 6px 18px rgba(15,23,42,0.04);'>"
-        "<p style='margin:0 0 0.2rem;font-size:0.64rem;font-weight:750;letter-spacing:0.06em;"
-        f"text-transform:uppercase;color:#0F766E;'>{esc(t('privacy_footer_kicker', lang))}</p>"
-        "<p style='margin:0 0 0.65rem;color:#64748B;font-size:0.74rem;line-height:1.4;'>"
+        "border-radius:12px;padding:12px 14px;box-sizing:border-box;"
+        "box-shadow:0 4px 12px rgba(15,23,42,0.035);'>"
+        "<p style='margin:0;color:#64748B;font-size:11.5px;font-weight:500;"
+        "line-height:1.45;overflow-wrap:break-word;word-break:keep-all;'>"
         f"{esc(t('privacy_summary', lang))}</p>"
-        "<div class='vm-legal-grid' style='display:grid;grid-template-columns:1fr;gap:0.5rem;'>"
-        f"{cards}"
-        "</div>"
-        "<div style='margin-top:0.7rem;padding-top:0.65rem;border-top:1px solid #F1F5F9;'>"
-        "<p style='margin:0 0 0.4rem;font-size:0.68rem;font-weight:700;letter-spacing:0.04em;"
-        f"text-transform:uppercase;color:#94A3B8;'>{esc(t('privacy_expander_title', lang))}</p>"
-        f"<div style='display:flex;flex-wrap:wrap;gap:0.35rem;'>{links}</div>"
-        "<p style='margin:0.55rem 0 0;color:#475569;font-size:0.72rem;line-height:1.4;'>"
-        f"<strong style='color:#0B1220;'>{esc(abn_line)}</strong><br/>"
-        f"{esc(t('privacy_contact_hint', lang))}: "
-        f"<a href='{esc(mail_href)}' style='color:#0F766E;font-weight:700;"
-        f"text-decoration:none;'>{esc(contact)}</a></p>"
+        "<div style='display:flex;flex-wrap:wrap;gap:0.35rem;margin:0.55rem 0 0;'>"
+        f"{links}</div>"
+        "<p style='margin:0.55rem 0 0;color:#94A3B8;font-size:11px;font-weight:500;"
+        "line-height:1.35;overflow-wrap:anywhere;word-break:break-word;'>"
+        f"<a href='{esc(mail_href)}' style='color:#94A3B8;text-decoration:none;'>"
+        f"{esc(meta)}</a></p>"
         f"{details}"
-        "</div></div></div>"
+        "</div></div>"
+        "<script>"
+        "(function(){"
+        "function openHash(){"
+        "var h=(location.hash||'').replace('#','');"
+        "if(!h)return;"
+        "var el=document.getElementById(h);"
+        "if(el&&el.tagName==='DETAILS'){el.open=true;}"
+        "}"
+        "openHash();"
+        "window.addEventListener('hashchange',openHash);"
+        "document.querySelectorAll(\"a[href^='#vm-']\").forEach(function(a){"
+        "a.addEventListener('click',function(){"
+        "var id=a.getAttribute('href').slice(1);"
+        "var el=document.getElementById(id);"
+        "if(el&&el.tagName==='DETAILS'){el.open=true;}"
+        "});"
+        "});"
+        "})();"
+        "</script>"
     )
 
 
 def render_privacy_footer() -> None:
-    """Carded AU notices (health / affiliate / privacy) + Privacy, Terms, ABN, contact."""
+    """Compact single AU legal footer card (privacy / terms / ABN / contact)."""
     lang = current_lang()
     panel = build_privacy_footer_html(lang)
     components.html(
@@ -7479,12 +7437,11 @@ def render_privacy_footer() -> None:
             "<style>"
             "html,body{margin:0;padding:0;background:transparent;}"
             "a{color:#0F766E;}"
-            "@media (min-width:720px){.vm-legal-grid{grid-template-columns:repeat(3,minmax(0,1fr)) !important;}}"
             "</style></head><body>"
             f"{panel}"
             "</body></html>"
         ),
-        height=520,
+        height=156,
         scrolling=True,
     )
 
