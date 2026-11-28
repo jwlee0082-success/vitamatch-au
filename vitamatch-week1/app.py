@@ -944,10 +944,10 @@ st.markdown(
     background: #F8FAFC;
     color: #475569;
     font-family: var(--font-ui) !important;
-    font-size: 0.86rem;
+    font-size: 0.88rem; /* feedback body under question */
     font-weight: 600;
     letter-spacing: -0.015em;
-    line-height: 1.35;
+    line-height: 1.45;
     word-break: keep-all;
     animation: chatIn 0.28s ease both;
   }
@@ -984,7 +984,7 @@ st.markdown(
   .vm-capture-block h4 {
     margin: 0 0 0.45rem;
     font-family: var(--font-ui);
-    font-size: 0.86rem;
+    font-size: 0.84rem; /* ~13.5px section label */
     font-weight: 750;
     color: #0F172A;
     letter-spacing: 0;
@@ -992,8 +992,8 @@ st.markdown(
   .vm-capture-block p {
     margin: 0 0 0.55rem;
     color: #64748B;
-    font-size: 0.78rem;
-    line-height: 1.4;
+    font-size: 0.78rem; /* helper */
+    line-height: 1.45;
   }
   div[data-testid="stVerticalBlock"]:has(.vm-capture-stack) [data-testid="stCameraInput"],
   div[data-testid="stVerticalBlock"]:has(.vm-capture-stack) [data-testid="stFileUploader"] {
@@ -1043,9 +1043,9 @@ st.markdown(
   }
   .guide-card h4 {
     margin: 0 0 0.4rem;
-    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-size: 0.78rem;
-    font-weight: 800;
+    font-family: var(--font-ui) !important;
+    font-size: 0.8rem; /* ~12.8px labels */
+    font-weight: 750;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: #059669;
@@ -1053,8 +1053,9 @@ st.markdown(
   .guide-card p {
     margin: 0;
     color: #374151;
-    font-size: 0.92rem;
-    line-height: 1.55;
+    font-size: 0.98rem; /* ~15.7px body */
+    line-height: 1.5;
+    font-weight: 450;
   }
   .ai-report {
     background: linear-gradient(160deg, #ECFDF5 0%, #FFFFFF 38%, #EEF2FF 100%);
@@ -1141,8 +1142,9 @@ st.markdown(
   .ai-section p, .ai-section .ai-muted {
     margin: 0 0 0.55rem;
     color: #4B5563;
-    font-size: 0.88rem;
-    line-height: 1.55;
+    font-size: 0.8rem; /* helper / muted */
+    line-height: 1.5;
+    font-weight: 450;
   }
   .smart-save-grid {
     display: grid;
@@ -1268,8 +1270,9 @@ st.markdown(
     border: 1.5px solid #5EEAD4;
     border-radius: 14px;
     padding: 0.9rem 1rem;
-    font-size: 0.9rem;
-    line-height: 1.55;
+    font-size: 0.94rem; /* answer body */
+    line-height: 1.5;
+    font-weight: 450;
     color: #134E4A;
     white-space: pre-wrap;
     box-shadow: 0 8px 20px rgba(15, 118, 110, 0.06);
@@ -1347,8 +1350,8 @@ st.markdown(
   .pass-card li { margin: 0.15rem 0; }
   .share-actions-hint {
     margin: 0.55rem 0 0.35rem;
-    font-size: 0.78rem;
-    font-weight: 800;
+    font-size: 0.78rem; /* ~12.5px label */
+    font-weight: 750;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: #0F766E;
@@ -1406,15 +1409,16 @@ st.markdown(
   }
   .scan-result-head h3 {
     margin: 0 0 0.25rem;
-    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-size: 1.15rem;
-    font-weight: 800;
-    letter-spacing: 0;
+    font-family: var(--font-display) !important;
+    font-size: 1.05rem;
+    font-weight: 750;
+    letter-spacing: -0.02em;
   }
   .scan-result-head p {
     margin: 0;
     color: #6B7280;
-    font-size: 0.86rem;
+    font-size: 0.8rem;
+    line-height: 1.5;
   }
 
   .progress {
@@ -1500,7 +1504,7 @@ st.markdown(
     margin: 0 !important;
     padding: 0 !important;
     font-family: var(--font-display) !important;
-    font-size: clamp(2rem, 8.2vw, 2.25rem) !important; /* ~32–36px */
+    font-size: clamp(1.75rem, 8vw, 2.125rem) !important; /* ~28–34px questions */
     font-weight: 800 !important;
     letter-spacing: -0.035em !important;
     line-height: 1.12 !important;
@@ -1518,10 +1522,10 @@ st.markdown(
   .hero-type .hero-sub {
     margin: 0;
     font-family: var(--font-ui) !important;
-    font-size: 0.92rem;
+    font-size: 0.94rem; /* supporting line under question */
     font-weight: 600;
     letter-spacing: -0.015em;
-    line-height: 1.3;
+    line-height: 1.4;
     color: #64748B;
   }
   .hero-type .cursor {
@@ -1573,11 +1577,11 @@ st.markdown(
   }
   .chat-bubble p {
     margin: 0;
-    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-size: 1.02rem;
-    line-height: 1.6;
-    font-weight: 600;
-    color: #111827;
+    font-family: var(--font-body) !important;
+    font-size: 0.98rem; /* answer body ~15.7px */
+    line-height: 1.5;
+    font-weight: 500;
+    color: #1E293B;
     letter-spacing: 0;
   }
   .chat-bubble .cursor {
@@ -1592,10 +1596,11 @@ st.markdown(
 
   .choice-hint {
     color: var(--muted);
-    font-size: 0.8rem;
+    font-size: 0.78rem; /* helper ~12.5px */
     margin: 0 0 0.7rem;
     font-weight: 400;
     letter-spacing: 0;
+    line-height: 1.45;
   }
   /* Full visual card — Streamlit button sits as a transparent hit target on top. */
   .sym-tile {
@@ -1829,8 +1834,8 @@ st.markdown(
     overflow-wrap: anywhere;
   }
   .solution-card .sol-kicker {
-    font-size: 0.7rem;
-    font-weight: 700;
+    font-size: 0.78rem; /* ~12.5px labels */
+    font-weight: 750;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: #059669;
@@ -1839,18 +1844,18 @@ st.markdown(
   }
   .solution-card h3 {
     margin: 0 0 0.45rem;
-    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-size: 1.12rem;
+    font-family: var(--font-display) !important;
+    font-size: 1.05rem; /* card title — below hero */
     font-weight: 750;
-    letter-spacing: 0;
-    color: #111827;
+    letter-spacing: -0.02em;
+    color: #0B1220;
   }
   .solution-card p {
-    color: #6B7280;
+    color: #475569;
     margin: 0.35rem 0;
-    line-height: 1.6;
-    font-size: 0.94rem;
-    font-weight: 400;
+    line-height: 1.5;
+    font-size: 0.98rem; /* ~15.7px answer body */
+    font-weight: 450;
   }
   .nutrient-pills {
     display: flex;
@@ -1983,9 +1988,9 @@ st.markdown(
     word-break: keep-all;
   }
   .deal-title {
-    font-family: 'Plus Jakarta Sans', 'Inter', 'Noto Sans KR', 'Noto Sans SC', sans-serif;
+    font-family: var(--font-display) !important;
     font-weight: 750;
-    font-size: 0.92rem;
+    font-size: 0.98rem; /* answer title */
     line-height: 1.4;
     margin: 0;
     min-height: 2.6em;
@@ -2435,8 +2440,20 @@ st.markdown(
       word-break: keep-all !important;
     }
     .hero-type h1 {
-      font-size: clamp(2rem, 8.5vw, 2.25rem) !important;
+      font-size: clamp(1.75rem, 8.2vw, 2.125rem) !important;
       line-height: 1.12 !important;
+    }
+    .solution-card p,
+    .guide-card p,
+    .share-card-box,
+    .chat-bubble p {
+      font-size: 0.98rem !important;
+      line-height: 1.5 !important;
+    }
+    .choice-hint,
+    .ai-muted,
+    .privacy-summary {
+      font-size: 0.78rem !important;
     }
     h2 { font-size: 1.15rem !important; line-height: 1.3 !important; }
     h3 { font-size: 1.02rem !important; line-height: 1.35 !important; }
@@ -2928,6 +2945,7 @@ def render_mobile_capture_inputs(
     help_text: str | None = None,
     upload_types: list[str] | None = None,
     auto_open: bool = False,
+    auto_open_key: str = "_capture_auto_opened",
     compact: bool = False,
 ) -> tuple[object | None, object | None]:
     """Camera-first stack with capture=environment + gallery upload."""
@@ -2972,8 +2990,8 @@ def render_mobile_capture_inputs(
         label_visibility="collapsed",
     )
     _inject_capture_environment()
-    if auto_open and not st.session_state.get("_bottle_auto_opened"):
-        st.session_state._bottle_auto_opened = True
+    if auto_open and not st.session_state.get(auto_open_key):
+        st.session_state[auto_open_key] = True
         _inject_auto_open_capture()
     render_inapp_browser_banner(lang)
 
@@ -3016,6 +3034,7 @@ def render_bottom_nav() -> None:
                     st.session_state.scan_kind = "bottle"
                     st.session_state.app_mode = "scan"
                     st.session_state.nav_sheet = None
+                    st.session_state["_capture_auto_opened"] = False
                     st.session_state._bottle_auto_opened = False
                     st.session_state._in_bottle_scan = False
                     st.rerun()
@@ -3030,6 +3049,8 @@ def render_bottom_nav() -> None:
                     st.session_state.scan_kind = "checkup"
                     st.session_state.app_mode = "checkup"
                     st.session_state.nav_sheet = None
+                    st.session_state._checkup_auto_opened = False
+                    st.session_state._in_checkup_scan = False
                     st.rerun()
 
         if sheet == "language":
@@ -3149,6 +3170,7 @@ def render_scan_picker() -> None:
             st.session_state.scan_kind = "bottle"
             st.session_state.app_mode = "scan"
             st.session_state.nav_sheet = None
+            st.session_state["_capture_auto_opened"] = False
             st.session_state._bottle_auto_opened = False
             st.session_state._in_bottle_scan = False
             st.rerun()
@@ -3163,6 +3185,8 @@ def render_scan_picker() -> None:
             st.session_state.scan_kind = "checkup"
             st.session_state.app_mode = "checkup"
             st.session_state.nav_sheet = None
+            st.session_state._checkup_auto_opened = False
+            st.session_state._in_checkup_scan = False
             st.rerun()
 
 
@@ -4534,7 +4558,7 @@ def _share_channels_html(
     kakao_done: str,
     wechat_done: str,
 ) -> str:
-    """Branded SVG share row: Copy / KakaoTalk / WeChat / WhatsApp (single status line)."""
+    """Share row: Copy / KakaoTalk / WeChat / WhatsApp with native share + deeplink + copy."""
     payload = json.dumps(text, ensure_ascii=False)
     wa = json.dumps(whatsapp_share_url(text), ensure_ascii=False)
     labels = {
@@ -4545,10 +4569,10 @@ def _share_channels_html(
         "copy_done": copy_done,
         "kakao_done": kakao_done,
         "wechat_done": wechat_done,
+        "native_done": t("share_native_done", lang),
+        "copy_fail": t("share_copy_fail", lang),
     }
     labels_js = json.dumps(labels, ensure_ascii=False)
-    # Optional future Kakao JS SDK: set KAKAO_JS_KEY then enable sendKakao() below.
-    kakao_key = json.dumps((os.getenv("KAKAO_JS_KEY") or "").strip(), ensure_ascii=False)
     return f"""
     <div class="vm-share" style="font-family:'Plus Jakarta Sans','Inter','Noto Sans KR','Noto Sans SC',system-ui,sans-serif;width:100%;">
       <style>
@@ -4604,28 +4628,19 @@ def _share_channels_html(
           <span class="vm-share-label"></span>
         </a>
       </div>
-      <div id="vm-share-status" style="margin-top:0.45rem;min-height:1.25em;font-size:0.82rem;
-        line-height:1.4;font-weight:650;color:#0F766E;"></div>
+      <div id="vm-share-status" style="margin-top:0.5rem;min-height:1.35em;font-size:0.8rem;
+        line-height:1.45;font-weight:650;color:#0F766E;word-break:keep-all;"></div>
     </div>
     <script>
     (function() {{
       const TEXT = {payload};
       const WA = {wa};
       const L = {labels_js};
-      const KAKAO_JS_KEY = {kakao_key};
       const status = document.getElementById("vm-share-status");
       const btns = Array.from(document.querySelectorAll(".vm-share-btn"));
 
-      // Future Kakao Share SDK hook (enable when KAKAO_JS_KEY is set):
-      // async function sendKakaoSdk() {{
-      //   if (!KAKAO_JS_KEY || !window.Kakao) return false;
-      //   if (!Kakao.isInitialized()) Kakao.init(KAKAO_JS_KEY);
-      //   Kakao.Share.sendDefault({{ objectType: "text", text: TEXT }});
-      //   return true;
-      // }}
-
       function resize() {{
-        const h = Math.max(78, document.body.scrollHeight + 8);
+        const h = Math.max(96, document.body.scrollHeight + 10);
         window.parent.postMessage({{
           isStreamlitMessage: true,
           type: "streamlit:setFrameHeight",
@@ -4644,28 +4659,55 @@ def _share_channels_html(
           try {{
             const ta = document.createElement("textarea");
             ta.value = TEXT;
+            ta.setAttribute("readonly", "");
+            ta.style.position = "fixed";
+            ta.style.left = "-9999px";
             document.body.appendChild(ta);
             ta.select();
-            document.execCommand("copy");
+            const ok = document.execCommand("copy");
             document.body.removeChild(ta);
-            return true;
+            return !!ok;
           }} catch (e2) {{
             return false;
           }}
         }}
       }}
-      function tryKakaoDeepLink() {{
-        // Mobile/desktop deep-link attempt; falls back to paste guidance.
-        try {{
-          const iframe = document.createElement("iframe");
-          iframe.style.display = "none";
-          iframe.src = "kakaotalk://";
-          document.body.appendChild(iframe);
+      function openDeepLinks(urls) {{
+        const topWin = window.top || window;
+        urls.forEach(function(url, idx) {{
           setTimeout(function() {{
-            try {{ document.body.removeChild(iframe); }} catch (e) {{}}
-          }}, 800);
-        }} catch (e) {{}}
-        try {{ window.location.href = "kakaotalk://"; }} catch (e2) {{}}
+            try {{
+              const a = document.createElement("a");
+              a.href = url;
+              a.style.display = "none";
+              document.body.appendChild(a);
+              a.click();
+              setTimeout(function() {{ try {{ document.body.removeChild(a); }} catch (e) {{}} }}, 400);
+            }} catch (e) {{}}
+            try {{
+              const iframe = document.createElement("iframe");
+              iframe.style.display = "none";
+              iframe.src = url;
+              document.body.appendChild(iframe);
+              setTimeout(function() {{ try {{ document.body.removeChild(iframe); }} catch (e) {{}} }}, 900);
+            }} catch (e2) {{}}
+            if (idx === 0) {{
+              try {{ topWin.location.href = url; }} catch (e3) {{
+                try {{ window.location.href = url; }} catch (e4) {{}}
+              }}
+            }}
+          }}, idx * 120);
+        }});
+      }}
+      async function tryNativeShare() {{
+        if (!navigator.share) return false;
+        try {{
+          await navigator.share({{ title: "VitaMatch AU", text: TEXT }});
+          return true;
+        }} catch (e) {{
+          if (e && e.name === "AbortError") return "abort";
+          return false;
+        }}
       }}
 
       btns.forEach(function(el) {{
@@ -4674,20 +4716,33 @@ def _share_channels_html(
         if (labelEl && L[ch]) labelEl.textContent = L[ch];
         if (ch === "whatsapp") {{
           el.setAttribute("href", WA);
-          el.addEventListener("click", function() {{
-            setStatus("");
-          }});
+          el.addEventListener("click", function() {{ setStatus(""); }});
           return;
         }}
-        el.addEventListener("click", async function() {{
+        el.addEventListener("click", async function(ev) {{
+          ev.preventDefault();
+          if (ch === "copy") {{
+            const ok = await copyText();
+            setStatus(ok ? L.copy_done : L.copy_fail);
+            return;
+          }}
+          // Kakao / WeChat: native share first, then deeplink, always copy as fallback.
+          const shared = await tryNativeShare();
+          if (shared === true) {{
+            setStatus(L.native_done);
+            return;
+          }}
+          if (shared === "abort") {{
+            setStatus("");
+            return;
+          }}
           const ok = await copyText();
           if (ch === "kakao") {{
-            setStatus(ok ? L.kakao_done : L.copy_done);
-            tryKakaoDeepLink();
+            openDeepLinks(["kakaotalk://", "kakaoplus://home"]);
+            setStatus(ok ? L.kakao_done : L.copy_fail);
           }} else if (ch === "wechat") {{
-            setStatus(ok ? L.wechat_done : L.copy_done);
-          }} else {{
-            setStatus(ok ? L.copy_done : "");
+            openDeepLinks(["weixin://", "weixin://dl/chat"]);
+            setStatus(ok ? L.wechat_done : L.copy_fail);
           }}
         }});
       }});
@@ -4892,10 +4947,6 @@ def render_ai_purchase_report(
     st.markdown(
         f'<div class="ai-section">'
         f"<h4>{esc(t('report_share_title', lang))}</h4>"
-        f'<p class="ai-muted">{esc(t("report_share_blurb", lang))}</p>'
-        f'<p style="margin:0 0 0.35rem;font-size:0.78rem;font-weight:800;'
-        f'letter-spacing:0.04em;text-transform:uppercase;color:#0F766E;">'
-        f"{esc(t('report_share_preview', lang))}</p>"
         f'<div class="share-card-box">{esc(share)}</div>'
         f'<p class="share-actions-hint">{esc(t("share_actions_label", lang))}</p>'
         f"</div>",
@@ -4913,7 +4964,7 @@ def render_ai_purchase_report(
             kakao_done=t("share_kakao_done", lang),
             wechat_done=t("share_wechat_done", lang),
         ),
-        height=110,
+        height=130,
     )
 
     # --- Return Gift Pass + Scan Checkup (A$7.99 section; not a top-nav tab) ---
@@ -5156,13 +5207,28 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
     if unlocked:
         st.success(t("checkup_unlocked_badge", lang))
         if consented:
+            if not st.session_state.get("_in_checkup_scan"):
+                st.session_state._checkup_auto_opened = False
+            st.session_state._in_checkup_scan = True
+            st.markdown(
+                (
+                    '<div class="scan-hero">'
+                    f"<h2>{esc(t('scan_snap_title', lang))}</h2>"
+                    f"<p>{esc(t('scan_snap_hint', lang))}</p>"
+                    "</div>"
+                ),
+                unsafe_allow_html=True,
+            )
             photo, uploaded = render_mobile_capture_inputs(
                 camera_label=t("scan_take_photo", lang),
                 upload_label=t("scan_upload_photo", lang),
                 camera_key=f"{key_prefix}_camera",
                 upload_key=f"{key_prefix}_upload",
-                help_text=checkup_copy("checkup_capture_hint", lang),
+                help_text="",
                 upload_types=["png", "jpg", "jpeg", "webp", "pdf"],
+                auto_open=True,
+                auto_open_key="_checkup_auto_opened",
+                compact=True,
             )
             image_file = photo or uploaded
             if st.button(
@@ -5480,6 +5546,7 @@ def render_scan_mode() -> None:
     # Reset auto-open when leaving Bottle, re-arm on each Bottle entry.
     if st.session_state.get("scan_kind") == "bottle" and st.session_state.get("app_mode") == "scan":
         if not st.session_state.get("_in_bottle_scan"):
+            st.session_state["_capture_auto_opened"] = False
             st.session_state._bottle_auto_opened = False
         st.session_state._in_bottle_scan = True
     else:
@@ -5503,6 +5570,7 @@ def render_scan_mode() -> None:
         help_text="",
         upload_types=["jpg", "jpeg", "png", "webp"],
         auto_open=True,
+        auto_open_key="_capture_auto_opened",
         compact=True,
     )
 
