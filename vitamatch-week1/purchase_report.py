@@ -432,13 +432,26 @@ def _rec_unit(row: Recommendation) -> float | None:
     return None
 
 
+def _soft_product_key(brand: str | None, name: str | None) -> str:
+    """Collapse near-duplicate titles (e.g. 'Vitamin B12' vs 'Vitamin B12 each')."""
+    blob = normalize_token(f"{brand or ''} {name or ''}")
+    blob = re.sub(r"\beach\b", " ", blob)
+    blob = re.sub(
+        r"\b\d+\s*(?:tablets?|capsules?|softgels?|gummies?|pack|s)\b",
+        " ",
+        blob,
+    )
+    blob = re.sub(r"\s+", " ", blob).strip()
+    return blob
+
+
 def find_smart_saves(
     baseline: Recommendation,
     catalog: list[dict[str, Any]] | None = None,
     *,
     limit: int = 2,
 ) -> list[SmartSaveRow]:
-    """Cheaper same-ingredient alternatives by unit price."""
+    """Cheaper same-ingredient alternatives by unit price (deduped near-duplicates)."""
     cat = catalog if catalog is not None else load_catalog()
     base_unit = _rec_unit(baseline)
     if base_unit is None:
@@ -447,10 +460,13 @@ def find_smart_saves(
     aliases = aliases_for_query(ingredient) if ingredient else set()
     if not aliases and ingredient:
         aliases = {normalize_token(ingredient)}
-    out: list[SmartSaveRow] = []
+    base_soft = _soft_product_key(baseline.brand, baseline.product_name)
+    seen_ids: set[str] = {baseline.product_id}
+    seen_soft: set[str] = {base_soft} if base_soft else set()
     candidates: list[tuple[float, dict[str, Any]]] = []
     for p in cat:
-        if p["product_id"] == baseline.product_id:
+        pid = str(p.get("product_id") or "")
+        if not pid or pid == baseline.product_id:
             continue
         blob = product_match_blob(p)
         if aliases and not any(normalize_token(a) in blob or a in blob for a in aliases):
@@ -459,10 +475,19 @@ def find_smart_saves(
         if not up or up <= 0 or up >= base_unit:
             continue
         candidates.append((float(up), p))
-    candidates.sort(key=lambda x: x[0])
-    for up, p in candidates[:limit]:
+    # Cheapest first, then soft-dedupe so near-clones (e.g. “… each”) collapse.
+    candidates.sort(key=lambda x: (x[0], x[1].get("sale_price") or 0))
+
+    out: list[SmartSaveRow] = []
+    for up, p in candidates:
+        pid = str(p["product_id"])
+        soft = _soft_product_key(p.get("brand"), p.get("product_name"))
+        if pid in seen_ids or (soft and soft in seen_soft):
+            continue
+        seen_ids.add(pid)
+        if soft:
+            seen_soft.add(soft)
         alt = _to_recommendation(p, 1.0, ["Smart save alternative"])
-        # Estimate bottle saving using alt pack size × unit delta (fallback ~60 serves).
         alt_count = int(p.get("total_count") or 0) or 0
         save_serve = base_unit - up
         serves = alt_count if alt_count > 0 else 60
@@ -481,6 +506,8 @@ def find_smart_saves(
                 save_per_bottle=save_bottle,
             )
         )
+        if len(out) >= limit:
+            break
     return out
 
 

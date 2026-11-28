@@ -876,7 +876,7 @@ st.markdown(
   .smart-save-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem;
+    gap: 0.85rem;
     margin: 0.35rem 0 0.15rem;
   }
   @media (max-width: 720px) {
@@ -886,11 +886,12 @@ st.markdown(
     background: #FFF7ED;
     border: 1.5px solid #FB923C;
     border-radius: 16px;
-    padding: 0.9rem 0.95rem 1rem;
+    padding: 0.9rem 0.95rem 0.85rem;
     display: flex;
     flex-direction: column;
-    gap: 0.55rem;
+    gap: 0.5rem;
     min-height: 100%;
+    margin-bottom: 0.35rem;
   }
   .smart-save-card .smart-save-name {
     font-family: 'Plus Jakarta Sans', sans-serif;
@@ -971,11 +972,12 @@ st.markdown(
     line-height: 1.5;
     font-weight: 500;
   }
-  /* Slimmer secondary CTAs under Smart Save cards */
-  div[data-testid="stHorizontalBlock"]:has(.smart-save-card) + div[data-testid="stHorizontalBlock"] button {
+  /* Slimmer secondary CTAs under each Smart Save column */
+  div[data-testid="stHorizontalBlock"]:has(.smart-save-card) button {
     border-radius: 10px !important;
     font-weight: 700 !important;
-    min-height: 2.4rem !important;
+    min-height: 2.35rem !important;
+    margin-top: 0.15rem !important;
   }
   .duty-bar-wrap {
     background: #F3F4F6;
@@ -3031,7 +3033,36 @@ def render_recommend_step() -> None:
             unsafe_allow_html=True,
         )
     else:
-        # Dense AI report for the top recommended deal (highest-conversion surface).
+        # Conversion order: Best Price → Smart Save/dose/synergy → duty/share → Pass → all deals.
+        if selected_names:
+            st.markdown(
+                f'<div class="nutrient-section">'
+                f"<h3>{esc(t('best_per_nutrient', lang))}</h3>"
+                f"<p>{esc(t('best_per_nutrient_blurb', lang))}</p>"
+                f"</div>",
+                unsafe_allow_html=True,
+            )
+            covered = {label for label, _ in per_nutrient}
+            if per_nutrient:
+                _render_deal_grid(
+                    [rec for _, rec in per_nutrient],
+                    key_prefix="guide_best",
+                    nutrient_labels=[label for label, _ in per_nutrient],
+                )
+            missing = [name for name in selected_names if name not in covered]
+            for name in missing:
+                st.caption(f"{name}: {t('no_deal_for_nutrient', lang)}")
+        elif rows:
+            # No nutrient picks — still surface the top deal before the AI report.
+            st.markdown(
+                f'<div class="nutrient-section">'
+                f"<h3>{esc(t('best_per_nutrient', lang))}</h3>"
+                f"<p>{esc(t('best_per_nutrient_blurb', lang))}</p>"
+                f"</div>",
+                unsafe_allow_html=True,
+            )
+            _render_deal_grid(rows[:2], key_prefix="guide_best_top")
+
         top_row = per_nutrient[0][1] if per_nutrient else (rows[0] if rows else None)
         if top_row is not None:
             from scan_bottle import BottleScan  # local import for tip guide only
@@ -3060,25 +3091,6 @@ def render_recommend_step() -> None:
                 scan_mode=False,
                 catalog=catalog,
             )
-
-        if selected_names:
-            st.markdown(
-                f'<div class="nutrient-section">'
-                f"<h3>{esc(t('best_per_nutrient', lang))}</h3>"
-                f"<p>{esc(t('best_per_nutrient_blurb', lang))}</p>"
-                f"</div>",
-                unsafe_allow_html=True,
-            )
-            covered = {label for label, _ in per_nutrient}
-            if per_nutrient:
-                _render_deal_grid(
-                    [rec for _, rec in per_nutrient],
-                    key_prefix="guide_best",
-                    nutrient_labels=[label for label, _ in per_nutrient],
-                )
-            missing = [name for name in selected_names if name not in covered]
-            for name in missing:
-                st.caption(f"{name}: {t('no_deal_for_nutrient', lang)}")
 
         st.markdown(
             f'<div class="nutrient-section">'
@@ -3507,8 +3519,8 @@ def render_ai_purchase_report(
         st.caption(t("report_smart_empty", lang))
     else:
         unit_suffix = t("report_smart_per_serve", lang)
-        cards_html: list[str] = []
-        for save in saves:
+        cols = st.columns(len(saves), gap="medium")
+        for i, (col, save) in enumerate(zip(cols, saves)):
             pct = (
                 (save.save_per_serve / save.baseline_unit) * 100
                 if save.baseline_unit > 0
@@ -3518,25 +3530,20 @@ def render_ai_purchase_report(
                 save=save.save_per_bottle,
                 pct=pct,
             )
-            cards_html.append(
-                '<article class="smart-save-card">'
-                f'<div class="smart-save-name">{esc(save.alt.brand)} · '
-                f"{esc(save.alt.product_name)}</div>"
-                f'<span class="save-pill">{esc(pill)}</span>'
-                f'<div class="smart-save-prices">'
-                f'<span class="price-tag">{esc(t("report_smart_was", lang))}</span>'
-                f'<span class="price-was">A${save.baseline_unit:.2f}{esc(unit_suffix)}</span>'
-                f'<span class="price-tag">{esc(t("report_smart_now", lang))}</span>'
-                f'<span class="price-now">A${save.alt_unit:.2f}{esc(unit_suffix)}</span>'
-                f"</div></article>"
-            )
-        st.markdown(
-            f'<div class="smart-save-grid">{"".join(cards_html)}</div>',
-            unsafe_allow_html=True,
-        )
-        cols = st.columns(len(saves), gap="medium")
-        for i, (col, save) in enumerate(zip(cols, saves)):
             with col:
+                st.markdown(
+                    '<article class="smart-save-card">'
+                    f'<div class="smart-save-name">{esc(save.alt.brand)} · '
+                    f"{esc(save.alt.product_name)}</div>"
+                    f'<span class="save-pill">{esc(pill)}</span>'
+                    f'<div class="smart-save-prices">'
+                    f'<span class="price-tag">{esc(t("report_smart_was", lang))}</span>'
+                    f'<span class="price-was">A${save.baseline_unit:.2f}{esc(unit_suffix)}</span>'
+                    f'<span class="price-tag">{esc(t("report_smart_now", lang))}</span>'
+                    f'<span class="price-now">A${save.alt_unit:.2f}{esc(unit_suffix)}</span>'
+                    f"</div></article>",
+                    unsafe_allow_html=True,
+                )
                 render_tracked_deal_button(
                     save.alt,
                     flow_type="smart_save",
@@ -3746,6 +3753,7 @@ def render_scan_result(scan) -> None:
         unsafe_allow_html=True,
     )
 
+    # 1) Price-first deals, then 2–4) Smart Save → cautions → synergy → basket/share → Pass.
     st.markdown(f"### {t('scan_deal', lang)}")
     origin = render_location_panel(key_prefix="scan")
     deals = find_matching_deals(scan, limit=3)
@@ -3755,14 +3763,6 @@ def render_scan_result(scan) -> None:
         for row in deals:
             attach_nearest_store(row, origin.as_dict())
         best = deals[0]
-        render_ai_purchase_report(
-            best,
-            lang=lang,
-            key_prefix=f"scan_rep_{best.product_id}",
-            guide=guide,
-            scan_mode=True,
-            catalog=catalog,
-        )
         g1, g2 = st.columns(2)
         with g1:
             render_tracked_deal_button(
@@ -3796,9 +3796,16 @@ def render_scan_result(scan) -> None:
                     flow_type="scan",
                     key=f"scan_deal_{rank}_{row.product_id}",
                 )
+        render_ai_purchase_report(
+            best,
+            lang=lang,
+            key_prefix=f"scan_rep_{best.product_id}",
+            guide=guide,
+            scan_mode=True,
+            catalog=catalog,
+        )
     else:
         st.info(t("scan_no_deal", lang))
-        # Still show guidance / share / duty-free using a synthetic baseline from scan.
         synth_id = re.sub(
             r"[^a-z0-9]+",
             "-",
