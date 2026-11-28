@@ -2153,21 +2153,20 @@ st.markdown(
     opacity: 0.01 !important;
     padding: 0 !important;
   }
-  /* Equal-height 2-up deal / solution cards on all breakpoints */
+  /* Deal / solution cards: single full-width column (mobile-first). */
   div[data-testid="stHorizontalBlock"]:has(.solution-card),
   div[data-testid="stHorizontalBlock"]:has(.deal-card) {
-    display: grid !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 0.65rem !important;
-    flex-wrap: nowrap !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0.75rem !important;
     align-items: stretch !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.solution-card) > div[data-testid="stColumn"],
   div[data-testid="stHorizontalBlock"]:has(.deal-card) > div[data-testid="stColumn"] {
-    width: auto !important;
+    width: 100% !important;
     min-width: 0 !important;
-    max-width: none !important;
-    flex: none !important;
+    max-width: 100% !important;
+    flex: 1 1 100% !important;
     height: auto !important;
     display: flex !important;
     flex-direction: column !important;
@@ -2436,17 +2435,18 @@ st.markdown(
     box-shadow: 0 8px 22px rgba(15, 23, 42, 0.05);
   }
   .deal-img-wrap {
-    flex: 0 0 148px;
-    height: 148px;
-    min-height: 148px;
-    max-height: 148px;
+    flex: 0 0 168px;
+    height: 168px;
+    min-height: 168px;
+    max-height: 168px;
+    width: 100%;
     background-color: #F3FAF6;
     display: flex;
     align-items: center;
     justify-content: center;
     overflow: hidden;
     position: relative;
-    padding: 0.55rem;
+    padding: 0.75rem;
     box-sizing: border-box;
     border-radius: 0;
   }
@@ -2510,29 +2510,31 @@ st.markdown(
     flex-direction: row !important;
     align-items: baseline;
     flex-wrap: wrap;
-    gap: 0.4rem 0.65rem !important;
-    margin: 0 0 0.35rem !important;
+    gap: 0.45rem 0.75rem !important;
+    margin: 0 0 0.2rem !important;
   }
   .deal-price-row .deal-price,
   .deal-price-row .deal-was {
     display: inline-block !important;
-    margin: 0 !important;
+    margin: 0 0.15rem 0 0 !important;
     float: none !important;
+    white-space: nowrap !important;
   }
   .deal-badges {
     display: flex !important;
     flex-direction: row !important;
     flex-wrap: wrap;
-    gap: 0.35rem 0.4rem !important;
+    gap: 0.4rem 0.45rem !important;
     align-items: center;
-    margin: 0 0 0.4rem !important;
+    margin: 0 0 0.25rem !important;
   }
   .deal-badges .rank,
   .deal-badges .store,
   .deal-badges .off {
     display: inline-flex !important;
-    margin: 0 !important;
+    margin: 0 0.15rem 0.15rem 0 !important;
     float: none !important;
+    white-space: nowrap !important;
   }
   .rank {
     display: inline-flex;
@@ -3249,10 +3251,22 @@ st.markdown(
       hyphens: none !important;
     }
     .deal-img-wrap {
-      flex-basis: 132px;
-      height: 132px;
-      min-height: 132px;
-      max-height: 132px;
+      flex-basis: 160px;
+      height: 160px;
+      min-height: 160px;
+      max-height: 160px;
+      width: 100%;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.deal-card),
+    div[data-testid="stHorizontalBlock"]:has(.solution-card) {
+      flex-direction: column !important;
+      gap: 0.7rem !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.deal-card) > div[data-testid="stColumn"],
+    div[data-testid="stHorizontalBlock"]:has(.solution-card) > div[data-testid="stColumn"] {
+      width: 100% !important;
+      max-width: 100% !important;
+      flex: 1 1 100% !important;
     }
     .stButton > button,
     div.stButton > button {
@@ -4562,8 +4576,8 @@ def build_solution_panel_html(
                 "</article>"
             )
         grid = (
-            "<div style='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));"
-            f"gap:0.55rem;width:100%;box-sizing:border-box;'>{''.join(cards)}</div>"
+            "<div style='display:grid;grid-template-columns:1fr;"
+            f"gap:0.7rem;width:100%;box-sizing:border-box;'>{''.join(cards)}</div>"
             "<p style='margin:0.65rem 0 0;color:#64748B;font-size:0.82rem;font-weight:500;"
             f"line-height:1.4;'>{esc(t('sol_action_hint', lang))}</p>"
         )
@@ -4611,7 +4625,8 @@ def render_solution_step() -> None:
         nutrients=nutrients,
     )
     # components.html isolates CSS from Streamlit theme collisions.
-    rows = max(1, (len(nutrients) + 1) // 2) if nutrients else 1
+    # One nutrient card per row (mobile-first single column).
+    rows = max(1, len(nutrients)) if nutrients else 1
     height = 168 + (0 if not labels else 52) + rows * 168 + (36 if nutrients else 24)
     components.html(
         (
@@ -4627,8 +4642,8 @@ def render_solution_step() -> None:
             f"{panel}"
             "</body></html>"
         ),
-        height=min(1200, max(280, height)),
-        scrolling=False,
+        height=min(2200, max(280, height)),
+        scrolling=True,
     )
     st.session_state.selected_nutrients = [n["name"] for n in nutrients]
 
@@ -4705,14 +4720,23 @@ def img_src_attr(url: str) -> str:
 
 def nearest_store_html(nearest: NearestStore | None, retailer: str) -> str:
     lang = current_lang()
+    box = (
+        "margin:0.65rem 0 0;padding:0.7rem 0.75rem;background:#F9FAF8;"
+        "border:1px solid #E5E7EB;border-radius:12px;box-sizing:border-box;width:100%;"
+    )
+    label_s = (
+        "margin:0 0 0.28rem;font-size:0.7rem;font-weight:800;letter-spacing:0.04em;"
+        "text-transform:uppercase;color:#059669;white-space:nowrap;display:block;"
+    )
     if nearest is None:
         # Only shown when user_location has no coords yet (matching always returns
         # a store once lat/lng exist). Avoid the misleading "No mapped … branch" copy.
         meta = t("location_need_fix", lang)
         return (
-            '<div class="nearest-box">'
-            f'<p class="nearest-label">{esc(t("nearby", lang))}</p>'
-            f'<p class="nearest-meta">{esc(meta)}</p>'
+            f'<div class="nearest-box" style="{box}">'
+            f'<p class="nearest-label" style="{label_s}">{esc(t("nearby", lang))}</p>'
+            f'<p class="nearest-meta" style="margin:0;font-size:0.72rem;color:#64748B;'
+            f'line-height:1.4;display:block;">{esc(meta)}</p>'
             "</div>"
         )
     drive = getattr(nearest, "drive_minutes", None) or max(1, int(round(nearest.distance_km / 28.0 * 60)))
@@ -4738,13 +4762,21 @@ def nearest_store_html(nearest: NearestStore | None, retailer: str) -> str:
             else f"Under 100 m · ~{nearest.walk_minutes} min walk"
         )
     return (
-        '<div class="nearest-box">'
-        f'<p class="nearest-label">{esc(t("nearby", lang))}</p>'
-        f'<p class="nearest-name">{esc(nearest.name)}</p>'
-        f'<p class="nearest-meta">{esc(nearest.address)}</p>'
-        f'<p class="nearest-meta">{esc(dist)}</p>'
+        f'<div class="nearest-box" style="{box}">'
+        f'<p class="nearest-label" style="{label_s}">{esc(t("nearby", lang))}</p>'
+        f'<p class="nearest-name" style="margin:0 0 0.18rem;font-size:0.84rem;font-weight:700;'
+        f'color:#0F172A;line-height:1.35;display:block;">{esc(nearest.name)}</p>'
+        f'<p class="nearest-meta" style="margin:0 0 0.12rem;font-size:0.72rem;color:#64748B;'
+        f'line-height:1.4;display:block;">{esc(nearest.address)}</p>'
+        f'<p class="nearest-meta" style="margin:0 0 0.45rem;font-size:0.72rem;color:#64748B;'
+        f'line-height:1.4;display:block;">{esc(dist)}</p>'
         f'<a class="deal-cta maps" href="{esc(nearest.maps_url)}" '
-        f'target="_blank" rel="noopener noreferrer">{esc(t("maps_cta", lang))}</a>'
+        f'target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;'
+        f'justify-content:center;width:100%;box-sizing:border-box;min-height:2.15rem;'
+        f'margin:0.35rem 0 0;padding:0.48rem 0.6rem;background:#FFFFFF;color:#0F766E;'
+        f'text-decoration:none;border:1px solid #E5E7EB;border-radius:12px;'
+        f'font-weight:750;font-size:0.78rem;text-align:center;white-space:nowrap;">'
+        f'{esc(t("maps_cta", lang))}</a>'
         "</div>"
     )
 
@@ -4761,6 +4793,7 @@ def render_deal_card(
 ) -> str:
     # Flat one-line HTML: Streamlit markdown treats indented blocks as code.
     # Single-SKU guard: real HTTP packshots only — never SVG bottle drawings.
+    # Inline styles keep price / badges / CTA separated even if Streamlit CSS collapses.
     image_brands = st.session_state.get("_image_brand_index")
     image_skus = st.session_state.get("_image_sku_index")
     photo = resolve_verified_image_url(
@@ -4791,10 +4824,11 @@ def render_deal_card(
     why = localize_reason(re.sub(r"\s+", " ", why), lang)
     why = clip_copy(why, max_chars=88)
     rank_cls = "rank best" if rank == 1 else "rank"
+    rank_bg = "#064E3B" if rank == 1 else "#0B1220"
     if rank == 1:
         rank_label = t("lowest_price", lang)
     elif lang == LANG_EN:
-        rank_label = f"{t('by_price', lang)}{rank}"
+        rank_label = f"{t('by_price', lang)} {rank}".strip()
     elif lang == LANG_KO:
         rank_label = f"가격 {rank}위"
     else:
@@ -4804,57 +4838,111 @@ def render_deal_card(
         getattr(row, "affiliate_url", None),
     )
     href = esc(aff_url) if aff_url else ""
+    cta_style = (
+        "display:flex;align-items:center;justify-content:center;width:100%;"
+        "box-sizing:border-box;min-height:2.55rem;margin:0.55rem 0 0;padding:0.6rem 0.75rem;"
+        "background:linear-gradient(180deg,#0F766E 0%,#0D9488 100%);color:#F0FDFA;"
+        "text-decoration:none;border:none;border-radius:12px;font-weight:750;"
+        "font-size:0.84rem;letter-spacing:0;line-height:1.25;text-align:center;"
+        "box-shadow:0 3px 8px rgba(13,148,136,0.2);"
+    )
     cta = (
-        f'<a class="deal-cta" href="{href}" target="_blank" rel="noopener noreferrer">'
-        f'{esc(t("view_deal", lang))}</a>'
-        f'<p class="aff-note">{esc(t("affiliate_note", lang))}</p>'
+        f'<a class="deal-cta" href="{href}" target="_blank" rel="noopener noreferrer" '
+        f'style="{cta_style}">{esc(t("view_deal", lang))}</a>'
+        f'<p class="aff-note" style="margin:0.4rem 0 0;font-size:0.7rem;font-weight:600;'
+        f'color:#6B7280;text-align:center;display:block;">'
+        f'{esc(t("affiliate_note", lang))}</p>'
         if href
-        else f'<span class="deal-cta" style="opacity:.5">{esc(t("link_unavailable", lang))}</span>'
+        else (
+            f'<span class="deal-cta" style="{cta_style}opacity:0.5;">'
+            f'{esc(t("link_unavailable", lang))}</span>'
+        )
     )
     nearest_block = nearest_store_html(nearest, store)
     brand_label = clean_product_name(row.brand)
     initial = (re.sub(r"[^A-Za-z0-9]", "", brand_label) or "V")[0].upper()
+    img_wrap = (
+        "flex:0 0 168px;height:168px;min-height:168px;max-height:168px;width:100%;"
+        "background-color:#F3FAF6;display:flex;align-items:center;justify-content:center;"
+        "overflow:hidden;position:relative;padding:0.75rem;box-sizing:border-box;"
+    )
     if photo and has_real_product_image(photo):
         media = (
-            f'<div class="deal-img-wrap">'
+            f'<div class="deal-img-wrap" style="{img_wrap}">'
             f'<img class="deal-photo" src="{img_src_attr(photo)}" alt="{esc(title)}" '
-            f'loading="lazy" '
+            f'loading="lazy" style="display:block;width:100%;height:100%;max-width:100%;'
+            f'max-height:100%;object-fit:contain;object-position:center;position:relative;'
+            f'z-index:1;background:#F3FAF6;" '
             f'onerror="this.style.display=\'none\';this.parentNode.classList.add(\'no-photo\');" />'
-            f'<div class="deal-img-fallback" aria-hidden="true"><span>{esc(initial)}</span></div>'
+            f'<div class="deal-img-fallback" aria-hidden="true" style="position:absolute;'
+            f'inset:0;z-index:0;display:flex;align-items:center;justify-content:center;'
+            f'background:linear-gradient(160deg,#ECFDF5 0%,#F1F5F9 100%);">'
+            f'<span style="width:3.2rem;height:3.2rem;border-radius:1rem;display:inline-flex;'
+            f'align-items:center;justify-content:center;background:#0F766E;color:#ECFDF5;'
+            f'font-size:1.35rem;font-weight:800;">{esc(initial)}</span></div>'
             f"</div>"
         )
     else:
         media = (
-            f'<div class="deal-img-wrap no-photo">'
-            f'<div class="deal-img-fallback" aria-hidden="true"><span>{esc(initial)}</span></div>'
+            f'<div class="deal-img-wrap no-photo" style="{img_wrap}">'
+            f'<div class="deal-img-fallback" aria-hidden="true" style="position:absolute;'
+            f'inset:0;z-index:0;display:flex;align-items:center;justify-content:center;'
+            f'background:linear-gradient(160deg,#ECFDF5 0%,#F1F5F9 100%);">'
+            f'<span style="width:3.2rem;height:3.2rem;border-radius:1rem;display:inline-flex;'
+            f'align-items:center;justify-content:center;background:#0F766E;color:#ECFDF5;'
+            f'font-size:1.35rem;font-weight:800;">{esc(initial)}</span></div>'
             f"</div>"
         )
-    # Block rows + &nbsp; separators — Streamlit KaTeX must not see raw $ amounts.
+    badge = (
+        "display:inline-flex;align-items:center;margin:0 0.4rem 0.35rem 0;padding:0.2rem 0.5rem;"
+        "border-radius:7px;font-size:0.7rem;font-weight:750;white-space:nowrap;line-height:1.2;"
+    )
+    was_html = (
+        f'<span class="deal-was" style="display:inline-block;margin:0 0 0 0.55rem;'
+        f'color:#94A3B8;text-decoration:line-through;font-size:0.8rem;line-height:1.2;'
+        f'white-space:nowrap;">{_aud(row.regular_price)}</span>'
+        if has_was
+        else ""
+    )
+    off_html = (
+        f'<span class="off" style="{badge}background:#FFE4E6;color:#E11D48;letter-spacing:0.02em;">'
+        f"{int(round(row.discount_pct))}%&nbsp;OFF</span>"
+        if has_off
+        else ""
+    )
+    # Block rows + explicit gaps — Streamlit KaTeX must not see raw $ amounts.
     return (
-        '<article class="deal-card">'
+        '<article class="deal-card" style="background:#FFFFFF;border:1px solid rgba(15,23,42,0.07);'
+        'border-radius:18px;overflow:hidden;display:flex;flex-direction:column;width:100%;'
+        'box-sizing:border-box;box-shadow:0 8px 22px rgba(15,23,42,0.05);">'
         f"{media}"
-        '<div class="deal-body">'
-        f'<div class="deal-price-row">'
-        f'<span class="deal-price">{_aud(row.sale_price)}</span>'
-        + (
-            f'<span class="deal-was">{_aud(row.regular_price)}</span>'
-            if has_was
-            else ""
-        )
-        + "</div>"
-        f'<div class="deal-badges">'
-        f'<span class="{rank_cls}">{esc(rank_label)}</span>'
-        f'<span class="store">{esc(store)}</span>'
-        + (
-            f'<span class="off">{int(round(row.discount_pct))}%&nbsp;OFF</span>'
-            if has_off
-            else ""
-        )
-        + "</div>"
-        f'<div class="deal-brand">{esc(brand_label)}</div>'
-        f'<div class="deal-title">{esc(title)}</div>'
-        f'<div class="deal-why">{esc(why)}</div>'
-        f'<div class="deal-unit">{esc(row.main_ingredient or "Supplement")}'
+        '<div class="deal-body" style="padding:0.85rem 0.9rem 1rem;display:flex;'
+        'flex-direction:column;gap:0.5rem;flex:1 1 auto;min-width:0;box-sizing:border-box;">'
+        '<div class="deal-price-row" style="display:block;width:100%;margin:0;line-height:1.2;">'
+        f'<span class="deal-price" style="display:inline-block;margin:0 0.55rem 0 0;'
+        f'font-size:1.55rem;font-weight:800;letter-spacing:-0.035em;color:#0B1220;'
+        f'line-height:1.15;white-space:nowrap;">{_aud(row.sale_price)}</span>'
+        f"{was_html}"
+        "</div>"
+        '<div class="deal-badges" style="display:block;width:100%;margin:0.15rem 0 0;'
+        'line-height:1.45;">'
+        f'<span class="{rank_cls}" style="{badge}background:{rank_bg};color:#FFFFFF;">'
+        f"{esc(rank_label)}</span>"
+        f'<span class="store" style="{badge}background:#F1F5F9;color:#0B1220;">'
+        f"{esc(store)}</span>"
+        f"{off_html}"
+        "</div>"
+        f'<div class="deal-brand" style="display:block;margin:0.25rem 0 0;color:#64748B;'
+        f'font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;'
+        f'line-height:1.35;overflow-wrap:anywhere;">{esc(brand_label)}</div>'
+        f'<div class="deal-title" style="display:block;margin:0.1rem 0 0;font-weight:750;'
+        f'font-size:0.98rem;line-height:1.35;letter-spacing:-0.015em;color:#0B1220;'
+        f'overflow-wrap:anywhere;word-break:keep-all;">{esc(title)}</div>'
+        f'<div class="deal-why" style="display:block;margin:0.15rem 0 0;color:#64748B;'
+        f'font-size:0.8rem;line-height:1.4;font-weight:500;">{esc(why)}</div>'
+        f'<div class="deal-unit" style="display:block;margin:0.1rem 0 0;color:#94A3B8;'
+        f'font-size:0.72rem;font-weight:600;line-height:1.35;">'
+        f'{esc(row.main_ingredient or "Supplement")}'
         f'{(" · " + esc(pack)) if pack else ""} · {unit}</div>'
         f"{cta}"
         f"{nearest_block}"
@@ -5335,46 +5423,40 @@ def render_recommend_step() -> None:
         key_prefix: str,
         nutrient_labels: list[str] | None = None,
     ) -> None:
-        for i in range(0, len(deal_rows), 2):
-            cols = st.columns(2, gap="medium")
-            chunk = deal_rows[i : i + 2]
-            label_chunk = (nutrient_labels or [""] * len(deal_rows))[i : i + 2]
-            for col, row, rank, nlabel in zip(
-                cols,
-                chunk,
-                range(i + 1, i + 1 + len(chunk)),
-                label_chunk + [""] * 2,
-            ):
-                # Always re-resolve from live coords so NEARBY never stays empty
-                # after the user sets GPS / suburb (ignore stale null attachments).
-                nearest = (
-                    find_nearest_store(row.best_retailer or "Store", origin)
-                    if origin.has_coords
-                    else nearest_from_recommendation(row)
+        # Single full-width column — avoids cramped 2-up glue on phones.
+        labels = nutrient_labels or [""] * len(deal_rows)
+        for idx, row in enumerate(deal_rows):
+            rank = idx + 1
+            nlabel = labels[idx] if idx < len(labels) else ""
+            # Always re-resolve from live coords so NEARBY never stays empty
+            # after the user sets GPS / suburb (ignore stale null attachments).
+            nearest = (
+                find_nearest_store(row.best_retailer or "Store", origin)
+                if origin.has_coords
+                else nearest_from_recommendation(row)
+            )
+            try:
+                if nlabel:
+                    st.markdown(
+                        f'<div class="nutrient-deal-tag">{esc(t("nutrient_tag", lang))}'
+                        f" · {esc(nlabel)}</div>",
+                        unsafe_allow_html=True,
+                    )
+                st.markdown(
+                    render_deal_card(
+                        rank,
+                        row,
+                        nearest=nearest,
+                    ),
+                    unsafe_allow_html=True,
                 )
-                with col:
-                    try:
-                        if nlabel:
-                            st.markdown(
-                                f'<div class="nutrient-deal-tag">{esc(t("nutrient_tag", lang))}'
-                                f" · {esc(nlabel)}</div>",
-                                unsafe_allow_html=True,
-                            )
-                        st.markdown(
-                            render_deal_card(
-                                rank,
-                                row,
-                                nearest=nearest,
-                            ),
-                            unsafe_allow_html=True,
-                        )
-                        render_tracked_deal_button(
-                            row,
-                            flow_type="guide",
-                            key=f"{key_prefix}_{rank}_{row.product_id}",
-                        )
-                    except Exception:
-                        st.info(f"{row.brand} · {row.product_name} · A${row.sale_price:.2f}")
+                render_tracked_deal_button(
+                    row,
+                    flow_type="guide",
+                    key=f"{key_prefix}_{rank}_{row.product_id}",
+                )
+            except Exception:
+                st.info(f"{row.brand} · {row.product_name} · A${row.sale_price:.2f}")
 
     if not rows and not per_nutrient:
         st.markdown(
@@ -6274,32 +6356,27 @@ def render_checkup_nutrient_deals(selected_names: list[str], *, key_prefix: str 
         unsafe_allow_html=True,
     )
     if per_nutrient:
-        for i in range(0, len(per_nutrient), 2):
-            cols = st.columns(2, gap="medium")
-            chunk = per_nutrient[i : i + 2]
-            for col, (nlabel, row), rank in zip(
-                cols, chunk, range(i + 1, i + 1 + len(chunk))
-            ):
-                nearest = (
-                    find_nearest_store(row.best_retailer or "Store", origin)
-                    if origin.has_coords
-                    else nearest_from_recommendation(row)
-                )
-                with col:
-                    st.markdown(
-                        f'<div class="nutrient-chip">{esc(t("nutrient_tag", lang))} — '
-                        f"{esc(nlabel)}</div>",
-                        unsafe_allow_html=True,
-                    )
-                    st.markdown(
-                        render_deal_card(rank, row, nearest=nearest),
-                        unsafe_allow_html=True,
-                    )
-                    render_tracked_deal_button(
-                        row,
-                        flow_type="checkup",
-                        key=f"{key_prefix}_best_{rank}_{row.product_id}",
-                    )
+        for idx, (nlabel, row) in enumerate(per_nutrient):
+            rank = idx + 1
+            nearest = (
+                find_nearest_store(row.best_retailer or "Store", origin)
+                if origin.has_coords
+                else nearest_from_recommendation(row)
+            )
+            st.markdown(
+                f'<div class="nutrient-chip">{esc(t("nutrient_tag", lang))} — '
+                f"{esc(nlabel)}</div>",
+                unsafe_allow_html=True,
+            )
+            st.markdown(
+                render_deal_card(rank, row, nearest=nearest),
+                unsafe_allow_html=True,
+            )
+            render_tracked_deal_button(
+                row,
+                flow_type="checkup",
+                key=f"{key_prefix}_best_{rank}_{row.product_id}",
+            )
     else:
         st.caption(t("empty_deals", lang))
 
@@ -6748,23 +6825,21 @@ def render_scan_result(scan) -> None:
                 key=f"scan_gift3_{best.product_id}",
                 label=t("gift_buy_3", lang),
             )
-        cols = st.columns(2, gap="medium")
-        for col, row, rank in zip(cols, deals, range(1, len(deals) + 1)):
+        for rank, row in enumerate(deals, start=1):
             nearest = (
                 find_nearest_store(row.best_retailer or "Store", origin)
                 if origin.has_coords
                 else nearest_from_recommendation(row)
             )
-            with col:
-                st.markdown(
-                    render_deal_card(rank, row, nearest=nearest),
-                    unsafe_allow_html=True,
-                )
-                render_tracked_deal_button(
-                    row,
-                    flow_type="scan",
-                    key=f"scan_deal_{rank}_{row.product_id}",
-                )
+            st.markdown(
+                render_deal_card(rank, row, nearest=nearest),
+                unsafe_allow_html=True,
+            )
+            render_tracked_deal_button(
+                row,
+                flow_type="scan",
+                key=f"scan_deal_{rank}_{row.product_id}",
+            )
         render_ai_purchase_report(
             best,
             lang=lang,
