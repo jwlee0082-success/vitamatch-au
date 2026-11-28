@@ -576,9 +576,14 @@ UI: dict[str, dict[str, str]] = {
      'ko': '업로드 전에 동의 체크박스를 먼저 선택해 주세요.',
  },
  'checkup_zero_badge': {
-     'zh': 'Zero-Retention · 图片分析后立即从内存丢弃，不写入磁盘或会话日志',
-     'en': 'Zero-Retention · image discarded from memory after analysis — not saved to disk or session logs',
-     'ko': 'Zero-Retention · 이미지는 분석 직후 메모리에서 폐기되며 디스크·세션 로그에 저장되지 않습니다',
+     'zh': 'Zero-Retention',
+     'en': 'Zero-Retention',
+     'ko': 'Zero-Retention',
+ },
+ 'checkup_zero_note': {
+     'zh': '图片分析后立即从内存丢弃，不写入磁盘或会话日志。',
+     'en': 'Image discarded from memory after analysis — not saved to disk or session logs.',
+     'ko': '이미지는 분석 직후 메모리에서 폐기되며, 디스크·세션 로그에 저장되지 않습니다.',
  },
  'checkup_rx': {
      'zh': '我正在服用处方药（勾选后将优先显示就医提示）',

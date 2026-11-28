@@ -2202,16 +2202,38 @@ st.markdown(
     letter-spacing: 0;
   }
   .checkup-hero p { margin: 0; color: #374151; font-size: 0.92rem; line-height: 1.5; }
+  .zero-badge-row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.4rem;
+    margin: 0.7rem 0 0.15rem;
+  }
   .zero-badge {
     display: inline-flex;
-    margin: 0.65rem 0 0.35rem;
-    padding: 0.4rem 0.75rem;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 6px 14px;
     border-radius: 999px;
     background: #0F766E;
     color: #ECFDF5;
+    font-family: var(--font-ui) !important;
     font-size: 0.72rem;
     font-weight: 800;
-    line-height: 1.35;
+    letter-spacing: 0.02em;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .zero-badge-note {
+    margin: 0;
+    max-width: 42ch;
+    color: #64748B;
+    font-family: var(--font-body) !important;
+    font-size: 0.81rem; /* ~13px */
+    font-weight: 450;
+    line-height: 1.5;
+    word-break: keep-all;
   }
   .checkup-redflag {
     background: #FEF2F2;
@@ -4539,7 +4561,10 @@ def render_return_gift_pass(
             f'<div class="checkup-hero" style="margin-top:0.85rem;">'
             f"<h2>{esc(t('pass_checkup_heading', lang))}</h2>"
             f"<p>{esc(t('checkup_blurb', lang))}</p>"
+            f'<div class="zero-badge-row">'
             f'<span class="zero-badge">{esc(t("checkup_zero_badge", lang))}</span>'
+            f'<p class="zero-badge-note">{esc(t("checkup_zero_note", lang))}</p>'
+            f"</div>"
             f"</div>",
             unsafe_allow_html=True,
         )
@@ -5326,7 +5351,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
     st.markdown(f"### {esc(result.title(lang))}", unsafe_allow_html=True)
     st.caption(
         f"{t('checkup_status_label', lang)} · {result.source} · "
-        f"{t('checkup_zero_badge', lang)}"
+        f"{t('checkup_zero_badge', lang)} — {t('checkup_zero_note', lang)}"
     )
     st.markdown(f"#### {t('checkup_findings', lang)}")
     for finding in result.findings:
