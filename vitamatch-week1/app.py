@@ -1564,16 +1564,16 @@ st.markdown(
   .dose-row {
     display: grid;
     grid-template-columns: 1fr;
-    gap: 0.2rem;
+    gap: 0.18rem;
     align-items: start;
-    background: #F8FAFC;
-    border: 1px solid #E2E8F0;
-    border-radius: 12px;
-    padding: 0.65rem 0.75rem;
+    background: #F0FDFA;
+    border: 1px solid #99F6E4;
+    border-radius: 999px;
+    padding: 0.55rem 0.95rem;
   }
   .dose-row .dose-label {
     font-family: var(--font-ui) !important;
-    font-size: 0.66rem;
+    font-size: 0.64rem;
     font-weight: 750;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -1581,18 +1581,25 @@ st.markdown(
     display: block;
   }
   .dose-row.watch .dose-label { color: #B45309; }
-  .dose-row.watch { background: #FFFBEB; border-color: #FDE68A; }
+  .dose-row.watch {
+    background: #FFFBEB;
+    border-color: #FDE68A;
+    border-radius: 16px;
+  }
   .dose-row .dose-body {
     margin: 0;
     color: #0B1220;
-    font-size: 0.86rem;
-    line-height: 1.4;
-    font-weight: 500;
+    font-size: 0.84rem;
+    line-height: 1.35;
+    font-weight: 550;
     display: -webkit-box;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
     overflow: hidden;
+  }
+  @media (max-width: 420px) {
+    .dose-row { border-radius: 16px; padding: 0.55rem 0.8rem; }
   }
   /* Slimmer secondary CTAs under each Smart Save column */
   div[data-testid="stHorizontalBlock"]:has(.smart-save-card) button {
@@ -2561,32 +2568,44 @@ st.markdown(
     white-space: nowrap;
     max-width: 16rem;
   }
-  .deal-cta-open {
+  .deal-cta-open,
+  a.deal-cta {
     display: inline-flex !important;
     align-items: center;
     justify-content: center;
     gap: 0.35rem;
     width: 100%;
-    min-height: 2.55rem;
-    margin: 0 !important;
-    padding: 0.6rem 0.85rem !important;
+    min-height: 2.6rem;
+    margin: 0.15rem 0 0 !important;
+    padding: 0.65rem 0.9rem !important;
     background: linear-gradient(180deg, #0F766E 0%, #0D9488 100%) !important;
     color: #F0FDFA !important;
     text-decoration: none !important;
     border: none !important;
     border-radius: 12px !important;
     font-weight: 750 !important;
-    font-size: 0.88rem !important;
+    font-size: 0.9rem !important;
     letter-spacing: 0 !important;
     line-height: 1.25 !important;
     text-align: center;
     box-shadow: 0 4px 12px rgba(13, 148, 136, 0.22);
     box-sizing: border-box;
   }
-  .deal-cta-open .cta-arrow {
-    font-weight: 800;
-    font-size: 1rem;
-    line-height: 1;
+  .deal-cta-open:hover,
+  a.deal-cta:hover {
+    filter: brightness(1.04);
+    text-decoration: none !important;
+    color: #F0FDFA !important;
+  }
+  /* Primary Streamlit actions share the same deep-teal CTA language. */
+  button[kind="primary"],
+  button[data-testid="stBaseButton-primary"] {
+    background: linear-gradient(180deg, #0F766E 0%, #0D9488 100%) !important;
+    border: none !important;
+    color: #F0FDFA !important;
+    border-radius: 12px !important;
+    font-weight: 750 !important;
+    box-shadow: 0 4px 12px rgba(13, 148, 136, 0.18) !important;
   }
   .checkup-consent-box {
     background: #FFFFFF;
@@ -2846,14 +2865,14 @@ st.markdown(
     box-shadow: 0 3px 8px rgba(13, 148, 136, 0.2);
   }
   .deal-cta.maps {
-    background: #FFFFFF;
-    color: #0F766E !important;
-    border: 1px solid #E5E7EB;
-    box-shadow: none;
-    margin-top: 0.4rem;
-    padding: 0.48rem 0.6rem;
-    font-size: 0.78rem;
-    min-height: 2.15rem;
+    background: linear-gradient(180deg, #0F766E 0%, #0D9488 100%) !important;
+    color: #F0FDFA !important;
+    border: none !important;
+    box-shadow: 0 3px 8px rgba(13, 148, 136, 0.2);
+    margin-top: 0.45rem;
+    padding: 0.55rem 0.75rem;
+    font-size: 0.82rem;
+    min-height: 2.4rem;
     white-space: nowrap;
   }
   /* View lowest deal + Open affiliate deal on one row */
@@ -2962,24 +2981,82 @@ st.markdown(
   }
   .location-panel {
     background: #FFFFFF;
-    border: 1px solid #E5E7EB;
-    border-radius: 16px;
-    padding: 0.95rem 1.1rem 1rem;
-    margin: 0.25rem 0 1.1rem;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 14px;
+    padding: 0.85rem 0.95rem 0.9rem;
+    margin: 0.35rem 0 0.75rem;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
   }
   .location-panel h3 {
-    margin: 0 0 0.25rem;
-    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-size: 0.98rem;
+    margin: 0 0 0.2rem;
+    font-family: var(--font-display) !important;
+    font-size: 1.02rem;
     font-weight: 750;
-    letter-spacing: 0;
-    color: #111827;
+    letter-spacing: -0.02em;
+    color: #0B1220;
   }
   .location-panel p {
-    margin: 0 0 0.65rem;
-    color: #6B7280;
-    font-size: 0.86rem;
-    line-height: 1.55;
+    margin: 0 0 0.55rem;
+    color: #64748B;
+    font-size: 0.82rem;
+    line-height: 1.4;
+    font-weight: 500;
+  }
+  .loc-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    margin: 0.55rem 0 0.35rem;
+  }
+  .loc-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    max-width: 100%;
+    padding: 0.4rem 0.85rem;
+    border-radius: 999px;
+    background: #ECFDF5;
+    color: #065F46;
+    border: 1px solid #A7F3D0;
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1.25;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .loc-pill.muted {
+    background: #F8FAFC;
+    color: #64748B;
+    border-color: #E2E8F0;
+    font-weight: 600;
+  }
+  .round-msg {
+    display: block;
+    margin: 0.35rem 0 0;
+    padding: 0.55rem 0.9rem;
+    border-radius: 999px;
+    background: #F0FDFA;
+    border: 1px solid #99F6E4;
+    color: #0F766E;
+    font-size: 0.82rem;
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    word-break: keep-all;
+  }
+  .round-msg.block {
+    border-radius: 16px;
+    background: #F8FAFC;
+    border-color: #E2E8F0;
+    color: #334155;
+    font-weight: 500;
+  }
+  .round-msg.warn {
+    background: #FFFBEB;
+    border-color: #FDE68A;
+    color: #92400E;
   }
   .empty {
     background: #FFFFFF;
@@ -4863,11 +4940,14 @@ def build_solution_panel_html(
                 "color:#0B1220;overflow-wrap:break-word;word-break:normal;'>"
                 f"{esc(nutrient['name'])}</h3>"
                 "</div></div>"
-                "<p style='margin:0;color:#475569;font-size:0.84rem;font-weight:500;"
-                "line-height:1.4;overflow-wrap:break-word;word-break:keep-all;'>"
+                "<p style='margin:0;padding:0.45rem 0.75rem;border-radius:999px;"
+                "background:#F0FDFA;border:1px solid #99F6E4;color:#0F766E;"
+                "font-size:0.8rem;font-weight:600;line-height:1.35;"
+                "overflow-wrap:break-word;word-break:keep-all;'>"
                 f"{esc(impact_s)}</p>"
-                "<p style='margin:auto 0 0;padding-top:0.35rem;border-top:1px solid #F1F5F9;"
-                "color:#0F766E;font-size:0.76rem;font-weight:700;line-height:1.35;'>"
+                "<p style='margin:auto 0 0;padding:0.4rem 0.75rem;border-radius:999px;"
+                "background:#F8FAFC;border:1px solid #E2E8F0;color:#334155;"
+                "font-size:0.76rem;font-weight:650;line-height:1.35;'>"
                 f"{esc(action_s)}</p>"
                 "</article>"
             )
@@ -5066,12 +5146,14 @@ def nearest_store_html(nearest: NearestStore | None, retailer: str) -> str:
         f'line-height:1.4;display:block;">{esc(nearest.address)}</p>'
         f'<p class="nearest-meta" style="margin:0 0 0.45rem;font-size:0.72rem;color:#64748B;'
         f'line-height:1.4;display:block;">{esc(dist)}</p>'
-        f'<a class="deal-cta maps" href="{esc(nearest.maps_url)}" '
+        f'<a class="deal-cta maps deal-cta-open" href="{esc(nearest.maps_url)}" '
         f'target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;'
-        f'justify-content:center;width:100%;box-sizing:border-box;min-height:2.15rem;'
-        f'margin:0.35rem 0 0;padding:0.48rem 0.6rem;background:#FFFFFF;color:#0F766E;'
-        f'text-decoration:none;border:1px solid #E5E7EB;border-radius:12px;'
-        f'font-weight:750;font-size:0.78rem;text-align:center;white-space:nowrap;">'
+        f'justify-content:center;gap:0.3rem;width:100%;box-sizing:border-box;min-height:2.4rem;'
+        f'margin:0.45rem 0 0;padding:0.55rem 0.75rem;'
+        f'background:linear-gradient(180deg,#0F766E 0%,#0D9488 100%);color:#F0FDFA;'
+        f'text-decoration:none;border:none;border-radius:12px;'
+        f'font-weight:750;font-size:0.84rem;text-align:center;white-space:nowrap;'
+        f'box-shadow:0 3px 8px rgba(13,148,136,0.2);">'
         f'{esc(t("maps_cta", lang))}</a>'
         "</div>"
     )
@@ -5135,16 +5217,19 @@ def render_deal_card(
     )
     href = esc(aff_url) if aff_url else ""
     cta_style = (
-        "display:flex;align-items:center;justify-content:center;width:100%;"
-        "box-sizing:border-box;min-height:2.55rem;margin:0.55rem 0 0;padding:0.6rem 0.75rem;"
+        "display:flex;align-items:center;justify-content:center;gap:0.3rem;width:100%;"
+        "box-sizing:border-box;min-height:2.6rem;margin:0.55rem 0 0;padding:0.65rem 0.85rem;"
         "background:linear-gradient(180deg,#0F766E 0%,#0D9488 100%);color:#F0FDFA;"
         "text-decoration:none;border:none;border-radius:12px;font-weight:750;"
-        "font-size:0.84rem;letter-spacing:0;line-height:1.25;text-align:center;"
-        "box-shadow:0 3px 8px rgba(13,148,136,0.2);"
+        "font-size:0.9rem;letter-spacing:0;line-height:1.25;text-align:center;"
+        "box-shadow:0 4px 12px rgba(13,148,136,0.22);"
     )
+    view_label = t("view_deal", lang).strip()
+    if not view_label.endswith("→"):
+        view_label = f"{view_label} →"
     cta = (
-        f'<a class="deal-cta" href="{href}" target="_blank" rel="noopener noreferrer" '
-        f'style="{cta_style}">{esc(t("view_deal", lang))}</a>'
+        f'<a class="deal-cta deal-cta-open" href="{href}" target="_blank" '
+        f'rel="noopener noreferrer" style="{cta_style}">{esc(view_label)}</a>'
         f'<p class="aff-note" style="margin:0.4rem 0 0;font-size:0.7rem;font-weight:600;'
         f'color:#6B7280;text-align:center;display:block;">'
         f'{esc(t("affiliate_note", lang))}</p>'
@@ -5395,8 +5480,9 @@ def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
 
     st.markdown(
         '<div class="location-panel">'
+        f'<p class="vm-kicker">{esc(t("nearby", lang))}</p>'
         f"<h3>{esc(t('nearest_title', lang))}</h3>"
-        f"<p>{esc(t('nearest_blurb', lang))}</p>"
+        f"<p>{esc(clip_copy(t('nearest_blurb', lang), max_chars=88))}</p>"
         "</div>",
         unsafe_allow_html=True,
     )
@@ -5518,18 +5604,32 @@ def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
         st.rerun()
 
     origin = current_user_location()
-    if origin.has_coords:
-        st.caption(
-            f"{t('location_current', lang)}: {origin.label} "
-            f"({origin.lat:.5f}, {origin.lng:.5f}) · {origin.source}"
+    if origin.has_coords and (origin.label or "").strip():
+        st.markdown(
+            f'<div class="loc-status">'
+            f'<span class="loc-pill">📍 {esc(origin.label.strip())}</span>'
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+    elif origin.has_coords:
+        # Prefer suburb label; never surface raw lat/lng on the main surface.
+        soft = (
+            "위치 확인됨" if lang == LANG_KO else ("已定位" if lang == LANG_ZH else "Location set")
+        )
+        st.markdown(
+            f'<div class="loc-status"><span class="loc-pill">📍 {esc(soft)}</span></div>',
+            unsafe_allow_html=True,
         )
     else:
-        # Soft caption only — never st.error / st.warning for GPS denial.
-        st.caption(t("location_need_fix", lang))
+        st.markdown(
+            f'<div class="loc-status">'
+            f'<span class="loc-pill muted">{esc(clip_copy(t("location_need_fix", lang), max_chars=64))}</span>'
+            f"</div>",
+            unsafe_allow_html=True,
+        )
 
-    # Lat/lng inputs tucked away so the default surface stays clean.
+    # Lat/lng widgets stay mounted (for GPS sync) but stay collapsed / unlabeled.
     with st.expander(t("location_advanced_coords", lang), expanded=False):
-        st.caption(t("location_gps_hint", lang))
         c_lat, c_lng, c_btn = st.columns([1, 1, 1])
         with c_lat:
             st.number_input(
@@ -5537,7 +5637,7 @@ def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
                 key=_LOC_LAT_WIDGET,
                 format="%.6f",
                 step=0.0001,
-                label_visibility="visible",
+                label_visibility="collapsed",
             )
         with c_lng:
             st.number_input(
@@ -5545,11 +5645,9 @@ def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
                 key=_LOC_LNG_WIDGET,
                 format="%.6f",
                 step=0.0001,
-                label_visibility="visible",
+                label_visibility="collapsed",
             )
         with c_btn:
-            st.write("")
-            st.write("")
             if st.button(
                 t("location_apply_coords", lang),
                 key=f"{key_prefix}_apply_coords",
@@ -5618,32 +5716,24 @@ def render_tracked_deal_button(
         st.session_state[open_key] = url
 
     if open_url:
-        # Full-width click-forward CTA (Strava / modern deal-app style).
-        open_label = t("open_tracked", lang).strip()
+        # Single teal outbound CTA — no underlined text links, no duplicate secondary.
+        open_label = (label or t("open_tracked", lang)).strip()
         if not open_label.endswith("→"):
             open_label = f"{open_label} →"
         st.markdown(
             f'<a class="deal-cta deal-cta-open" href="{esc(open_url)}" target="_blank" '
-            f'rel="noopener noreferrer">{esc(open_label)}</a>',
-            unsafe_allow_html=True,
-        )
-        st.markdown(
+            f'rel="noopener noreferrer">{esc(open_label)}</a>'
             f'<p class="aff-note">{esc(t("affiliate_note", lang))}</p>',
             unsafe_allow_html=True,
         )
-        # Keep a quieter secondary re-track control under the primary CTA.
-        if st.button(
-            btn_label,
-            key=key,
-            use_container_width=True,
-            type="secondary",
-        ):
-            _record_click()
-            st.rerun()
         return
 
+    # First tap logs the click, then reveals the teal outbound button on rerun.
+    tap_label = btn_label.strip()
+    if not tap_label.endswith("→"):
+        tap_label = f"{tap_label} →"
     btn_kind = "secondary" if button_type == "secondary" else "primary"
-    if st.button(btn_label, key=key, use_container_width=True, type=btn_kind):
+    if st.button(tap_label, key=key, use_container_width=True, type=btn_kind):
         _record_click()
         st.rerun()
 
@@ -6418,8 +6508,8 @@ def render_ai_purchase_report(
         f'<div class="ai-report">'
         f'<p class="vm-kicker">{esc(report_kicker)}</p>'
         f"<h3>{esc(t('report_title', lang))}</h3>"
-        f'<p class="ai-verdict">{esc(verdict)}</p>'
-        f'<div class="ai-badge-row">'
+        f'<p class="round-msg">{esc(verdict)}</p>'
+        f'<div class="ai-badge-row" style="margin-top:0.55rem;">'
         f'<span class="ai-badge value">{esc(t("report_badge_value", lang).format(score=badges.value_score))}</span>'
         f'<span class="ai-badge {absorb_cls}">{esc(t("report_badge_absorb", lang).format(label=badges.absorption_label))}</span>'
         f'<span class="ai-badge {customs_cls}">{esc(t("report_badge_customs", lang).format(label=badges.customs_label))}</span>'
@@ -6436,7 +6526,7 @@ def render_ai_purchase_report(
         f'<div class="ai-section">'
         f'<p class="vm-kicker">{esc(smart_kicker)}</p>'
         f"<h4>{esc(t('report_smart_title', lang))}</h4>"
-        f'<p class="ai-muted">{esc(clip_copy(t("report_smart_blurb", lang), max_chars=72))}</p>'
+        f'<p class="round-msg">{esc(clip_copy(t("report_smart_blurb", lang), max_chars=72))}</p>'
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -6485,24 +6575,24 @@ def render_ai_purchase_report(
         dose_rows.append(
             '<div class="dose-row">'
             f'<span class="dose-label">{esc(t("report_who", lang))}</span>'
-            f'<p class="dose-body">{esc(who_body)}</p></div>'
+            f'<p class="dose-body">{esc(clip_copy(who_body, max_chars=64))}</p></div>'
         )
     if dose_body:
         dose_rows.append(
             '<div class="dose-row">'
             f'<span class="dose-label">{esc(t("report_how_to_take", lang))}</span>'
-            f'<p class="dose-body">{esc(dose_body)}</p></div>'
+            f'<p class="dose-body">{esc(clip_copy(dose_body, max_chars=64))}</p></div>'
         )
     if duration_body:
         dose_rows.append(
             '<div class="dose-row">'
             f'<span class="dose-label">{esc(t("report_duration", lang))}</span>'
-            f'<p class="dose-body">{esc(duration_body)}</p></div>'
+            f'<p class="dose-body">{esc(clip_copy(duration_body, max_chars=48))}</p></div>'
         )
     dose_rows.append(
         '<div class="dose-row watch">'
         f'<span class="dose-label">{esc(t("report_caution_title", lang))}</span>'
-        f'<p class="dose-body">{esc(caution)}</p></div>'
+        f'<p class="dose-body">{esc(clip_copy(caution, max_chars=64))}</p></div>'
     )
     dose_kicker = (
         "服用要点" if lang == LANG_ZH else ("복용 요약" if lang == LANG_KO else "Dosage")
@@ -6523,15 +6613,23 @@ def render_ai_purchase_report(
         cat,
         exclude_ids={baseline.product_id},
     )
+    syn_kicker = (
+        "协同搭配" if lang == LANG_ZH else ("시너지" if lang == LANG_KO else "Synergy")
+    )
     st.markdown(
         f'<div class="ai-section">'
+        f'<p class="vm-kicker">{esc(syn_kicker)}</p>'
         f"<h4>{esc(t('report_synergy_title', lang))}</h4>"
-        f"<p>{esc(clip_copy(syn.reason, max_chars=88))}</p>"
+        f'<p class="round-msg">{esc(clip_copy(syn.reason, max_chars=72))}</p>'
         f"</div>",
         unsafe_allow_html=True,
     )
     if syn.deal:
-        st.caption(f"{syn.deal.brand} · {syn.deal.product_name} · A${syn.deal.sale_price:.2f}")
+        st.markdown(
+            f'<p class="round-msg block">{esc(syn.deal.brand)} · '
+            f"{esc(syn.deal.product_name)} · {_aud(syn.deal.sale_price)}</p>",
+            unsafe_allow_html=True,
+        )
         render_tracked_deal_button(
             syn.deal,
             flow_type="synergy",
@@ -6539,7 +6637,10 @@ def render_ai_purchase_report(
             label=t("report_synergy_cta", lang),
         )
     else:
-        st.caption(t("report_synergy_empty", lang))
+        st.markdown(
+            f'<p class="round-msg muted block">{esc(clip_copy(t("report_synergy_empty", lang), max_chars=72))}</p>',
+            unsafe_allow_html=True,
+        )
 
     # --- Duty-free add + basket (single title lives inside the basket panel) ---
     a1, a2 = st.columns([1, 1])
@@ -6854,12 +6955,10 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                 st.rerun()
             unlocked = checkup_is_unlocked()
 
+    # Consent only — Zero-Retention / blurb already shown once in the checkup hero.
     st.markdown(
         f'<div class="checkup-consent-box">'
         f'<p class="vm-kicker">{esc(t("checkup_consent_kicker", lang))}</p>'
-        f'<p class="vm-panel-sub" style="margin:0 0 0.35rem;">'
-        f'{esc(clip_copy(t("checkup_blurb", lang), max_chars=88))}</p>'
-        f'<span class="vm-chip">{esc(t("checkup_zero_line", lang))}</span>'
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -7032,7 +7131,6 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
             kicker=t("checkup_status_label", lang),
             title=result.title(lang),
             body=t("checkup_findings", lang),
-            chips=[t("checkup_zero_line", lang)],
             css_class="checkup-hero",
         ),
         unsafe_allow_html=True,
