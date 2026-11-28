@@ -89,8 +89,10 @@ _gps_detect_component = components.declare_component(
     "vm_gps_detect",
     path=str(_GPS_COMPONENT_DIR),
 )
-load_dotenv(_ENV_FILE, override=True)
-load_vision_env(env_path=_ENV_FILE)
+# Local .env is optional — Railway/production injects env vars directly.
+if _ENV_FILE.is_file():
+    load_dotenv(_ENV_FILE, override=True)
+load_vision_env(env_path=_ENV_FILE if _ENV_FILE.is_file() else None)
 init_db(DB_PATH)
 
 # Ingredient → Ritual/Aesop-inspired bottle palette (body, accent, label, ink).

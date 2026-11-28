@@ -7,19 +7,37 @@ Smart supplement guide for Australia: match symptoms to nutrients, compare Chemi
 ```bash
 cd vitamatch-week1
 python3 -m pip install -r requirements.txt
-streamlit run app.py --server.port 3847
+streamlit run app.py --server.port 3847 --server.address 127.0.0.1
 ```
 
 Open the URL Streamlit prints (default `http://localhost:3847`).
+
+## Railway
+
+Root directory: `vitamatch-week1`. Start command (also in `Procfile`):
+
+```bash
+streamlit run app.py --server.port $PORT --server.address 0.0.0.0 --server.headless true
+```
+
+Optional env vars (app keeps running if unset — Vision falls back to samples / demos):
+
+| Variable | Purpose |
+| --- | --- |
+| `GEMINI_API_KEY` or `GOOGLE_API_KEY` | Bottle + checkup Vision (Flash models) |
+| `OPENAI_API_KEY` | Optional Vision fallback |
+| `VITAMATCH_PUBLIC_URL` / `PUBLIC_APP_URL` | Share-card deep link |
+| `AFFILIATE_TAG` | Affiliate query tag |
 
 ## Modes
 
 - **Symptoms Guide** — pick concerns → nutrient plan → Best Price deals + AI purchase report
 - **Scan Bottle** — photo / sample bottle → matched catalog deals
+- **Scan Checkup** — inside the A$7.99 Pass section (free samples without Unlock)
 
 UI languages: English, 简体中文, 한국어.
 
 ## Notes
 
-- Deal data comes from the local SQLite catalog (`normalize_products.py` / scrapers). Without it, the guide still runs but deals show empty-state copy.
-- Optional Vision features read `GEMINI_API_KEY` when set; sample scans work without a key.
+- Deal data comes from the local SQLite catalog (`vitamatch.db`). Without it, the guide still runs but deals show empty-state copy.
+- Optional Vision features read `GEMINI_API_KEY` when set; sample scans and checkup samples work without a key.

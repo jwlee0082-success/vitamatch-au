@@ -1,7 +1,9 @@
-playwright>=1.40.0
-playwright-stealth>=2.0.0
+# Streamlit runtime (Railway / local app)
+streamlit>=1.32.0
 python-dotenv>=1.0.0
 openai>=1.40.0
-streamlit>=1.32.0
-pandas>=2.0.0
 Pillow>=10.0.0
+
+# Catalog scrapers only (not required to serve the Streamlit app)
+playwright>=1.40.0
+playwright-stealth>=2.0.0
