@@ -42,10 +42,18 @@ from i18n import (
     t,
 )
 from purchase_report import (
+    DEST_AU,
+    DEST_CN,
+    DEST_KR,
+    DESTINATIONS,
+    basket_aud_total,
+    basket_savings_aud,
     build_score_badges,
     build_share_card_text,
     build_verdict,
     caution_text,
+    cn_customs_gauge,
+    default_destination_for_lang,
     duty_free_totals,
     find_smart_saves,
     peer_unit_prices,
@@ -1263,16 +1271,44 @@ st.markdown(
   .duty-bar-wrap {
     background: #F3F4F6;
     border-radius: 999px;
-    height: 10px;
+    height: 8px;
     overflow: hidden;
-    margin: 0.4rem 0 0.55rem;
+    margin: 0.35rem 0 0.35rem;
   }
   .duty-bar {
     height: 100%;
-    background: linear-gradient(90deg, #0F766E, #F59E0B);
+    background: linear-gradient(90deg, #0F766E, #14B8A6);
     border-radius: 999px;
   }
   .duty-bar.over { background: linear-gradient(90deg, #DC2626, #F97316); }
+  .duty-dest-row {
+    display: flex;
+    gap: 0.35rem;
+    margin: 0 0 0.55rem;
+  }
+  .duty-caption {
+    margin: 0.15rem 0 0.35rem;
+    font-size: 0.75rem;
+    line-height: 1.35;
+    color: #64748B;
+    word-break: keep-all;
+  }
+  .duty-meter-line {
+    margin: 0 0 0.2rem;
+    color: #0F172A;
+    font-size: 0.92rem;
+    font-weight: 750;
+    letter-spacing: -0.01em;
+  }
+  /* Compact destination chips under the basket title */
+  div[data-testid="stHorizontalBlock"]:has(.duty-dest-marker) button {
+    border-radius: 10px !important;
+    min-height: 2.1rem !important;
+    font-size: 0.78rem !important;
+    font-weight: 750 !important;
+    padding-top: 0.35rem !important;
+    padding-bottom: 0.35rem !important;
+  }
   .share-card-box {
     background: #FFFFFF;
     border: 1.5px solid #5EEAD4;
@@ -1290,12 +1326,12 @@ st.markdown(
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.55rem 1rem;
-    margin: 0.35rem 0 0.85rem;
-    padding: 0.65rem 0.85rem;
+    gap: 0.4rem 0.75rem;
+    margin: 0.2rem 0 0.55rem;
+    padding: 0.45rem 0.7rem;
     background: #ECFDF5;
     border: 1px solid #6EE7B7;
-    border-radius: 14px;
+    border-radius: 12px;
   }
   .funnel-strip .funnel-meter {
     font-family: 'Plus Jakarta Sans', sans-serif;
@@ -2615,6 +2651,8 @@ def init_state() -> None:
         "coord_lat": 0.0,
         "coord_lng": 0.0,
         "duty_free_basket": [],
+        "customs_destination": default_destination_for_lang(DEFAULT_LANG),
+        "customs_destination_manual": False,
         "funnel_events": [],
         "funnel_counts": {},
         "share_card_ready": False,
@@ -2790,11 +2828,32 @@ def set_lang(lang: str) -> None:
     if lang == st.session_state.get("lang"):
         return
     st.session_state.lang = lang
+    # Keep destination in sync with language unless the shopper overrode it.
+    if not st.session_state.get("customs_destination_manual"):
+        st.session_state.customs_destination = default_destination_for_lang(lang)
     # Re-run typewriter in the new language.
     # Do not write lang_seg here — the segmented_control widget owns that key
     # after it is instantiated; it already holds the selected value.
     typed = set(st.session_state.get("typed_keys") or [])
     st.session_state.typed_keys = {k for k in typed if not str(k).startswith("step")}
+
+
+def current_destination() -> str:
+    dest = str(st.session_state.get("customs_destination") or "").upper()
+    if dest in DESTINATIONS:
+        return dest
+    dest = default_destination_for_lang(current_lang())
+    st.session_state.customs_destination = dest
+    return dest
+
+
+def set_destination(dest: str, *, manual: bool = True) -> None:
+    code = str(dest or "").upper()
+    if code not in DESTINATIONS:
+        return
+    st.session_state.customs_destination = code
+    if manual:
+        st.session_state.customs_destination_manual = True
 
 
 def db_ready() -> bool:
@@ -4511,9 +4570,15 @@ def _duty_free_basket() -> list[dict[str, Any]]:
 def _add_to_duty_free_basket(row: Recommendation, *, qty: int = 1) -> None:
     basket = _duty_free_basket()
     add_qty = max(1, qty)
+    sale = float(row.sale_price or 0.0)
+    regular = float(row.regular_price) if row.regular_price is not None else None
     for item in basket:
         if item.get("product_id") == row.product_id:
             item["qty"] = int(item.get("qty") or 0) + add_qty
+            # Refresh prices so CN/AU gauges stay accurate.
+            item["sale_price"] = sale
+            if regular is not None:
+                item["regular_price"] = regular
             break
     else:
         basket.append(
@@ -4522,6 +4587,8 @@ def _add_to_duty_free_basket(row: Recommendation, *, qty: int = 1) -> None:
                 "brand": row.brand,
                 "product_name": row.product_name,
                 "qty": add_qty,
+                "sale_price": sale,
+                "regular_price": regular,
             }
         )
     used, _left = duty_free_totals(basket)
@@ -4531,62 +4598,168 @@ def _add_to_duty_free_basket(row: Recommendation, *, qty: int = 1) -> None:
         product_name=row.product_name,
         qty=add_qty,
         basket_total=used,
+        destination=current_destination(),
+        basket_aud=basket_aud_total(basket),
     )
 
 
-def render_funnel_strip() -> None:
-    """Compact top/bottom summary: duty-free N/6 + soft funnel counts."""
-    lang = current_lang()
-    basket = _duty_free_basket()
+def _basket_strip_label(lang: str, dest: str, basket: list[dict[str, Any]]) -> str:
+    if dest == DEST_CN:
+        gauge = cn_customs_gauge(basket)
+        return t("report_duty_strip_cn", lang).format(
+            used_rmb=gauge["used_rmb"],
+            limit_rmb=gauge["limit_rmb"],
+        )
+    if dest == DEST_AU:
+        return t("report_duty_strip_au", lang).format(
+            total=basket_aud_total(basket),
+            saved=basket_savings_aud(basket),
+        )
     used, left = duty_free_totals(basket)
+    return t("report_duty_strip_kr", lang).format(used=used, left=left)
+
+
+def render_funnel_strip() -> None:
+    """Compact destination-aware basket meter — hidden on the first Symptoms screen."""
+    lang = current_lang()
+    nav_root = st.session_state.get("nav_root") or "symptoms"
+    step = int(st.session_state.get("flow_step") or 1)
+    # Keep the Cal AI hero / symptom cards unobstructed.
+    if nav_root == "symptoms" and step <= 1:
+        return
+
+    basket = _duty_free_basket()
+    dest = current_destination()
+    used, _left = duty_free_totals(basket)
     counts = st.session_state.get("funnel_counts") or {}
     clicks = int(counts.get("affiliate_click") or 0)
     shares = int(counts.get("share_card_generate") or 0)
     if used <= 0 and clicks <= 0 and shares <= 0 and not st.session_state.get("pass_interest"):
         return
-    bits = [t("report_duty_strip", lang).format(used=used, left=left)]
+    bits = [_basket_strip_label(lang, dest, basket)]
     if clicks:
         bits.append(f"Clicks {clicks}")
     if shares:
         bits.append(f"Shares {shares}")
+    title_key = {
+        DEST_KR: "report_duty_title_kr",
+        DEST_CN: "report_duty_title_cn",
+        DEST_AU: "report_duty_title_au",
+    }.get(dest, "report_duty_title")
     st.markdown(
         f'<div class="funnel-strip">'
         f'<span class="funnel-meter">{esc(" · ".join(bits))}</span>'
-        f'<span class="funnel-hint">{esc(t("report_duty_title", lang))}</span>'
+        f'<span class="funnel-hint">{esc(t(title_key, lang))}</span>'
         f"</div>",
         unsafe_allow_html=True,
     )
+
+
+def _render_destination_switcher(*, key_prefix: str) -> None:
+    lang = current_lang()
+    dest = current_destination()
+    st.markdown(
+        f'<div class="duty-dest-marker"></div>'
+        f'<p class="duty-caption" style="margin-bottom:0.25rem;">{esc(t("report_duty_dest_label", lang))}</p>',
+        unsafe_allow_html=True,
+    )
+    c1, c2, c3 = st.columns(3, gap="small")
+    options = (
+        (DEST_KR, "report_duty_dest_kr", c1),
+        (DEST_CN, "report_duty_dest_cn", c2),
+        (DEST_AU, "report_duty_dest_au", c3),
+    )
+    for code, label_key, col in options:
+        with col:
+            if st.button(
+                t(label_key, lang),
+                key=f"{key_prefix}_dest_{code}",
+                type="primary" if dest == code else "secondary",
+                use_container_width=True,
+            ):
+                set_destination(code, manual=True)
+                log_funnel_event("customs_destination_set", destination=code)
+                st.rerun()
 
 
 def render_duty_free_basket_panel(*, key_prefix: str = "duty") -> None:
-    """Interactive 6-bottle Korea duty-free guide with progress + removable lines."""
+    """Destination-aware customs / shopping basket (KR bottles · CN ¥ · AU total)."""
     lang = current_lang()
+    dest = current_destination()
     basket = _duty_free_basket()
-    used, left = duty_free_totals(basket)
-    pct = min(100, int(round(100 * min(used, 6) / 6))) if used else 0
-    over = used > 6
-    bar_cls = "duty-bar over" if over else "duty-bar"
+    title_key = {
+        DEST_KR: "report_duty_title_kr",
+        DEST_CN: "report_duty_title_cn",
+        DEST_AU: "report_duty_title_au",
+    }.get(dest, "report_duty_title")
+
     st.markdown(
         f'<div class="duty-panel">'
-        f"<h4 style='margin:0 0 0.35rem;font-family:var(--font-display),Plus Jakarta Sans,sans-serif;"
-        f"font-size:1rem;font-weight:800;color:#0F766E;'>"
-        f"{esc(t('report_duty_title', lang))}</h4>"
-        f"<p style='margin:0 0 0.4rem;color:#374151;font-size:0.9rem;'>"
-        f"{esc(t('report_duty_progress', lang).format(used=used, left=left))}</p>"
-        f'<div class="duty-bar-wrap"><div class="{bar_cls}" style="width:{pct}%;"></div></div>'
+        f"<h4 style='margin:0 0 0.25rem;font-family:var(--font-display),Plus Jakarta Sans,sans-serif;"
+        f"font-size:0.98rem;font-weight:800;color:#0F766E;'>"
+        f"{esc(t(title_key, lang))}</h4>"
         f"</div>",
         unsafe_allow_html=True,
     )
-    if over:
-        st.warning(t("report_duty_over", lang))
+    _render_destination_switcher(key_prefix=key_prefix)
+
+    meter_html = ""
+    over = False
+    over_msg = ""
+    caption = ""
+    if dest == DEST_CN:
+        gauge = cn_customs_gauge(basket)
+        pct = gauge["pct"] if basket else 0
+        over = bool(gauge["over"])
+        bar_cls = "duty-bar over" if over else "duty-bar"
+        meter_html = (
+            f'<p class="duty-meter-line">'
+            f'{esc(t("report_duty_progress_cn", lang).format(**gauge))}</p>'
+            f'<div class="duty-bar-wrap"><div class="{bar_cls}" style="width:{pct}%;"></div></div>'
+            f'<p class="duty-caption">{esc(t("report_duty_caption_cn", lang))}</p>'
+        )
+        over_msg = t("report_duty_over_cn", lang)
+    elif dest == DEST_AU:
+        total = basket_aud_total(basket)
+        saved = basket_savings_aud(basket)
+        meter_html = (
+            f'<p class="duty-meter-line">'
+            f'{esc(t("report_duty_progress_au", lang).format(total=total, saved=saved))}</p>'
+            f'<p class="duty-caption">{esc(t("report_duty_caption_au", lang))}</p>'
+        )
+    else:
+        used, left = duty_free_totals(basket)
+        pct = min(100, int(round(100 * min(used, 6) / 6))) if used else 0
+        over = used > 6
+        bar_cls = "duty-bar over" if over else "duty-bar"
+        meter_html = (
+            f'<p class="duty-meter-line">'
+            f'{esc(t("report_duty_progress_kr", lang).format(used=used, left=left))}</p>'
+            f'<div class="duty-bar-wrap"><div class="{bar_cls}" style="width:{pct}%;"></div></div>'
+            f'<p class="duty-caption">{esc(t("report_duty_caption_kr", lang))}</p>'
+        )
+        over_msg = t("report_duty_over", lang)
+
+    st.markdown(meter_html, unsafe_allow_html=True)
+    st.caption(t("report_duty_disclaimer", lang))
+    if over and over_msg:
+        st.warning(over_msg)
     if not basket:
         st.caption(t("report_duty_empty", lang))
         return
     st.caption(t("report_duty_items", lang))
     for idx, item in enumerate(list(basket)):
+        qty = int(item.get("qty") or 1)
+        sale = item.get("sale_price")
+        price_bit = ""
+        try:
+            if sale is not None:
+                price_bit = f" · A${float(sale):.2f}"
+        except (TypeError, ValueError):
+            price_bit = ""
         label = (
             f"{item.get('brand', '')} · {item.get('product_name', '')} "
-            f"×{int(item.get('qty') or 1)}"
+            f"×{qty}{price_bit}"
         )
         c1, c2 = st.columns([4, 1])
         with c1:
@@ -4605,6 +4778,7 @@ def render_duty_free_basket_panel(*, key_prefix: str = "duty") -> None:
                     "duty_free_remove",
                     product_id=removed.get("product_id") or "",
                     qty=removed.get("qty") or 1,
+                    destination=current_destination(),
                 )
                 st.rerun()
 
@@ -5572,7 +5746,12 @@ def render_scan_result(scan) -> None:
             st.caption(pick)
 
     gift_body = guide["gift"]
-    tip = t("scan_gift_customs_tip", lang)
+    tip_key = {
+        DEST_KR: "scan_gift_customs_tip_kr",
+        DEST_CN: "scan_gift_customs_tip_cn",
+        DEST_AU: "scan_gift_customs_tip_au",
+    }.get(current_destination(), "scan_gift_customs_tip")
+    tip = t(tip_key, lang)
     if tip and tip not in gift_body:
         gift_body = f"{gift_body} {tip}"
 

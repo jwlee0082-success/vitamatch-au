@@ -21,13 +21,24 @@ from recommend import (
 
 # Public API imported by app.py — keep in sync with `from purchase_report import …`.
 __all__ = (
+    "DEST_AU",
+    "DEST_CN",
+    "DEST_KR",
+    "DESTINATIONS",
     "ScoreBadges",
     "SmartSaveRow",
     "SynergyPick",
+    "aud_to_cny_rate",
+    "basket_aud_total",
+    "basket_bottle_count",
+    "basket_savings_aud",
     "build_score_badges",
     "build_share_card_text",
     "build_verdict",
     "caution_text",
+    "cn_luggage_limit_rmb",
+    "cn_customs_gauge",
+    "default_destination_for_lang",
     "duty_free_totals",
     "find_smart_saves",
     "peer_unit_prices",
@@ -35,6 +46,16 @@ __all__ = (
     "synergy_for",
     "whatsapp_share_url",
 )
+
+# Destination customs guides (soft consumer UX — not legal advice).
+DEST_KR = "KR"
+DEST_CN = "CN"
+DEST_AU = "AU"
+DESTINATIONS = (DEST_KR, DEST_CN, DEST_AU)
+KR_BOTTLE_LIMIT = 6
+CN_LUGGAGE_LIMIT_RMB = 5000.0
+CN_PARCEL_LIMIT_RMB = 2000.0
+DEFAULT_AUD_TO_CNY = 4.70
 
 # ---------------------------------------------------------------------------
 # Ingredient form → absorption grade
@@ -724,16 +745,118 @@ def whatsapp_share_url(text: str) -> str:
     return f"https://wa.me/?text={quote(text or '', safe='')}"
 
 
-def duty_free_totals(basket: list[dict[str, Any]]) -> tuple[int, int]:
-    """Return (used bottles, remaining). Cap display at 6."""
+def default_destination_for_lang(lang: str) -> str:
+    """Language → destination: ko→KR, zh→CN, en→AU."""
+    if lang == LANG_KO:
+        return DEST_KR
+    if lang == LANG_ZH:
+        return DEST_CN
+    return DEST_AU
+
+
+def aud_to_cny_rate() -> float:
+    """AUD→CNY reference rate for CN luggage gauge (env override)."""
+    raw = (os.getenv("AUD_TO_CNY") or "").strip()
+    if raw:
+        try:
+            rate = float(raw)
+            if rate > 0:
+                return rate
+        except ValueError:
+            pass
+    return DEFAULT_AUD_TO_CNY
+
+
+def cn_luggage_limit_rmb() -> float:
+    return CN_LUGGAGE_LIMIT_RMB
+
+
+def basket_bottle_count(basket: list[dict[str, Any]] | None) -> int:
     used = 0
     for item in basket or []:
         try:
             used += max(0, int(item.get("qty") or 1))
         except (TypeError, ValueError):
             used += 1
-    remaining = max(0, 6 - used)
+    return used
+
+
+def duty_free_totals(basket: list[dict[str, Any]]) -> tuple[int, int]:
+    """KR guide: (used bottles, remaining vs 6-bottle soft cap)."""
+    used = basket_bottle_count(basket)
+    remaining = max(0, KR_BOTTLE_LIMIT - used)
     return used, remaining
+
+
+def _item_sale_aud(item: dict[str, Any]) -> float:
+    try:
+        return max(0.0, float(item.get("sale_price") or 0.0))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _item_regular_aud(item: dict[str, Any]) -> float | None:
+    raw = item.get("regular_price")
+    if raw is None:
+        return None
+    try:
+        val = float(raw)
+    except (TypeError, ValueError):
+        return None
+    return val if val > 0 else None
+
+
+def basket_aud_total(basket: list[dict[str, Any]] | None) -> float:
+    total = 0.0
+    for item in basket or []:
+        qty = 1
+        try:
+            qty = max(0, int(item.get("qty") or 1))
+        except (TypeError, ValueError):
+            qty = 1
+        total += _item_sale_aud(item) * qty
+    return round(total, 2)
+
+
+def basket_savings_aud(basket: list[dict[str, Any]] | None) -> float:
+    """Sum of (regular − sale) × qty when regular is higher (lowest-price save)."""
+    saved = 0.0
+    for item in basket or []:
+        sale = _item_sale_aud(item)
+        regular = _item_regular_aud(item)
+        if regular is None or regular <= sale:
+            continue
+        try:
+            qty = max(0, int(item.get("qty") or 1))
+        except (TypeError, ValueError):
+            qty = 1
+        saved += (regular - sale) * qty
+    return round(saved, 2)
+
+
+def cn_customs_gauge(
+    basket: list[dict[str, Any]] | None,
+    *,
+    rate: float | None = None,
+) -> dict[str, Any]:
+    """China personal-luggage ¥5,000 guide with AUD twin display."""
+    fx = rate if rate and rate > 0 else aud_to_cny_rate()
+    used_aud = basket_aud_total(basket)
+    used_rmb = round(used_aud * fx, 0)
+    limit_rmb = CN_LUGGAGE_LIMIT_RMB
+    limit_aud = round(limit_rmb / fx, 2) if fx else 0.0
+    pct = min(100, int(round(100 * used_rmb / limit_rmb))) if limit_rmb else 0
+    return {
+        "used_aud": used_aud,
+        "used_rmb": used_rmb,
+        "limit_rmb": limit_rmb,
+        "limit_aud": limit_aud,
+        "parcel_limit_rmb": CN_PARCEL_LIMIT_RMB,
+        "rate": fx,
+        "pct": pct,
+        "over": used_rmb > limit_rmb,
+        "left_rmb": max(0.0, limit_rmb - used_rmb),
+    }
 
 
 def infer_total_count_from_scan_or_rec(

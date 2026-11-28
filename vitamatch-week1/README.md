@@ -37,6 +37,18 @@ Optional env vars (app keeps running if unset — Vision falls back to samples /
 
 UI languages: English, 简体中文, 한국어.
 
+## Destination customs basket (KR / CN / AU)
+
+Language sets the default destination (`ko→KR`, `zh→CN`, `en→AU`); the basket panel has a one-tap KR / CN / AU switch.
+
+| Destination | Meter |
+| --- | --- |
+| **KR** | Soft **6-bottle** counter + short US$800 carry / US$150 parcel caption |
+| **CN** | **¥5,000** personal-luggage gauge (AUD twin) + ¥2,000 parcel / commercial-bulk caption |
+| **AU** | Basket **total AUD** + lowest-price **savings** only (no outbound bottle cap) |
+
+Optional env: `AUD_TO_CNY` (default `4.70`) for the CN RMB twin display.
+
 ## Bottle photo compress (Vivino-style)
 
 - **Client:** camera/gallery picks go through a label guide frame; the browser resizes to a max long edge of **1400px** and JPEG quality **≈0.78** before Streamlit sees the bytes (progress shown in the capture UI).
