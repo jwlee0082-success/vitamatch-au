@@ -382,46 +382,57 @@ UI: dict[str, dict[str, str]] = {
                       'supplements, especially if you are pregnant, taking medication, or managing '
                       'a condition.',
                 'ko': '의료 조언이 아닙니다. 특히 임신·복약·만성질환이 있다면 보충 전에 전문의와 상담하세요.'},
- 'privacy_summary': {'zh': '无需登录 · '
-                           '不收集个人身份信息。仅作信息参考与比价/门店导航，不构成医疗建议；服用前请核对标签并咨询专业人士。部分链接为联盟推广链接，不额外增加购买价格。',
-                     'en': 'No account required · No personal data collected. For general '
-                           'information and price/store comparison only—not medical advice. Check '
-                           'labels and consult a healthcare professional. Affiliate links may earn '
-                           'a commission at no extra cost to you.',
-                     'ko': '로그인 불필요 · 개인 식별 정보 미수집. 일반 정보와 가격/매장 비교용이며 의료 조언이 아닙니다. 복용 전 라벨을 확인하고 '
-                           '전문가와 상담하세요. 일부 링크는 제휴 링크이며 추가 비용은 없습니다.'},
+ 'privacy_summary': {
+     'zh': '一般营养与比价信息 · 非医疗建议 · 部分链接可能产生联盟佣金 · 无需登录。',
+     'en': 'General nutrition & price info · Not medical advice · Affiliate commissions possible · No account needed.',
+     'ko': '일반 영양·가격 정보 · 의료 조언 아님 · 제휴 수수료 가능 · 계정 불필요.',
+ },
  'privacy_expander_title': {'zh': '隐私与免责声明', 'en': 'Privacy & Disclaimer', 'ko': '개인정보 및 면책 고지'},
- 'privacy_anon_title': {'zh': '匿名会话（Anonymous Session）',
-                        'en': 'Anonymous Session',
-                        'ko': '익명 세션 (Anonymous Session)'},
- 'privacy_anon_body': {'zh': '本应用无需登录。我们仅生成随机 UUID '
-                             '会话标识（session_id），用于限制扫描次数与记录联盟点击，不收集姓名、邮箱、账号或其他可识别个人身份的信息。',
-                       'en': 'No login is required. We only create a random UUID session_id to '
-                             'enforce scan limits and log affiliate clicks—never your name, email, '
-                             'account, or other personally identifiable information.',
-                       'ko': '로그인이 필요 없습니다. 스캔 한도와 제휴 클릭 기록용으로 무작위 UUID session_id만 만들며, 이름·이메일·계정 '
-                             '등 개인 식별 정보는 수집하지 않습니다.'},
- 'privacy_health_title': {'zh': '健康信息免责（Health Disclaimer）',
-                          'en': 'Health Disclaimer',
-                          'ko': '건강 정보 면책 (Health Disclaimer)'},
- 'privacy_health_body': {'zh': '内容仅供一般信息与比价/门店导航参考，不构成诊断、处方或医疗建议。服用任何保健品前请核对标签，并咨询合格医疗专业人士，尤其是在怀孕、服药或有慢性病时。',
-                         'en': 'Content is for general information and price/store comparison '
-                               'only—not diagnosis, prescription, or medical advice. Check labels '
-                               'and consult a qualified healthcare professional before use, '
-                               'especially if pregnant, on medication, or managing a condition.',
-                         'ko': '내용은 일반 정보와 가격/매장 비교용이며 진단·처방·의료 조언이 아닙니다. 복용 전 라벨을 확인하고, '
-                               '임신·복약·만성질환 시 전문의와 상담하세요.'},
- 'privacy_affiliate_title': {'zh': '联盟链接说明（Affiliate Disclosure）',
-                             'en': 'Affiliate Disclosure',
-                             'ko': '제휴 링크 고지 (Affiliate Disclosure)'},
- 'privacy_affiliate_body': {'zh': '部分“查看优惠 / '
-                                  '购买”链接为联盟推广链接。您点击后我们可能获得佣金，不会额外增加您的购买价格。价格以零售商页面最终显示为准。',
-                            'en': 'Some View Deal / buy links are affiliate partner links. We may '
-                                  'earn a commission if you click through, at no extra cost to '
-                                  'you. Final prices are always those shown on the retailer’s '
-                                  'page.',
-                            'ko': '일부 「딜 보기 / 구매」 링크는 제휴 파트너 링크입니다. 클릭 시 수수료가 발생할 수 있으나 구매 가격은 '
-                                  '추가되지 않습니다. 최종 가격은 판매처 페이지 표시가 기준입니다.'},
+ 'privacy_footer_kicker': {'zh': '重要说明', 'en': 'Important notices', 'ko': '중요 안내'},
+ 'privacy_health_title': {'zh': '健康信息免责', 'en': 'Health disclaimer', 'ko': '건강 정보 면책'},
+ 'privacy_health_body': {
+     'zh': '一般营养与价格比较信息，不构成诊断或处方。服用前请核对标签，并咨询合格专业人士。',
+     'en': 'General nutrition and price-comparison info — not a diagnosis or prescription. Check labels and speak with a qualified professional before use.',
+     'ko': '일반 영양·가격 비교 정보이며 진단·처방이 아닙니다. 복용 전 라벨을 확인하고 전문가와 상담하세요.',
+ },
+ 'privacy_affiliate_title': {'zh': '联盟链接说明', 'en': 'Affiliate disclosure', 'ko': '제휴 링크 고지'},
+ 'privacy_affiliate_body': {
+     'zh': '部分优惠链接为联盟推广。点击或购买时我们可能获得佣金，不会额外增加您的费用。',
+     'en': 'Some deal links are affiliate partners. We may earn a commission if you click or buy — at no extra cost to you.',
+     'ko': '일부 딜 링크는 제휴 링크입니다. 클릭·구매 시 수수료가 발생할 수 있으나 추가 비용은 없습니다.',
+ },
+ 'privacy_anon_title': {'zh': '隐私与账户', 'en': 'Privacy & account', 'ko': '개인정보·계정'},
+ 'privacy_anon_body': {
+     'zh': '无需注册。仅使用匿名会话标识；详见隐私政策与使用条款，并可通过下方联系方式查询 ABN。',
+     'en': 'No account required. We use an anonymous session id only — see Privacy Policy, Terms of Use, and ABN / contact below.',
+     'ko': '계정 없이 이용합니다. 익명 세션만 사용하며, 아래 개인정보처리방침·이용약관·ABN/문의로 확인할 수 있습니다.',
+ },
+ 'privacy_policy_title': {'zh': '隐私政策', 'en': 'Privacy Policy', 'ko': '개인정보처리방침'},
+ 'privacy_policy_body': {
+     'zh': '我们不要求登录，也不收集姓名、邮箱或账号。随机 session_id 仅用于扫描次数限制与联盟点击记录。内容托管于澳洲面向用户的服务；如有隐私问题请邮件联系。',
+     'en': 'We do not require login and do not collect name, email, or account details. A random session_id is used only for scan limits and affiliate click logs. This service is operated for users in Australia. Contact us for privacy questions.',
+     'ko': '로그인·이름·이메일·계정 정보를 수집하지 않습니다. 무작위 session_id는 스캔 한도와 제휴 클릭 기록에만 씁니다. 호주 이용자를 위한 서비스이며, 문의는 이메일로 주세요.',
+ },
+ 'privacy_terms_title': {'zh': '使用条款', 'en': 'Terms of Use', 'ko': '이용약관'},
+ 'privacy_terms_body': {
+     'zh': 'VitaMatch AU 提供一般信息与零售比价导航。价格以零售商页面为准；我们不对第三方网站内容或交易负责。继续使用即表示您理解本站不提供医疗服务。',
+     'en': 'VitaMatch AU provides general information and retail price comparison. Retailer pages control final prices; we are not responsible for third-party sites or purchases. By continuing you acknowledge this is not a medical service.',
+     'ko': 'VitaMatch AU는 일반 정보와 소매 가격 비교를 제공합니다. 최종 가격은 판매처 페이지 기준이며, 제3자 사이트·거래에 책임지지 않습니다. 이용 시 의료 서비스가 아님을 이해한 것으로 봅니다.',
+ },
+ 'privacy_link_policy': {'zh': '隐私政策', 'en': 'Privacy Policy', 'ko': '개인정보처리방침'},
+ 'privacy_link_terms': {'zh': '使用条款', 'en': 'Terms of Use', 'ko': '이용약관'},
+ 'privacy_link_contact': {'zh': '联系我们', 'en': 'Contact', 'ko': '문의'},
+ 'privacy_abn_label': {'zh': '澳洲商业号码 ABN', 'en': 'Australian Business Number (ABN)', 'ko': '호주 사업자번호 (ABN)'},
+ 'privacy_abn_pending': {
+     'zh': 'ABN 详情请通过邮件查询',
+     'en': 'ABN details on request via email',
+     'ko': 'ABN은 이메일로 안내합니다',
+ },
+ 'privacy_contact_hint': {
+     'zh': '澳洲运营 · 邮件咨询',
+     'en': 'Operated in Australia · Email us',
+     'ko': '호주 운영 · 이메일 문의',
+ },
  'scan_title': {'zh': '扫描瓶身', 'en': 'Scan bottle', 'ko': '병 스캔'},
  'scan_blurb': {
      'zh': '拍照或上传瓶身，匹配澳洲最低价。',
