@@ -1,9 +1,11 @@
 """AI purchase-decision report helpers for scan + recommend flows (en / zh / ko)."""
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import parse_qsl, quote, urlencode, urlparse, urlunparse
 
 from i18n import LANG_EN, LANG_KO, LANG_ZH
 from recommend import (
@@ -500,6 +502,32 @@ def peer_unit_prices(
     return units
 
 
+def resolve_share_app_url(lang: str, *, public_url: str | None = None) -> tuple[str, bool]:
+    """Return (url_or_note, has_public_url) with ?lang= for the current UI language."""
+    raw = (public_url or "").strip() or (
+        os.getenv("VITAMATCH_PUBLIC_URL")
+        or os.getenv("PUBLIC_APP_URL")
+        or os.getenv("STREAMLIT_APP_URL")
+        or ""
+    ).strip()
+    code = (lang or "en").strip().lower()
+    if code not in {"en", "zh", "ko"}:
+        code = "en"
+    if raw:
+        if raw.startswith("//"):
+            raw = "https:" + raw
+        parts = urlparse(raw)
+        q = dict(parse_qsl(parts.query, keep_blank_values=True))
+        q["lang"] = code
+        url = urlunparse(parts._replace(query=urlencode(q)))
+        return url, True
+    if code == "zh":
+        return "在 VitaMatch AU 查看详情（语言：zh）· 打开应用后选 简体中文", False
+    if code == "ko":
+        return "VitaMatch AU에서 자세히 보기 (언어: ko) · 앱에서 한국어 선택", False
+    return "Open VitaMatch AU for details (lang=en)", False
+
+
 def build_share_card_text(
     *,
     brand: str,
@@ -510,8 +538,11 @@ def build_share_card_text(
     duration: str,
     lang: str,
     benefit: str = "",
+    app_url: str = "",
+    has_public_url: bool = False,
 ) -> str:
     benefit_line = (benefit or "").strip()
+    link_line = (app_url or "").strip()
     if lang == LANG_ZH:
         lines = [
             "【VitaMatch 复药提醒卡】",
@@ -526,9 +557,15 @@ def build_share_card_text(
                 f"一瓶可吃：{duration}" if duration else "一瓶可吃：见瓶身说明",
                 f"注意：{caution}",
                 "Scanned by VitaMatch AU",
-                "— 家人/朋友备忘（非医疗诊断）",
             ]
         )
+        if link_line:
+            lines.append(
+                f"应用链接：{link_line}"
+                if has_public_url
+                else f"应用：{link_line}"
+            )
+        lines.append("— 家人/朋友备忘（非医疗诊断）")
         return "\n".join(lines)
     if lang == LANG_KO:
         lines = [
@@ -544,9 +581,13 @@ def build_share_card_text(
                 f"한 병: {duration}" if duration else "한 병: 병 라벨 기준",
                 f"주의: {caution}",
                 "Scanned by VitaMatch AU",
-                "— 가족·지인 전달용 메모 (의료 진단 아님)",
             ]
         )
+        if link_line:
+            lines.append(
+                f"앱 링크: {link_line}" if has_public_url else f"앱: {link_line}"
+            )
+        lines.append("— 가족·지인 전달용 메모 (의료 진단 아님)")
         return "\n".join(lines)
     lines = [
         "[VitaMatch Family Dosage Card]",
@@ -561,10 +602,19 @@ def build_share_card_text(
             f"Bottle lasts: {duration}" if duration else "Bottle lasts: see label",
             f"Watch out: {caution}",
             "Scanned by VitaMatch AU",
-            "— A care note for family/friends (not a medical diagnosis)",
         ]
     )
+    if link_line:
+        lines.append(
+            f"App: {link_line}" if has_public_url else f"App note: {link_line}"
+        )
+    lines.append("— A care note for family/friends (not a medical diagnosis)")
     return "\n".join(lines)
+
+
+def whatsapp_share_url(text: str) -> str:
+    """Build https://wa.me/?text=… for prefilled WhatsApp share."""
+    return f"https://wa.me/?text={quote(text or '', safe='')}"
 
 
 def duty_free_totals(basket: list[dict[str, Any]]) -> tuple[int, int]:

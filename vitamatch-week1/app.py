@@ -48,7 +48,9 @@ from purchase_report import (
     duty_free_totals,
     find_smart_saves,
     peer_unit_prices,
+    resolve_share_app_url,
     synergy_for,
+    whatsapp_share_url,
 )
 from recommend import (
     Recommendation,
@@ -1070,6 +1072,14 @@ st.markdown(
     color: #F0FDFA;
   }
   .pass-card li { margin: 0.15rem 0; }
+  .share-actions-hint {
+    margin: 0.55rem 0 0.35rem;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #0F766E;
+  }
   .scan-hero {
     background: #FFFFFF;
     border: 1px solid #E5E7EB;
@@ -3271,38 +3281,67 @@ def render_return_gift_pass(*, key_prefix: str = "pass") -> None:
         st.success(t("pass_thanks", lang))
 
 
-def _clipboard_copy_html(text: str, *, button_label: str) -> str:
-    """Tiny iframe helper: one-click copy without navigating the parent frame."""
+def _clipboard_copy_html(
+    text: str,
+    *,
+    button_label: str,
+    success_message: str = "✓",
+    auto_copy: bool = False,
+    hide_button: bool = False,
+) -> str:
+    """Tiny iframe helper: copy to clipboard without navigating the parent frame."""
     payload = json.dumps(text, ensure_ascii=False)
     label = json.dumps(button_label, ensure_ascii=False)
+    success = json.dumps(success_message, ensure_ascii=False)
+    auto_js = "true" if auto_copy else "false"
+    hide_js = "true" if hide_button else "false"
+    # Kakao JS SDK hook (optional): set KAKAO_JS_KEY and uncomment sendKakao() below.
+    kakao_key = json.dumps((os.getenv("KAKAO_JS_KEY") or "").strip(), ensure_ascii=False)
     return f"""
     <div style="font-family:'Plus Jakarta Sans',sans-serif;width:100%;">
       <button id="vm-copy" type="button" style="
         width:100%;background:#0F766E;color:#fff;border:0;border-radius:10px;
         padding:0.55rem 0.9rem;font-weight:700;cursor:pointer;font-size:0.9rem;
       "></button>
-      <div id="vm-copy-status" style="margin-top:0.35rem;font-size:0.78rem;color:#64748B;min-height:1em;"></div>
+      <div id="vm-copy-status" style="margin-top:0.35rem;font-size:0.8rem;color:#0F766E;
+        min-height:1.2em;line-height:1.4;font-weight:600;"></div>
     </div>
     <script>
     (function() {{
       const TEXT = {payload};
       const LABEL = {label};
+      const SUCCESS = {success};
+      const AUTO = {auto_js};
+      const HIDE = {hide_js};
+      const KAKAO_JS_KEY = {kakao_key};
       const btn = document.getElementById("vm-copy");
       const status = document.getElementById("vm-copy-status");
-      if (!btn) return;
+      if (!btn || !status) return;
       btn.textContent = LABEL;
+      if (HIDE) btn.style.display = "none";
+
+      // Optional Kakao SDK (future): when KAKAO_JS_KEY is set, load SDK and use
+      // Kakao.Share.sendDefault(...). Until then we copy + show paste guidance.
+      // function sendKakao() {{
+      //   if (!KAKAO_JS_KEY) return false;
+      //   if (!window.Kakao) return false;
+      //   if (!Kakao.isInitialized()) Kakao.init(KAKAO_JS_KEY);
+      //   Kakao.Share.sendDefault({{ objectType: "text", text: TEXT, link: {{}} }});
+      //   return true;
+      // }}
+
       function resize() {{
         window.parent.postMessage({{
           isStreamlitMessage: true,
           type: "streamlit:setFrameHeight",
-          height: Math.max(48, document.body.scrollHeight + 4)
+          height: Math.max(HIDE ? 28 : 52, document.body.scrollHeight + 6)
         }}, "*");
       }}
-      resize();
-      btn.addEventListener("click", async () => {{
+      async function copyText() {{
         try {{
           await navigator.clipboard.writeText(TEXT);
-          status.textContent = "✓";
+          status.textContent = SUCCESS;
+          return true;
         }} catch (e) {{
           try {{
             const ta = document.createElement("textarea");
@@ -3311,13 +3350,19 @@ def _clipboard_copy_html(text: str, *, button_label: str) -> str:
             ta.select();
             document.execCommand("copy");
             document.body.removeChild(ta);
-            status.textContent = "✓";
+            status.textContent = SUCCESS;
+            return true;
           }} catch (e2) {{
             status.textContent = String(e2 && e2.message ? e2.message : e2);
+            return false;
           }}
+        }} finally {{
+          resize();
         }}
-        resize();
-      }});
+      }}
+      resize();
+      btn.addEventListener("click", () => {{ copyText(); }});
+      if (AUTO) copyText();
     }})();
     </script>
     """
@@ -3499,7 +3544,8 @@ def render_ai_purchase_report(
             st.rerun()
     render_duty_free_basket_panel(key_prefix=f"{key_prefix}_basket")
 
-    # --- Share / viral dosing card ---
+    # --- Share / viral dosing card (copy + Kakao / WeChat / WhatsApp) ---
+    share_url, has_public = resolve_share_app_url(lang)
     share = build_share_card_text(
         brand=baseline.brand,
         product_name=baseline.product_name,
@@ -3509,7 +3555,11 @@ def render_ai_purchase_report(
         duration=duration_body or "",
         lang=lang,
         benefit=who_body,
+        app_url=share_url,
+        has_public_url=has_public,
     )
+    share_key = f"share_text_{baseline.product_id}"
+    channel_key = f"share_channel_{baseline.product_id}"
     st.markdown(
         f'<div class="ai-section">'
         f"<h4>{esc(t('report_share_title', lang))}</h4>"
@@ -3521,34 +3571,166 @@ def render_ai_purchase_report(
         f"</div>",
         unsafe_allow_html=True,
     )
-    if st.button(
-        t("report_share_copy", lang),
-        key=f"{key_prefix}_share_prep_{baseline.product_id}",
-        use_container_width=True,
-        type="primary",
-    ):
-        st.session_state.share_card_ready = True
-        st.session_state[f"share_text_{baseline.product_id}"] = share
-        log_funnel_event(
-            "share_card_generate",
-            product_id=baseline.product_id,
-            product_name=baseline.product_name,
-            lang=lang,
-        )
-        st.rerun()
-    if st.session_state.get("share_card_ready") or st.session_state.get(
-        f"share_text_{baseline.product_id}"
-    ):
-        ready_text = st.session_state.get(f"share_text_{baseline.product_id}") or share
-        st.info(t("report_share_copied", lang))
-        components.html(
-            _clipboard_copy_html(ready_text, button_label=t("report_share_copy", lang)),
-            height=72,
-        )
+    st.markdown(
+        f'<p class="share-actions-hint">{esc(t("share_actions_label", lang))}</p>',
+        unsafe_allow_html=True,
+    )
+    b_copy, b_kakao, b_wechat, b_wa = st.columns(4, gap="small")
+    with b_copy:
+        if st.button(
+            t("report_share_copy", lang),
+            key=f"{key_prefix}_share_copy_{baseline.product_id}",
+            use_container_width=True,
+            type="primary",
+        ):
+            st.session_state.share_card_ready = True
+            st.session_state[share_key] = share
+            st.session_state[channel_key] = "copy"
+            log_funnel_event(
+                "share_card_generate",
+                product_id=baseline.product_id,
+                product_name=baseline.product_name,
+                lang=lang,
+                channel="copy",
+            )
+            st.rerun()
+    with b_kakao:
+        if st.button(
+            t("share_kakao", lang),
+            key=f"{key_prefix}_share_kakao_{baseline.product_id}",
+            use_container_width=True,
+        ):
+            # Clipboard + paste guidance today; Kakao JS SDK can replace this later
+            # when KAKAO_JS_KEY is configured (see _clipboard_copy_html stub).
+            st.session_state.share_card_ready = True
+            st.session_state[share_key] = share
+            st.session_state[channel_key] = "kakao"
+            log_funnel_event(
+                "share_kakao",
+                product_id=baseline.product_id,
+                product_name=baseline.product_name,
+                lang=lang,
+            )
+            log_funnel_event(
+                "share_card_generate",
+                product_id=baseline.product_id,
+                channel="kakao",
+                lang=lang,
+            )
+            st.rerun()
+    with b_wechat:
+        if st.button(
+            t("share_wechat", lang),
+            key=f"{key_prefix}_share_wechat_{baseline.product_id}",
+            use_container_width=True,
+        ):
+            st.session_state.share_card_ready = True
+            st.session_state[share_key] = share
+            st.session_state[channel_key] = "wechat"
+            log_funnel_event(
+                "share_wechat",
+                product_id=baseline.product_id,
+                product_name=baseline.product_name,
+                lang=lang,
+            )
+            log_funnel_event(
+                "share_card_generate",
+                product_id=baseline.product_id,
+                channel="wechat",
+                lang=lang,
+            )
+            st.rerun()
+    with b_wa:
+        if st.button(
+            t("share_whatsapp", lang),
+            key=f"{key_prefix}_share_wa_{baseline.product_id}",
+            use_container_width=True,
+        ):
+            st.session_state.share_card_ready = True
+            st.session_state[share_key] = share
+            st.session_state[channel_key] = "whatsapp"
+            log_funnel_event(
+                "share_whatsapp",
+                product_id=baseline.product_id,
+                product_name=baseline.product_name,
+                lang=lang,
+            )
+            log_funnel_event(
+                "share_card_generate",
+                product_id=baseline.product_id,
+                channel="whatsapp",
+                lang=lang,
+            )
+            st.rerun()
+
+    ready_text = st.session_state.get(share_key) or share
+    channel = st.session_state.get(channel_key) or ""
+    if st.session_state.get("share_card_ready") or channel:
+        if channel == "kakao":
+            st.success(t("share_kakao_done", lang))
+            components.html(
+                _clipboard_copy_html(
+                    ready_text,
+                    button_label=t("report_share_copy", lang),
+                    success_message=t("share_kakao_done", lang),
+                    auto_copy=True,
+                    hide_button=True,
+                ),
+                height=56,
+            )
+        elif channel == "wechat":
+            st.success(t("share_wechat_done", lang))
+            st.caption(t("share_wechat_qr_hint", lang))
+            components.html(
+                _clipboard_copy_html(
+                    ready_text,
+                    button_label=t("report_share_copy", lang),
+                    success_message=t("share_wechat_done", lang),
+                    auto_copy=True,
+                    hide_button=True,
+                ),
+                height=56,
+            )
+        elif channel == "whatsapp":
+            wa = whatsapp_share_url(ready_text)
+            st.markdown(
+                f'<a class="deal-cta" href="{esc(wa)}" target="_blank" '
+                f'rel="noopener noreferrer">{esc(t("share_whatsapp_open", lang))} ↗</a>',
+                unsafe_allow_html=True,
+            )
+            # Auto-open share sheet once per activation.
+            components.html(
+                f"""
+                <script>
+                (function() {{
+                  const url = {json.dumps(wa)};
+                  try {{ window.open(url, "_blank", "noopener,noreferrer"); }} catch (e) {{}}
+                  window.parent.postMessage({{
+                    isStreamlitMessage: true,
+                    type: "streamlit:setFrameHeight",
+                    height: 1
+                  }}, "*");
+                }})();
+                </script>
+                """,
+                height=1,
+            )
+        else:
+            st.success(t("report_share_copied", lang))
+            components.html(
+                _clipboard_copy_html(
+                    ready_text,
+                    button_label=t("report_share_copy", lang),
+                    success_message=t("report_share_copied", lang),
+                    auto_copy=True,
+                    hide_button=False,
+                ),
+                height=72,
+            )
         st.text_area(
             t("report_share_preview", lang),
             value=ready_text,
-            height=150,
+            height=160,
             key=f"{key_prefix}_share_area_{baseline.product_id}",
         )
 
