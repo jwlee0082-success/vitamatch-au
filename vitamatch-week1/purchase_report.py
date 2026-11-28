@@ -19,6 +19,23 @@ from recommend import (
     _to_recommendation,
 )
 
+# Public API imported by app.py — keep in sync with `from purchase_report import …`.
+__all__ = (
+    "ScoreBadges",
+    "SmartSaveRow",
+    "SynergyPick",
+    "build_score_badges",
+    "build_share_card_text",
+    "build_verdict",
+    "caution_text",
+    "duty_free_totals",
+    "find_smart_saves",
+    "peer_unit_prices",
+    "resolve_share_app_url",
+    "synergy_for",
+    "whatsapp_share_url",
+)
+
 # ---------------------------------------------------------------------------
 # Ingredient form → absorption grade
 # ---------------------------------------------------------------------------
