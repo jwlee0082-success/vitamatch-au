@@ -1681,6 +1681,90 @@ st.markdown(
     font-weight: 400;
     line-height: 1.55;
   }
+  .checkup-hero {
+    background: linear-gradient(145deg, #ECFDF5 0%, #F8FAFC 55%, #FFF7ED 100%);
+    border: 1px solid #D1FAE5;
+    border-radius: 20px;
+    padding: 1.15rem 1.2rem 1.05rem;
+    margin: 0.35rem 0 0.85rem;
+  }
+  .checkup-hero h2 {
+    margin: 0 0 0.4rem;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: #065F46;
+    letter-spacing: -0.02em;
+  }
+  .checkup-hero p { margin: 0; color: #374151; font-size: 0.92rem; line-height: 1.5; }
+  .zero-badge {
+    display: inline-flex;
+    margin: 0.65rem 0 0.35rem;
+    padding: 0.4rem 0.75rem;
+    border-radius: 999px;
+    background: #0F766E;
+    color: #ECFDF5;
+    font-size: 0.72rem;
+    font-weight: 800;
+    line-height: 1.35;
+  }
+  .checkup-redflag {
+    background: #FEF2F2;
+    border: 1.5px solid #F87171;
+    border-left: 5px solid #DC2626;
+    border-radius: 14px;
+    padding: 0.85rem 1rem;
+    margin: 0.55rem 0;
+    color: #7F1D1D;
+    font-size: 0.9rem;
+    font-weight: 650;
+    line-height: 1.45;
+  }
+  .checkup-finding {
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-left: 4px solid #0F766E;
+    border-radius: 12px;
+    padding: 0.75rem 0.85rem;
+    margin: 0.4rem 0;
+  }
+  .checkup-finding .mk {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #0F766E;
+  }
+  .checkup-finding .st {
+    display: inline-block;
+    margin-left: 0.35rem;
+    padding: 0.12rem 0.45rem;
+    border-radius: 999px;
+    background: #ECFDF5;
+    color: #065F46;
+    font-size: 0.7rem;
+    font-weight: 800;
+  }
+  .checkup-finding .st.low, .checkup-finding .st.high { background: #FFF7ED; color: #9A3412; }
+  .checkup-finding p { margin: 0.35rem 0 0; color: #374151; font-size: 0.88rem; line-height: 1.45; }
+  .medical-disclaimer {
+    margin: 1.1rem 0 0.4rem;
+    padding: 0.85rem 0.95rem;
+    background: #F9FAFB;
+    border: 1px solid #E5E7EB;
+    border-radius: 12px;
+    color: #4B5563;
+    font-size: 0.78rem;
+    line-height: 1.5;
+  }
+  .medical-disclaimer strong {
+    display: block;
+    margin-bottom: 0.25rem;
+    color: #111827;
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
   .privacy-bar {
     margin-top: 1.75rem;
     padding: 0.95rem 0 0.35rem;
@@ -1826,7 +1910,7 @@ def init_state() -> None:
         "pass_cta_seen": False,
         "pass_interest": False,
         "lang": DEFAULT_LANG,
-        "app_mode": "guide",  # guide | scan
+        "app_mode": "guide",  # guide | scan | checkup
         "scan_result": None,
         "scan_query": "",
         "scan_inline_result": False,
@@ -1834,6 +1918,10 @@ def init_state() -> None:
         "scan_status_kind": "",
         "scan_demo_reason": "",
         "deal_flow_type": "guide",
+        # Checkup: structured reference only — never store upload bytes.
+        "checkup_result": None,
+        "checkup_selected_nutrients": [],
+        "checkup_show_deals": False,
     }
     for key, value in defaults.items():
         if key not in st.session_state:
@@ -2019,54 +2107,51 @@ def render_brand_header() -> None:
     )
     st.markdown(header, unsafe_allow_html=True)
 
-    # Language [English | 简体中文 | 한국어] + mode as compact horizontal segmented tabs.
-    lang_col, mode_col = st.columns([1.45, 1], gap="small")
-    with lang_col:
-        # Marker must live inside the columns block so CSS :has() can target the row.
-        st.markdown('<div class="vm-top-controls"></div>', unsafe_allow_html=True)
-        lang_labels = {
-            LANG_EN: t("lang_en", lang),
-            LANG_ZH: t("lang_zh", lang),
-            LANG_KO: t("lang_ko", lang),
-        }
-        # Initialize once only — never overwrite lang_seg after the user clicks a tab
-        # (that would snap the control back to the previous lang before set_lang runs).
-        if "lang_seg" not in st.session_state or st.session_state.lang_seg not in SUPPORTED_LANGS:
-            st.session_state.lang_seg = lang
-        picked_lang = st.segmented_control(
-            "Language",
-            options=[LANG_EN, LANG_ZH, LANG_KO],
-            format_func=lambda code: lang_labels.get(code, code),
-            key="lang_seg",
-            label_visibility="collapsed",
-            width="stretch",
-            wrap=False,
-            required=True,
-        )
-        if picked_lang and picked_lang != lang:
-            set_lang(picked_lang)
-            st.rerun()
-    with mode_col:
-        mode = st.session_state.app_mode
-        mode_labels = {
-            "guide": t("mode_guide", lang),
-            "scan": t("mode_scan", lang),
-        }
-        if "mode_seg" not in st.session_state:
-            st.session_state.mode_seg = mode
-        picked_mode = st.segmented_control(
-            "Mode",
-            options=["guide", "scan"],
-            format_func=lambda code: mode_labels.get(code, code),
-            key="mode_seg",
-            label_visibility="collapsed",
-            width="stretch",
-            wrap=False,
-            required=True,
-        )
-        if picked_mode and picked_mode != mode:
-            st.session_state.app_mode = picked_mode
-            st.rerun()
+    # Language [English | 简体中文 | 한국어] then mode tabs (Guide / Bottle / Checkup).
+    st.markdown('<div class="vm-top-controls"></div>', unsafe_allow_html=True)
+    lang_labels = {
+        LANG_EN: t("lang_en", lang),
+        LANG_ZH: t("lang_zh", lang),
+        LANG_KO: t("lang_ko", lang),
+    }
+    if "lang_seg" not in st.session_state or st.session_state.lang_seg not in SUPPORTED_LANGS:
+        st.session_state.lang_seg = lang
+    picked_lang = st.segmented_control(
+        "Language",
+        options=[LANG_EN, LANG_ZH, LANG_KO],
+        format_func=lambda code: lang_labels.get(code, code),
+        key="lang_seg",
+        label_visibility="collapsed",
+        width="stretch",
+        wrap=False,
+        required=True,
+    )
+    if picked_lang and picked_lang != lang:
+        set_lang(picked_lang)
+        st.rerun()
+
+    mode = st.session_state.app_mode
+    mode_options = ["guide", "scan", "checkup"]
+    mode_labels = {
+        "guide": t("mode_guide", lang),
+        "scan": t("mode_scan", lang),
+        "checkup": t("mode_checkup", lang),
+    }
+    if "mode_seg" not in st.session_state or st.session_state.mode_seg not in mode_options:
+        st.session_state.mode_seg = mode if mode in mode_options else "guide"
+    picked_mode = st.segmented_control(
+        "Mode",
+        options=mode_options,
+        format_func=lambda code: mode_labels.get(code, code),
+        key="mode_seg",
+        label_visibility="collapsed",
+        width="stretch",
+        wrap=False,
+        required=True,
+    )
+    if picked_mode and picked_mode != mode:
+        st.session_state.app_mode = picked_mode
+        st.rerun()
 
 
 def render_progress(step: int) -> None:
@@ -3707,6 +3792,322 @@ def render_ai_purchase_report(
 
     # --- Return Gift Pass upsell (after basket / share engagement) ---
     render_return_gift_pass(key_prefix=f"{key_prefix}_pass")
+    render_medical_disclaimer()
+
+
+def render_medical_disclaimer() -> None:
+    lang = current_lang()
+    st.markdown(
+        f'<div class="medical-disclaimer"><strong>{esc(t("medical_disclaimer_title", lang))}</strong>'
+        f"{esc(t('medical_disclaimer', lang))}</div>",
+        unsafe_allow_html=True,
+    )
+
+
+def render_checkup_nutrient_deals(selected_names: list[str], *, key_prefix: str = "checkup") -> None:
+    """Reuse Best Price → AI report pipeline for checkup-suggested nutrients."""
+    lang = current_lang()
+    st.session_state.deal_flow_type = "checkup"
+    if not db_ready():
+        st.markdown(
+            f'<div class="empty">{esc(t("empty_db", lang))}</div>',
+            unsafe_allow_html=True,
+        )
+        return
+
+    origin = render_location_panel(key_prefix=key_prefix)
+    prefer = nutrient_queries(selected_names)
+    catalog: list[dict[str, Any]] = []
+    per_nutrient: list[tuple[str, Recommendation]] = []
+    rows: list[Recommendation] = []
+    try:
+        catalog = load_catalog(DB_PATH)
+        per_nutrient, rows = recommend_for_selected_nutrients(
+            prefer or selected_names,
+            nutrient_labels=selected_names,
+            max_price=float(st.session_state.get("result_budget") or 80),
+            retailer=None
+            if st.session_state.get("result_retailer") in (None, "All")
+            else st.session_state.get("result_retailer"),
+            limit=9,
+            catalog=catalog,
+            user_location=origin.as_dict(),
+        )
+    except Exception as exc:  # noqa: BLE001
+        st.error(f"Could not load recommendations: {exc}")
+        return
+
+    st.markdown(
+        f'<div class="nutrient-section">'
+        f"<h3>{esc(t('best_per_nutrient', lang))}</h3>"
+        f"<p>{esc(t('best_per_nutrient_blurb', lang))}</p>"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+    if per_nutrient:
+        for i in range(0, len(per_nutrient), 2):
+            cols = st.columns(2, gap="medium")
+            chunk = per_nutrient[i : i + 2]
+            for col, (nlabel, row), rank in zip(
+                cols, chunk, range(i + 1, i + 1 + len(chunk))
+            ):
+                nearest = (
+                    find_nearest_store(row.best_retailer or "Store", origin)
+                    if origin.has_coords
+                    else nearest_from_recommendation(row)
+                )
+                with col:
+                    st.markdown(
+                        f'<div class="nutrient-chip">{esc(t("nutrient_tag", lang))} — '
+                        f"{esc(nlabel)}</div>",
+                        unsafe_allow_html=True,
+                    )
+                    st.markdown(
+                        render_deal_card(rank, row, nearest=nearest),
+                        unsafe_allow_html=True,
+                    )
+                    render_tracked_deal_button(
+                        row,
+                        flow_type="checkup",
+                        key=f"{key_prefix}_best_{rank}_{row.product_id}",
+                    )
+    else:
+        st.caption(t("empty_deals", lang))
+
+    top_row = per_nutrient[0][1] if per_nutrient else (rows[0] if rows else None)
+    if top_row is not None:
+        from scan_bottle import BottleScan
+
+        tip_scan = BottleScan(
+            brand=top_row.brand,
+            product_name=top_row.product_name,
+            main_ingredient=top_row.main_ingredient or selected_names[0],
+            daily_dose=1.0,
+            total_count=0,
+            form="tablets",
+            dose_note_zh="",
+            dose_note_en="",
+            who_zh="",
+            who_en="",
+            source="checkup",
+            who_ko="",
+            dose_note_ko="",
+        )
+        tip_guide = build_guide_card(tip_scan, lang)
+        render_ai_purchase_report(
+            top_row,
+            lang=lang,
+            key_prefix=f"{key_prefix}_rep_{top_row.product_id}",
+            guide=tip_guide,
+            scan_mode=False,
+            catalog=catalog,
+        )
+    else:
+        render_medical_disclaimer()
+
+
+def render_checkup_mode() -> None:
+    """Scan Checkup — consent gate, zero-retention upload, samples, deal handoff."""
+    from checkup_scan import (
+        SAMPLE_CHECKUPS,
+        CheckupResult,
+        analyze_checkup_upload,
+        merge_red_flags,
+        sample_by_id,
+        sample_label,
+    )
+
+    lang = current_lang()
+    st.markdown(
+        (
+            '<div class="checkup-hero">'
+            f"<h2>{esc(t('checkup_title', lang))}</h2>"
+            f"<p>{esc(t('checkup_blurb', lang))}</p>"
+            f'<span class="zero-badge">{esc(t("checkup_zero_badge", lang))}</span>'
+            "</div>"
+        ),
+        unsafe_allow_html=True,
+    )
+
+    consented = st.checkbox(t("checkup_consent", lang), key="checkup_consent")
+    rx_checked = st.checkbox(t("checkup_rx", lang), key="checkup_rx")
+
+    st.markdown(f"#### {t('checkup_samples', lang)}")
+    s1, s2 = st.columns(2)
+    for col, sample in zip((s1, s2), SAMPLE_CHECKUPS):
+        with col:
+            if st.button(
+                sample_label(sample, lang),
+                key=f"checkup_sample_{sample['id']}",
+                use_container_width=True,
+            ):
+                result = sample_by_id(sample["id"])
+                if result:
+                    st.session_state.checkup_result = result.to_session_dict()
+                    st.session_state.checkup_selected_nutrients = list(
+                        result.suggested_nutrients
+                    )
+                    st.session_state.checkup_show_deals = False
+                    # Never store sample image bytes (there are none).
+                    log_funnel_event(
+                        "checkup_sample",
+                        sample_id=sample["id"],
+                        lang=lang,
+                    )
+                    st.rerun()
+
+    uploaded = None
+    if consented:
+        uploaded = st.file_uploader(
+            t("checkup_upload", lang),
+            type=["png", "jpg", "jpeg", "webp", "pdf"],
+            key="checkup_upload",
+            accept_multiple_files=False,
+        )
+        if st.button(
+            t("checkup_analyze", lang),
+            key="checkup_analyze_btn",
+            type="primary",
+            use_container_width=True,
+            disabled=uploaded is None,
+        ):
+            raw: bytes | None = None
+            mime = "image/jpeg"
+            fname = ""
+            try:
+                if uploaded is not None:
+                    fname = getattr(uploaded, "name", "") or ""
+                    mime = getattr(uploaded, "type", None) or "image/jpeg"
+                    raw = uploaded.getvalue()
+                result, status = analyze_checkup_upload(
+                    raw,
+                    mime=mime,
+                    lang=lang,
+                    filename=fname,
+                )
+            finally:
+                # Zero-retention: drop local reference immediately.
+                raw = None
+            if result is None:
+                if status == "too_large":
+                    st.warning(t("checkup_status_large", lang))
+                else:
+                    st.warning(t("checkup_status_fail", lang))
+            else:
+                st.session_state.checkup_result = result.to_session_dict()
+                st.session_state.checkup_selected_nutrients = list(
+                    result.suggested_nutrients
+                )
+                st.session_state.checkup_show_deals = False
+                log_funnel_event(
+                    "checkup_analyze",
+                    source=result.source,
+                    status=status,
+                    lang=lang,
+                    discarded=True,
+                )
+                st.success(t("checkup_status_ok", lang))
+                st.rerun()
+    else:
+        st.caption(t("checkup_consent_need", lang))
+
+    result = CheckupResult.from_session_dict(st.session_state.get("checkup_result"))
+    if result is None:
+        # Safe: nutrient multiselect is not mounted on this path.
+        if st.session_state.pop("_reset_checkup_pick", False):
+            st.session_state.pop("checkup_nutrient_pick", None)
+        render_medical_disclaimer()
+        return
+
+    flags = merge_red_flags(result, rx_checked=bool(rx_checked))
+    for flag in flags:
+        if flag == "liver":
+            st.markdown(
+                f'<div class="checkup-redflag">{esc(t("checkup_redflag_liver", lang))}</div>',
+                unsafe_allow_html=True,
+            )
+        elif flag == "kidney":
+            st.markdown(
+                f'<div class="checkup-redflag">{esc(t("checkup_redflag_kidney", lang))}</div>',
+                unsafe_allow_html=True,
+            )
+        elif flag == "rx":
+            st.markdown(
+                f'<div class="checkup-redflag">{esc(t("checkup_redflag_rx", lang))}</div>',
+                unsafe_allow_html=True,
+            )
+
+    st.markdown(f"### {esc(result.title(lang))}", unsafe_allow_html=True)
+    st.caption(
+        f"{t('checkup_status_label', lang)} · {result.source} · "
+        f"{t('checkup_zero_badge', lang)}"
+    )
+    st.markdown(f"#### {t('checkup_findings', lang)}")
+    for finding in result.findings:
+        st.markdown(
+            '<div class="checkup-finding">'
+            f'<span class="mk">{esc(finding.marker)}</span>'
+            f'<span class="st {esc(finding.status)}">{esc(finding.status)}</span>'
+            f"<p><b>{esc(finding.nutrient)}</b> — {esc(finding.blurb(lang))}</p>"
+            "</div>",
+            unsafe_allow_html=True,
+        )
+
+    options = list(result.suggested_nutrients) or [
+        f.nutrient for f in result.findings if f.nutrient
+    ]
+    st.markdown(f"#### {t('checkup_pick_nutrients', lang)}")
+    # Canonical list in session — widget key is separate to avoid after-instantiate writes.
+    default_sel = [
+        n
+        for n in (st.session_state.get("checkup_selected_nutrients") or options)
+        if n in options
+    ] or options
+    if "checkup_nutrient_pick" not in st.session_state:
+        st.session_state.checkup_nutrient_pick = default_sel
+    picked = st.multiselect(
+        t("checkup_pick_nutrients", lang),
+        options=options,
+        key="checkup_nutrient_pick",
+        label_visibility="collapsed",
+    )
+    c1, c2 = st.columns(2)
+    with c1:
+        if st.button(
+            t("checkup_show_deals", lang),
+            key="checkup_go_deals",
+            type="primary",
+            use_container_width=True,
+        ):
+            if not picked:
+                st.warning(t("checkup_need_nutrient", lang))
+            else:
+                st.session_state.checkup_selected_nutrients = list(picked)
+                st.session_state.checkup_show_deals = True
+                st.session_state.selected_nutrients = list(picked)
+                st.rerun()
+    with c2:
+        if st.button(
+            t("checkup_clear", lang),
+            key="checkup_clear_btn",
+            use_container_width=True,
+        ):
+            # Do not touch checkup_nutrient_pick here — the multiselect already owns it.
+            st.session_state.checkup_result = None
+            st.session_state.checkup_selected_nutrients = []
+            st.session_state.checkup_show_deals = False
+            st.session_state["_reset_checkup_pick"] = True
+            st.rerun()
+
+    if st.session_state.get("checkup_show_deals") and (
+        st.session_state.get("checkup_selected_nutrients") or picked
+    ):
+        names = list(
+            st.session_state.get("checkup_selected_nutrients") or picked or []
+        )
+        render_checkup_nutrient_deals(names, key_prefix="checkup")
+    else:
+        render_medical_disclaimer()
 
 
 def render_scan_result(scan) -> None:
@@ -4033,8 +4434,11 @@ def main() -> None:
     render_brand_header()
     render_funnel_strip()
 
-    if st.session_state.app_mode == "scan":
+    mode = st.session_state.app_mode
+    if mode == "scan":
         render_scan_mode()
+    elif mode == "checkup":
+        render_checkup_mode()
     else:
         step = int(st.session_state.flow_step)
         render_progress(step)

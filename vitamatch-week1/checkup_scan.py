@@ -1,0 +1,491 @@
+"""Checkup / blood-panel scan helpers — non-diagnostic, zero-retention.
+
+Safety rules (AU TGA + KR personal-data risk reduction):
+- Never diagnose disease or promise treatment effects.
+- Never persist uploaded image/PDF bytes to disk or session_state.
+- Only keep structured, de-identified marker → nutrient *reference* suggestions.
+- Surface red-flag GP consult banners for liver/kidney notes or Rx use.
+"""
+from __future__ import annotations
+
+import base64
+import json
+import re
+from dataclasses import asdict, dataclass, field
+from typing import Any
+
+from i18n import LANG_EN, LANG_KO, LANG_ZH
+from scan_bottle import (
+    _env_key,
+    _parse_json_blob,
+    gemini_key_present,
+    load_vision_env,
+    openai_key_present,
+    vision_keys_present,
+)
+
+# Banned diagnostic phrasing (prompt + soft filter on model output).
+_DIAGNOSTIC_BAN = re.compile(
+    r"("
+    r"diagnos(?:e|is|ed)|you have|patient has|disease|disorder|"
+    r"anemi(?:a|c)|disease suspected|treat(?:ment|s)? effect|"
+    r"질환|진단|빈혈입니다|의심|치료 효과|"
+    r"诊断|确诊|贫血|疾病|治疗有效"
+    r")",
+    re.I,
+)
+
+
+@dataclass
+class CheckupFinding:
+    """One de-identified lab marker note (reference ranges only — not a diagnosis)."""
+
+    marker: str
+    status: str  # low | borderline | high | noted
+    nutrient: str
+    blurb_en: str
+    blurb_zh: str
+    blurb_ko: str
+
+    def blurb(self, lang: str) -> str:
+        if lang == LANG_ZH:
+            return self.blurb_zh
+        if lang == LANG_KO:
+            return self.blurb_ko
+        return self.blurb_en
+
+
+@dataclass
+class CheckupResult:
+    """In-memory analysis result. Never embeds image bytes."""
+
+    sample_id: str
+    source: str  # sample | vision_gemini | vision_openai | heuristic
+    title_en: str
+    title_zh: str
+    title_ko: str
+    findings: list[CheckupFinding] = field(default_factory=list)
+    suggested_nutrients: list[str] = field(default_factory=list)
+    red_flags: list[str] = field(default_factory=list)  # liver | kidney | rx
+    zero_retention: bool = True
+    discarded_upload: bool = True
+
+    def title(self, lang: str) -> str:
+        if lang == LANG_ZH:
+            return self.title_zh
+        if lang == LANG_KO:
+            return self.title_ko
+        return self.title_en
+
+    def to_session_dict(self) -> dict[str, Any]:
+        """PII-safe payload for session_state (no bytes, no names/IDs)."""
+        return {
+            "sample_id": self.sample_id,
+            "source": self.source,
+            "title_en": self.title_en,
+            "title_zh": self.title_zh,
+            "title_ko": self.title_ko,
+            "findings": [asdict(f) for f in self.findings],
+            "suggested_nutrients": list(self.suggested_nutrients),
+            "red_flags": list(self.red_flags),
+            "zero_retention": True,
+            "discarded_upload": True,
+        }
+
+    @classmethod
+    def from_session_dict(cls, data: dict[str, Any] | None) -> CheckupResult | None:
+        if not isinstance(data, dict):
+            return None
+        findings: list[CheckupFinding] = []
+        for raw in data.get("findings") or []:
+            if not isinstance(raw, dict):
+                continue
+            findings.append(
+                CheckupFinding(
+                    marker=str(raw.get("marker") or ""),
+                    status=str(raw.get("status") or "noted"),
+                    nutrient=str(raw.get("nutrient") or ""),
+                    blurb_en=str(raw.get("blurb_en") or ""),
+                    blurb_zh=str(raw.get("blurb_zh") or ""),
+                    blurb_ko=str(raw.get("blurb_ko") or ""),
+                )
+            )
+        nutrients = [
+            str(n).strip()
+            for n in (data.get("suggested_nutrients") or [])
+            if str(n).strip()
+        ]
+        return cls(
+            sample_id=str(data.get("sample_id") or "session"),
+            source=str(data.get("source") or "session"),
+            title_en=str(data.get("title_en") or "Checkup reference"),
+            title_zh=str(data.get("title_zh") or "体检参考"),
+            title_ko=str(data.get("title_ko") or "검진 참고"),
+            findings=findings,
+            suggested_nutrients=nutrients,
+            red_flags=[str(x) for x in (data.get("red_flags") or [])],
+            zero_retention=True,
+            discarded_upload=True,
+        )
+
+
+def _finding(
+    marker: str,
+    status: str,
+    nutrient: str,
+    en: str,
+    zh: str,
+    ko: str,
+) -> CheckupFinding:
+    return CheckupFinding(
+        marker=marker,
+        status=status,
+        nutrient=nutrient,
+        blurb_en=en,
+        blurb_zh=zh,
+        blurb_ko=ko,
+    )
+
+
+SAMPLE_CHECKUPS: list[dict[str, Any]] = [
+    {
+        "id": "sample_fatigue_d_iron",
+        "label_en": "Sample · Fatigue · Vit D / Iron noted low",
+        "label_zh": "样例 · 疲劳 · 维生素D/铁偏低参考",
+        "label_ko": "샘플 · 피로 · 비타민D/철 낮음 참고",
+        "result": CheckupResult(
+            sample_id="sample_fatigue_d_iron",
+            source="sample",
+            title_en="Fatigue panel — Vitamin D & Iron markers noted toward the low end of the printed reference range",
+            title_zh="疲劳相关面板 — 维生素 D / 铁 在报告参考区间偏低一侧（非诊断）",
+            title_ko="피로 관련 패널 — 비타민 D·철이 인쇄된 참고치 하단에 가깝게 표기됨(비진단)",
+            findings=[
+                _finding(
+                    "25-OH Vitamin D",
+                    "low",
+                    "Vitamin D",
+                    "Report marks Vitamin D toward the low end of its printed reference band — a common cue people discuss with a GP before considering everyday Vitamin D support.",
+                    "报告中维生素 D 靠近参考区间偏低一侧 — 许多人会先与医生沟通，再考虑日常维生素 D 营养参考。",
+                    "결과지에 비타민 D가 참고치 하단에 가깝게 표기됨 — 일상 비타민 D 영양 참고 전에 GP와 먼저 상의하는 경우가 많습니다.",
+                ),
+                _finding(
+                    "Serum ferritin / Iron studies",
+                    "borderline",
+                    "Iron",
+                    "Iron-related markers sit near the lower reference band on the sheet — nutritional Iron is sometimes discussed as general support, not as a diagnosis of anaemia.",
+                    "铁相关指标靠近参考区间偏低侧 — 仅作一般营养参考，不构成贫血诊断。",
+                    "철 관련 수치가 참고치 하단에 가깝습니다 — 빈혈 진단이 아니라 일반 영양 참고용입니다.",
+                ),
+                _finding(
+                    "Vitamin B12 (optional line)",
+                    "noted",
+                    "Vitamin B12",
+                    "When fatigue is on the form, B12 is a frequent nutrient people compare for everyday energy metabolism support.",
+                    "疲劳相关场景下，B12 常被作为日常能量代谢的营养参考选项之一。",
+                    "피로가 언급될 때 B12는 일상 에너지 대사 지원으로 자주 비교되는 성분입니다.",
+                ),
+            ],
+            suggested_nutrients=["Vitamin D", "Iron", "Vitamin B12"],
+            red_flags=[],
+        ),
+    },
+    {
+        "id": "sample_lipid_liver",
+        "label_en": "Sample · Dining / lipids · liver markers of interest",
+        "label_zh": "样例 · 应酬/血脂 · 肝指标关注",
+        "label_ko": "샘플 · 회식·지질 · 간 수치 관심",
+        "result": CheckupResult(
+            sample_id="sample_lipid_liver",
+            source="sample",
+            title_en="Lifestyle panel — lipids noted high-side; liver enzymes flagged for GP review",
+            title_zh="生活方式面板 — 血脂偏高侧参考；肝酶需优先咨询医生",
+            title_ko="생활습관 패널 — 지질이 참고치 상단에 가깝고, 간 효소는 GP 상담 우선",
+            findings=[
+                _finding(
+                    "Triglycerides / LDL (printed)",
+                    "high",
+                    "Omega-3",
+                    "Lipid lines sit toward the high side of the printed range — Omega-3 is often discussed as a general dietary support topic alongside food changes (not a lipid-lowering prescription).",
+                    "血脂相关行靠近参考区间偏高侧 — Omega-3 常作为饮食调整之外的一般营养参考，并非降脂处方。",
+                    "지질 항목이 참고치 상단에 가깝습니다 — Omega-3는 식습관 조정과 함께 살펴보는 일반 영양 참고이며 지질 강하 처방이 아닙니다.",
+                ),
+                _finding(
+                    "ALT / AST (liver enzymes)",
+                    "borderline",
+                    "Milk Thistle",
+                    "Liver enzymes are marked for attention on the sheet — pause new supplements and speak with a GP before milk-thistle or other products.",
+                    "肝酶在报告上被标关注 — 新增营养补充前请先咨询医生；奶蓟草等仅供后续参考讨论。",
+                    "간 효소가 결과지에 관심 표시됨 — 새 영양제 전에 GP와 상담하세요. 밀크씨슬 등은 이후 참고 논의용입니다.",
+                ),
+                _finding(
+                    "Gamma-GT / lifestyle note",
+                    "noted",
+                    "Vitamin B Complex",
+                    "Social-dining / alcohol lifestyle notes sometimes lead people to compare B-complex for everyday metabolism support after medical clearance.",
+                    "应酬/饮酒相关备注下，有人会在医生确认后比较复合维生素 B 作为日常代谢营养参考。",
+                    "회식·음주 관련 메모가 있으면, 의료 확인 후 B 복합제를 일상 대사 지원으로 비교하는 경우가 있습니다.",
+                ),
+            ],
+            suggested_nutrients=["Omega-3", "Milk Thistle", "Vitamin B Complex"],
+            red_flags=["liver"],
+        ),
+    },
+]
+
+
+def sample_by_id(sample_id: str) -> CheckupResult | None:
+    for row in SAMPLE_CHECKUPS:
+        if row["id"] == sample_id:
+            # Return a fresh copy so callers cannot mutate the catalog.
+            return CheckupResult.from_session_dict(row["result"].to_session_dict())
+    return None
+
+
+def sample_label(row: dict[str, Any], lang: str) -> str:
+    if lang == LANG_ZH:
+        return str(row.get("label_zh") or row.get("label_en") or "")
+    if lang == LANG_KO:
+        return str(row.get("label_ko") or row.get("label_en") or "")
+    return str(row.get("label_en") or "")
+
+
+def scrub_diagnostic_language(text: str) -> str:
+    """Replace hard diagnostic phrasing with softer reference wording."""
+    if not text:
+        return text
+    cleaned = _DIAGNOSTIC_BAN.sub("reference note", text)
+    return cleaned
+
+
+def checkup_vision_prompt(lang: str = LANG_EN) -> str:
+    """Strict non-diagnostic JSON prompt — never request names/IDs/Medicare."""
+    ban = (
+        "CRITICAL SAFETY: This is NOT medical diagnosis. "
+        "Do NOT say the person has a disease, anaemia, or needs treatment. "
+        "Do NOT extract or repeat names, dates of birth, Medicare, passport, "
+        "or national ID numbers — ignore/redact them. "
+        "Only describe printed reference-range cues (low/borderline/high/noted) "
+        "and map them to general nutrition ingredients people often compare "
+        "(Vitamin D, Iron, Omega-3, Vitamin B12, etc.). "
+        "If liver (ALT/AST/GGT) or kidney (eGFR/creatinine) look abnormal on the sheet, "
+        "set red_flags accordingly and advise GP consult — do not diagnose."
+    )
+    schema = (
+        "Return ONLY JSON: "
+        '{"title_en":str,"title_zh":str,"title_ko":str,'
+        '"findings":[{"marker":str,"status":"low|borderline|high|noted",'
+        '"nutrient":str,"blurb_en":str,"blurb_zh":str,"blurb_ko":str}],'
+        '"suggested_nutrients":[str],'
+        '"red_flags":["liver"|"kidney"]}'
+    )
+    if lang == LANG_ZH:
+        task = "阅读这份已打码的体检/血液报告图片，只提取参考区间相关的营养参考线索。"
+    elif lang == LANG_KO:
+        task = "가려진 건강검진/혈액 결과지 이미지에서 참고치 기반 영양 참고 단서만 추출하세요."
+    else:
+        task = (
+            "Read this redacted checkup/blood panel image and extract only "
+            "reference-range nutrition cues."
+        )
+    return f"{ban}\n{task}\n{schema}"
+
+
+def _result_from_vision_json(data: dict[str, Any], source: str) -> CheckupResult:
+    findings: list[CheckupFinding] = []
+    for raw in data.get("findings") or []:
+        if not isinstance(raw, dict):
+            continue
+        nutrient = scrub_diagnostic_language(str(raw.get("nutrient") or "").strip())
+        if not nutrient:
+            continue
+        status = str(raw.get("status") or "noted").lower()
+        if status not in {"low", "borderline", "high", "noted"}:
+            status = "noted"
+        findings.append(
+            CheckupFinding(
+                marker=scrub_diagnostic_language(str(raw.get("marker") or "Marker")),
+                status=status,
+                nutrient=nutrient,
+                blurb_en=scrub_diagnostic_language(str(raw.get("blurb_en") or "")),
+                blurb_zh=scrub_diagnostic_language(str(raw.get("blurb_zh") or "")),
+                blurb_ko=scrub_diagnostic_language(str(raw.get("blurb_ko") or "")),
+            )
+        )
+    nutrients: list[str] = []
+    for n in data.get("suggested_nutrients") or []:
+        cleaned = scrub_diagnostic_language(str(n).strip())
+        if cleaned and cleaned not in nutrients:
+            nutrients.append(cleaned)
+    for f in findings:
+        if f.nutrient and f.nutrient not in nutrients:
+            nutrients.append(f.nutrient)
+    flags = []
+    for flag in data.get("red_flags") or []:
+        key = str(flag).lower().strip()
+        if key in {"liver", "kidney"} and key not in flags:
+            flags.append(key)
+    # Heuristic red-flag boost from marker names.
+    blob = " ".join(f.marker.lower() for f in findings)
+    if any(k in blob for k in ("alt", "ast", "ggt", "liver", "간", "肝")):
+        if "liver" not in flags:
+            flags.append("liver")
+    if any(k in blob for k in ("egfr", "creatinine", "kidney", "신장", "肾")):
+        if "kidney" not in flags:
+            flags.append("kidney")
+    return CheckupResult(
+        sample_id="upload",
+        source=source,
+        title_en=scrub_diagnostic_language(
+            str(data.get("title_en") or "Checkup reference summary")
+        ),
+        title_zh=scrub_diagnostic_language(
+            str(data.get("title_zh") or "体检参考摘要")
+        ),
+        title_ko=scrub_diagnostic_language(
+            str(data.get("title_ko") or "검진 참고 요약")
+        ),
+        findings=findings,
+        suggested_nutrients=nutrients[:8],
+        red_flags=flags,
+        discarded_upload=True,
+    )
+
+
+def _analyze_with_openai(image_bytes: bytes, mime: str, lang: str) -> CheckupResult | None:
+    api_key = _env_key("OPENAI_API_KEY")
+    if not api_key:
+        return None
+    try:
+        from openai import OpenAI
+    except ImportError:
+        return None
+    try:
+        client = OpenAI(api_key=api_key)
+        b64 = base64.b64encode(image_bytes).decode("ascii")
+        resp = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": checkup_vision_prompt(lang)},
+                        {
+                            "type": "image_url",
+                            "image_url": {"url": f"data:{mime};base64,{b64}"},
+                        },
+                    ],
+                }
+            ],
+            max_tokens=700,
+        )
+        text = resp.choices[0].message.content or ""
+        data = _parse_json_blob(text)
+        if not data:
+            return None
+        return _result_from_vision_json(data, "vision_openai")
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _analyze_with_gemini(image_bytes: bytes, mime: str, lang: str) -> CheckupResult | None:
+    import urllib.request
+
+    api_key = _env_key("GEMINI_API_KEY", "GOOGLE_API_KEY")
+    if not api_key:
+        return None
+    model = "gemini-2.0-flash"
+    url = (
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        f"?key={api_key}"
+    )
+    payload = {
+        "contents": [
+            {
+                "parts": [
+                    {"text": checkup_vision_prompt(lang)},
+                    {
+                        "inline_data": {
+                            "mime_type": mime,
+                            "data": base64.b64encode(image_bytes).decode("ascii"),
+                        }
+                    },
+                ]
+            }
+        ]
+    }
+    try:
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=45) as resp:  # noqa: S310
+            body = json.loads(resp.read().decode("utf-8"))
+        text = (
+            body.get("candidates", [{}])[0]
+            .get("content", {})
+            .get("parts", [{}])[0]
+            .get("text", "")
+        )
+        data = _parse_json_blob(text or "")
+        if not data:
+            return None
+        return _result_from_vision_json(data, "vision_gemini")
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def analyze_checkup_upload(
+    image_bytes: bytes | None,
+    *,
+    mime: str = "image/jpeg",
+    lang: str = LANG_EN,
+    filename: str = "",
+) -> tuple[CheckupResult | None, str]:
+    """Analyze in RAM only. Caller must drop `image_bytes` after return.
+
+    Returns (result|None, status_code).
+    Never writes the upload to disk or returns bytes in the result.
+    """
+    load_vision_env()
+    if not image_bytes:
+        return None, "empty"
+    # Soft size guard — reject oversized payloads without saving them.
+    if len(image_bytes) > 8 * 1024 * 1024:
+        return None, "too_large"
+
+    result: CheckupResult | None = None
+    if vision_keys_present():
+        if gemini_key_present():
+            result = _analyze_with_gemini(image_bytes, mime, lang)
+        if result is None and openai_key_present():
+            result = _analyze_with_openai(image_bytes, mime, lang)
+
+    if result is None:
+        # No vision / parse failure — do not invent a clinical reading from the file.
+        # Offer a gentle non-diagnostic fallback only when filename hints at a sample topic.
+        low = (filename or "").lower()
+        if any(k in low for k in ("iron", "ferritin", "vitamin d", "fatigue", "피로", "铁", "维生素d")):
+            result = sample_by_id("sample_fatigue_d_iron")
+            if result:
+                result.source = "heuristic"
+                result.discarded_upload = True
+                return result, "heuristic_sample"
+        if any(k in low for k in ("liver", "lipid", "alt", "omega", "간", "지질", "肝", "血脂")):
+            result = sample_by_id("sample_lipid_liver")
+            if result:
+                result.source = "heuristic"
+                result.discarded_upload = True
+                return result, "heuristic_sample"
+        return None, "need_sample_or_vision"
+
+    result.discarded_upload = True
+    return result, result.source
+
+
+def merge_red_flags(result: CheckupResult, *, rx_checked: bool) -> list[str]:
+    flags = list(result.red_flags)
+    if rx_checked and "rx" not in flags:
+        flags.append("rx")
+    return flags
