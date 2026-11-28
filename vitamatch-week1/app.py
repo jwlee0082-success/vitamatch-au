@@ -567,42 +567,52 @@ st.set_page_config(
 )
 
 CAPSULE_LOGO_SVG = (
-    '<svg class="vm-logo" width="52" height="52" viewBox="4 4 56 56" fill="none" '
+    '<svg class="vm-logo" width="44" height="44" viewBox="4 4 56 56" fill="none" '
     'xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
     '<defs>'
     '<linearGradient id="capLeft" x1="8" y1="12" x2="34" y2="52" gradientUnits="userSpaceOnUse">'
-    '<stop stop-color="#34D399"/><stop offset="1" stop-color="#10B981"/>'
+    '<stop stop-color="#5EEAD4"/><stop offset="1" stop-color="#14B8A6"/>'
     '</linearGradient>'
     '<linearGradient id="capRight" x1="28" y1="8" x2="56" y2="48" gradientUnits="userSpaceOnUse">'
-    '<stop stop-color="#ECFDF5"/><stop offset="0.45" stop-color="#A7F3D0"/>'
-    '<stop offset="1" stop-color="#6EE7B7"/>'
+    '<stop stop-color="#F0FDFA"/><stop offset="0.45" stop-color="#99F6E4"/>'
+    '<stop offset="1" stop-color="#5EEAD4"/>'
     '</linearGradient>'
     '<linearGradient id="capShine" x1="18" y1="14" x2="28" y2="36" gradientUnits="userSpaceOnUse">'
-    '<stop stop-color="#FFFFFF" stop-opacity="0.55"/>'
+    '<stop stop-color="#FFFFFF" stop-opacity="0.65"/>'
     '<stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>'
     '</linearGradient>'
     '</defs>'
     '<g transform="rotate(-32 32 32)">'
-    '<rect x="12" y="16" width="40" height="32" rx="16" fill="#059669" opacity="0.12"/>'
+    '<rect x="12" y="16" width="40" height="32" rx="16" fill="#5EEAD4" opacity="0.18"/>'
     '<path d="M12 32c0-8.837 7.163-16 16-16h0c8.837 0 16 7.163 16 16v0c0 8.837-7.163 16-16 16h0C19.163 48 12 40.837 12 32z" '
-    'fill="url(#capLeft)" stroke="#059669" stroke-opacity="0.28" stroke-width="1.2"/>'
+    'fill="url(#capLeft)" stroke="#99F6E4" stroke-opacity="0.45" stroke-width="1.2"/>'
     '<path d="M28 16h8c8.837 0 16 7.163 16 16v0c0 8.837-7.163 16-16 16h-8V16z" '
-    'fill="url(#capRight)" stroke="#6EE7B7" stroke-opacity="0.85" stroke-width="1.2"/>'
+    'fill="url(#capRight)" stroke="#CCFBF1" stroke-opacity="0.9" stroke-width="1.2"/>'
     '<path d="M18 20c2.4-3.8 6.2-5.8 9.8-5.8 1.5 0 2.7.2 3.8.7-4.6 1.1-8.2 4.6-9.8 9.2-.9 2.6-1.1 4.8-.9 6.8-2.4-2.8-3.3-6.4-2.9-11z" '
     'fill="url(#capShine)"/>'
-    '<circle cx="42" cy="25.5" r="2.4" fill="#FFFFFF" fill-opacity="0.55"/>'
+    '<circle cx="42" cy="25.5" r="2.4" fill="#FFFFFF" fill-opacity="0.6"/>'
     '</g></svg>'
+)
+
+# Lightweight SVG mesh for the dark teal hero (inline data URI — no network).
+_HERO_PATTERN_SVG = (
+    "data:image/svg+xml,"
+    "%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E"
+    "%3Cg fill='none' stroke='%235EEAD4' stroke-opacity='0.14' stroke-width='1'%3E"
+    "%3Ccircle cx='0' cy='0' r='48'/%3E%3Ccircle cx='120' cy='0' r='48'/%3E"
+    "%3Ccircle cx='0' cy='120' r='48'/%3E%3Ccircle cx='120' cy='120' r='48'/%3E"
+    "%3Ccircle cx='60' cy='60' r='28'/%3E%3C/g%3E%3C/svg%3E"
 )
 
 st.markdown(
     """
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700;800&display=swap');
 
   :root {
-    --bg: #F7FAF8;
+    --bg: #F4F7F6;
     --card: #FFFFFF;
-    --ink: #0F172A;
+    --ink: #0B1220;
     --muted: #64748B;
     --line: #E2E8F0;
     --mint: #0D9488;
@@ -611,11 +621,12 @@ st.markdown(
     --sage: #99F6E4;
     --coral: #E11D48;
     --coral-soft: #FFF1F2;
-    --navy: #0F172A;
+    --navy: #0B1220;
+    --hero-ink: #F0FDFA;
     --radius: 16px;
-    --font-display: 'Plus Jakarta Sans', 'Noto Sans KR', 'Noto Sans SC', 'Inter', system-ui, sans-serif;
-    --font-body: 'Inter', 'Noto Sans KR', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
-    --font-ui: 'Plus Jakarta Sans', 'Inter', 'Noto Sans KR', 'Noto Sans SC', system-ui, sans-serif;
+    --font-display: 'Figtree', 'Noto Sans KR', 'Noto Sans SC', system-ui, sans-serif;
+    --font-body: 'Manrope', 'Noto Sans KR', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
+    --font-ui: 'Figtree', 'Manrope', 'Noto Sans KR', 'Noto Sans SC', system-ui, sans-serif;
   }
 
   html, body, [class*="css"], .stApp, .stMarkdown, .stText,
@@ -672,9 +683,8 @@ st.markdown(
   }
   .stApp {
     background:
-      radial-gradient(920px 420px at 8% -10%, #E6FFFA 0%, transparent 58%),
-      radial-gradient(700px 320px at 100% 0%, #F0F9FF 0%, transparent 50%),
-      linear-gradient(180deg, #F8FAFC 0%, #F1F5F4 100%);
+      radial-gradient(800px 360px at 12% -8%, rgba(20, 184, 166, 0.08) 0%, transparent 55%),
+      linear-gradient(180deg, #F7FAF9 0%, #EEF3F1 100%);
   }
   header[data-testid="stHeader"] { background: transparent; }
   #MainMenu, footer, [data-testid="stDeployButton"], [data-testid="stAppDeployButton"],
@@ -682,10 +692,10 @@ st.markdown(
   .block-container {
     max-width: 960px !important;
     margin: 0 auto !important;
-    padding-top: 0.55rem !important;
-    padding-bottom: 128px !important;
-    padding-left: 1rem !important;
-    padding-right: 1rem !important;
+    padding-top: 0.35rem !important;
+    padding-bottom: 118px !important;
+    padding-left: 0.85rem !important;
+    padding-right: 0.85rem !important;
   }
 
   /* Kill Streamlit default pink/red focus rings on segmented controls & buttons. */
@@ -698,16 +708,46 @@ st.markdown(
   }
 
   .vm-header {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 0.2rem;
-    margin: 0 0 0.7rem;
+    gap: 0.35rem;
+    margin: 0 0 0.55rem;
+    padding: 0.95rem 1rem 1.05rem;
+    border-radius: 0 0 22px 22px;
+    overflow: hidden;
+    color: var(--hero-ink);
+    background:
+      radial-gradient(520px 220px at 88% -20%, rgba(45, 212, 191, 0.28) 0%, transparent 60%),
+      radial-gradient(420px 180px at 0% 110%, rgba(13, 148, 136, 0.35) 0%, transparent 55%),
+      linear-gradient(155deg, #042F2E 0%, #0F766E 48%, #115E59 100%);
+    box-shadow: 0 14px 32px rgba(4, 47, 46, 0.22);
+  }
+  .vm-header::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: var(--hero-pattern);
+    background-size: 96px 96px;
+    opacity: 1;
+    pointer-events: none;
+  }
+  .vm-header > * { position: relative; z-index: 1; }
+  .vm-header.compact {
+    padding: 0.7rem 0.9rem 0.75rem;
+    margin-bottom: 0.45rem;
+    border-radius: 0 0 18px 18px;
+  }
+  .vm-header.home {
+    margin-bottom: 0;
+    border-radius: 0;
+    padding-bottom: 0.35rem;
   }
   .vm-brand-row {
     display: flex;
     align-items: center;
-    gap: 11px;
+    gap: 10px;
     flex-wrap: nowrap;
     white-space: nowrap;
     flex-shrink: 0;
@@ -717,9 +757,9 @@ st.markdown(
   .vm-logo {
     flex-shrink: 0 !important;
     display: block;
-    width: 44px !important;
-    height: 44px !important;
-    filter: drop-shadow(0 6px 14px rgba(13,148,136,0.18));
+    width: 40px !important;
+    height: 40px !important;
+    filter: drop-shadow(0 6px 14px rgba(0,0,0,0.22));
   }
   .vm-name,
   h1.vm-name,
@@ -728,10 +768,10 @@ st.markdown(
     margin: 0 !important;
     padding: 0 !important;
     font-family: var(--font-display) !important;
-    font-size: clamp(1.85rem, 7.8vw, 2.1rem) !important; /* ~30–34px */
+    font-size: clamp(1.7rem, 7.2vw, 2rem) !important;
     font-weight: 800 !important;
-    letter-spacing: -0.03em !important;
-    color: #0B1220 !important;
+    letter-spacing: -0.035em !important;
+    color: #F0FDFA !important;
     line-height: 1 !important;
     white-space: nowrap !important;
     word-break: keep-all !important;
@@ -739,40 +779,38 @@ st.markdown(
     flex-shrink: 0 !important;
     max-width: none !important;
     width: auto !important;
+    text-shadow: 0 1px 0 rgba(0,0,0,0.12);
   }
   .vm-au {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    background: linear-gradient(135deg, #0F766E 0%, #14B8A6 100%);
+    background: rgba(240, 253, 250, 0.14);
     color: #ECFDF5;
-    border: none;
-    border-radius: 999px;
-    padding: 0.28rem 0.62rem;
+    border: 1px solid rgba(153, 246, 228, 0.45);
+    border-radius: 8px;
+    padding: 0.26rem 0.55rem;
     font-family: var(--font-ui) !important;
-    font-size: 0.78rem;
+    font-size: 0.72rem;
     font-weight: 800;
-    letter-spacing: 0.11em;
+    letter-spacing: 0.12em;
     white-space: nowrap;
     line-height: 1;
-    box-shadow: 0 4px 14px rgba(15, 118, 110, 0.3);
+    backdrop-filter: blur(6px);
   }
   .vm-tagline {
     display: block;
     margin: 0;
-    padding: 0 0 0 55px;
+    padding: 0;
     font-family: var(--font-ui) !important;
-    font-size: 0.78rem !important;
-    font-weight: 500 !important;
+    font-size: 0.8rem !important;
+    font-weight: 550 !important;
     letter-spacing: -0.01em !important;
-    line-height: 1.3 !important;
-    color: #64748B !important;
+    line-height: 1.35 !important;
+    color: rgba(204, 251, 241, 0.88) !important;
     word-break: keep-all;
-    max-width: 34ch;
-  }
-  @media (max-width: 380px) {
-    .vm-tagline { padding-left: 0; max-width: 100%; }
+    max-width: 36ch;
   }
 
   /* Hidden markers for :has() targeting */
@@ -1044,34 +1082,100 @@ st.markdown(
   }
   .guide-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem;
-    margin: 0.85rem 0 1rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.55rem;
+    margin: 0.65rem 0 0.85rem;
   }
   @media (max-width: 640px) {
     .guide-grid { grid-template-columns: 1fr; }
   }
   .guide-card {
     background: #FFFFFF;
-    border: 1px solid #E5E7EB;
-    border-radius: 16px;
-    padding: 1rem 1.05rem;
+    border: 1px solid rgba(15, 23, 42, 0.07);
+    border-radius: 14px;
+    padding: 0.75rem 0.85rem;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
   }
   .guide-card h4 {
-    margin: 0 0 0.4rem;
+    margin: 0 0 0.3rem;
     font-family: var(--font-ui) !important;
-    font-size: 0.8rem; /* ~12.8px labels */
+    font-size: 0.72rem;
     font-weight: 750;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
-    color: #059669;
+    color: #0F766E;
   }
   .guide-card p {
     margin: 0;
-    color: #374151;
-    font-size: 0.98rem; /* ~15.7px body */
-    line-height: 1.5;
-    font-weight: 450;
+    color: #334155;
+    font-size: 0.88rem;
+    line-height: 1.45;
+    font-weight: 500;
+  }
+  .scan-info-card {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: 0.85rem;
+    align-items: stretch;
+    background: linear-gradient(160deg, #042F2E 0%, #0F766E 42%, #FFFFFF 42%);
+    border: 1px solid rgba(15, 118, 110, 0.18);
+    border-radius: 20px;
+    padding: 0.85rem;
+    margin: 0.55rem 0 0.75rem;
+    overflow: hidden;
+    box-shadow: 0 12px 28px rgba(4, 47, 46, 0.12);
+  }
+  .scan-info-media {
+    background: rgba(240, 253, 250, 0.92);
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    padding: 0.45rem;
+    min-height: 112px;
+  }
+  .scan-info-media img {
+    width: 100%;
+    height: 100px;
+    object-fit: contain;
+  }
+  .scan-info-body h3 {
+    margin: 0 0 0.35rem;
+    font-family: var(--font-display) !important;
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    color: #0B1220;
+    line-height: 1.25;
+  }
+  .scan-info-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin: 0 0 0.45rem;
+  }
+  .scan-pill {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 8px;
+    padding: 0.2rem 0.48rem;
+    font-size: 0.7rem;
+    font-weight: 750;
+    background: #F0FDFA;
+    color: #0F766E;
+    border: 1px solid #99F6E4;
+  }
+  .scan-info-dose {
+    margin: 0;
+    font-size: 0.82rem;
+    line-height: 1.4;
+    color: #475569;
+    font-weight: 550;
+  }
+  @media (max-width: 420px) {
+    .scan-info-card {
+      grid-template-columns: 1fr;
+      background: linear-gradient(180deg, #0F766E 0%, #0F766E 28%, #FFFFFF 28%);
+    }
   }
   .ai-report {
     background: linear-gradient(160deg, #ECFDF5 0%, #FFFFFF 38%, #EEF2FF 100%);
@@ -1269,34 +1373,64 @@ st.markdown(
     margin-top: 0.15rem !important;
   }
   .duty-bar-wrap {
-    background: #F3F4F6;
+    background: #E2E8F0;
     border-radius: 999px;
-    height: 8px;
+    height: 6px;
     overflow: hidden;
-    margin: 0.35rem 0 0.35rem;
+    margin: 0.35rem 0 0.2rem;
   }
   .duty-bar {
     height: 100%;
-    background: linear-gradient(90deg, #0F766E, #14B8A6);
+    background: linear-gradient(90deg, #0F766E, #2DD4BF);
     border-radius: 999px;
+    transition: width 0.35s ease;
   }
   .duty-bar.over { background: linear-gradient(90deg, #DC2626, #F97316); }
+  .strava-gauge {
+    margin: 0.15rem 0 0.35rem;
+  }
+  .strava-gauge-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .strava-gauge-value {
+    font-family: var(--font-display) !important;
+    font-size: 1.65rem;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    color: #0B1220;
+    line-height: 1;
+  }
+  .strava-gauge-denom {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #94A3B8;
+    letter-spacing: -0.02em;
+  }
+  .strava-gauge-meta {
+    font-size: 0.78rem;
+    font-weight: 650;
+    color: #64748B;
+    text-align: right;
+  }
   .duty-dest-row {
     display: flex;
     gap: 0.35rem;
     margin: 0 0 0.55rem;
   }
   .duty-caption {
-    margin: 0.15rem 0 0.35rem;
-    font-size: 0.75rem;
-    line-height: 1.35;
-    color: #64748B;
+    margin: 0.1rem 0 0.2rem;
+    font-size: 0.68rem;
+    line-height: 1.3;
+    color: #94A3B8;
     word-break: keep-all;
   }
   .duty-meter-line {
-    margin: 0 0 0.2rem;
+    margin: 0;
     color: #0F172A;
-    font-size: 0.92rem;
+    font-size: 0.88rem;
     font-weight: 750;
     letter-spacing: -0.01em;
   }
@@ -1434,36 +1568,7 @@ st.markdown(
     font-size: 1rem;
     vertical-align: middle;
   }
-  .scan-result-head {
-    display: flex;
-    gap: 1rem;
-    align-items: center;
-    background: #FFFFFF;
-    border: 1px solid #E5E7EB;
-    border-radius: 16px;
-    padding: 1rem;
-    margin: 0.75rem 0;
-  }
-  .scan-result-head img {
-    width: 96px;
-    height: 96px;
-    object-fit: contain;
-    border-radius: 12px;
-    background: #F3FAF6;
-  }
-  .scan-result-head h3 {
-    margin: 0 0 0.25rem;
-    font-family: var(--font-display) !important;
-    font-size: 1.05rem;
-    font-weight: 750;
-    letter-spacing: -0.02em;
-  }
-  .scan-result-head p {
-    margin: 0;
-    color: #6B7280;
-    font-size: 0.8rem;
-    line-height: 1.5;
-  }
+  .scan-result-head { display: none; }
 
   .progress {
     display: flex;
@@ -1540,20 +1645,60 @@ st.markdown(
     flex-direction: column;
     align-items: flex-start;
     justify-content: flex-start;
-    gap: 0.35rem;
-    margin: 0.2rem 0 0.55rem;
+    gap: 0.28rem;
+    margin: 0.1rem 0 0.4rem;
     animation: chatIn 0.35s ease both;
+  }
+  /* Typewriter continues the dark teal hero band on Step 1 */
+  .hero-type.in-hero {
+    position: relative;
+    z-index: 1;
+    margin: 0 0 0.5rem;
+    padding: 0.15rem 1rem 1rem;
+    border-radius: 0 0 22px 22px;
+    overflow: hidden;
+    background:
+      radial-gradient(520px 220px at 88% -40%, rgba(45, 212, 191, 0.22) 0%, transparent 60%),
+      linear-gradient(180deg, #115E59 0%, #0F766E 55%, #0D9488 100%);
+    box-shadow: 0 14px 32px rgba(4, 47, 46, 0.18);
+  }
+  .hero-type.in-hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: var(--hero-pattern, none);
+    background-size: 96px 96px;
+    pointer-events: none;
+  }
+  .hero-type.in-hero > * { position: relative; z-index: 1; }
+  .hero-type.in-hero h1 {
+    color: #F8FAFC !important;
+    max-width: 16ch;
+    font-size: clamp(1.55rem, 7.2vw, 1.95rem) !important;
+    text-shadow: 0 1px 12px rgba(0,0,0,0.18);
+  }
+  .hero-type.in-hero .hero-accent {
+    color: #5EEAD4 !important;
+    background: linear-gradient(180deg, transparent 64%, rgba(94, 234, 212, 0.35) 64%);
+  }
+  .hero-type.in-hero .hero-sub {
+    color: rgba(204, 251, 241, 0.9) !important;
+    font-size: 0.86rem;
+    font-weight: 550;
+  }
+  .hero-type.in-hero .cursor {
+    background: #5EEAD4;
   }
   .hero-type h1 {
     margin: 0 !important;
     padding: 0 !important;
     font-family: var(--font-display) !important;
-    font-size: clamp(1.75rem, 8vw, 2.125rem) !important; /* ~28–34px questions */
+    font-size: clamp(1.65rem, 7.5vw, 2rem) !important;
     font-weight: 800 !important;
     letter-spacing: -0.035em !important;
     line-height: 1.12 !important;
     color: #0B1220 !important;
-    max-width: 12ch;
+    max-width: 14ch;
     overflow-wrap: anywhere;
     word-break: keep-all;
   }
@@ -1566,10 +1711,10 @@ st.markdown(
   .hero-type .hero-sub {
     margin: 0;
     font-family: var(--font-ui) !important;
-    font-size: 0.94rem; /* supporting line under question */
+    font-size: 0.9rem;
     font-weight: 600;
     letter-spacing: -0.015em;
-    line-height: 1.4;
+    line-height: 1.35;
     color: #64748B;
   }
   .hero-type .cursor {
@@ -1640,29 +1785,27 @@ st.markdown(
 
   .choice-hint {
     color: var(--muted);
-    font-size: 0.78rem; /* helper ~12.5px */
-    margin: 0 0 0.7rem;
-    font-weight: 400;
+    font-size: 0.72rem;
+    margin: 0.35rem 0 0.45rem;
+    font-weight: 500;
     letter-spacing: 0;
-    line-height: 1.45;
+    line-height: 1.35;
   }
   /* Full visual card — Streamlit button sits as a transparent hit target on top. */
   .sym-tile {
     background: #FFFFFF;
-    border: 1px solid rgba(15, 23, 42, 0.08);
-    border-radius: 20px;
-    padding: 0.8rem 0.85rem 0.75rem;
-    min-height: 142px;
-    height: 142px;
+    border: 1px solid rgba(15, 23, 42, 0.07);
+    border-radius: 16px;
+    padding: 0.65rem 0.7rem 0.6rem;
+    min-height: 108px;
+    height: 108px;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
     pointer-events: none;
-    box-shadow:
-      0 1px 0 rgba(255,255,255,0.8) inset,
-      0 8px 22px rgba(15, 23, 42, 0.06);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.045);
     overflow: hidden;
   }
   .sym-tile.on {
@@ -1743,7 +1886,7 @@ st.markdown(
   div[data-testid="stHorizontalBlock"]:has(.sym-tile) {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 0.65rem !important;
+    gap: 0.5rem !important;
     flex-wrap: nowrap !important;
     align-items: stretch !important;
   }
@@ -1752,7 +1895,7 @@ st.markdown(
     min-width: 0 !important;
     max-width: none !important;
     flex: none !important;
-    height: 142px !important;
+    height: 108px !important;
   }
   @media (min-width: 769px) {
     div[data-testid="stHorizontalBlock"]:has(.solution-card),
@@ -1964,33 +2107,41 @@ st.markdown(
 
   .deal-card {
     background: #FFFFFF;
-    border: 1px solid #E5E7EB;
-    border-radius: 16px;
+    border: 1px solid rgba(15, 23, 42, 0.07);
+    border-radius: 18px;
     overflow: hidden;
     height: 100%;
     display: flex;
     flex-direction: column;
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.05);
   }
   .deal-img-wrap {
     background-color: #F3FAF6;
     background-repeat: no-repeat, no-repeat;
     background-position: center, center;
     background-size: contain, contain;
-    aspect-ratio: 1 / 1;
+    aspect-ratio: 16 / 11;
     display: grid;
     place-items: center;
     overflow: hidden;
     position: relative;
-    padding: 0.85rem;
+    padding: 0.7rem;
     box-sizing: border-box;
     border-radius: 0;
   }
   .deal-body {
-    padding: 0.85rem 0.9rem 1rem;
+    padding: 0.75rem 0.85rem 0.9rem;
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
+    gap: 0.28rem;
     flex: 1;
+  }
+  .deal-price-row {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.45rem;
+    margin: 0 0 0.1rem;
   }
   .rank {
     display: inline-flex;
@@ -1998,65 +2149,74 @@ st.markdown(
     gap: 0.25rem;
     background: var(--navy);
     color: #fff;
-    border-radius: 999px;
-    padding: 0.15rem 0.5rem;
-    font-size: 0.72rem;
-    font-weight: 700;
+    border-radius: 7px;
+    padding: 0.14rem 0.45rem;
+    font-size: 0.68rem;
+    font-weight: 750;
   }
   .rank.best { background: #064E3B; }
   .store {
     display: inline-flex;
-    border-radius: 999px;
-    padding: 0.15rem 0.5rem;
-    font-size: 0.72rem;
+    border-radius: 7px;
+    padding: 0.14rem 0.45rem;
+    font-size: 0.68rem;
     font-weight: 700;
-    background: #F1F4F2;
+    background: #F1F5F9;
     color: var(--navy);
   }
   .off {
     display: inline-flex;
-    border-radius: 999px;
-    padding: 0.15rem 0.5rem;
+    border-radius: 7px;
+    padding: 0.18rem 0.5rem;
     font-size: 0.72rem;
-    font-weight: 700;
+    font-weight: 800;
     background: var(--coral-soft);
     color: var(--coral);
+    letter-spacing: 0.02em;
   }
   .deal-brand {
     color: var(--muted);
-    font-size: 0.75rem;
+    font-size: 0.7rem;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
     overflow-wrap: anywhere;
     word-break: keep-all;
   }
   .deal-title {
     font-family: var(--font-display) !important;
     font-weight: 750;
-    font-size: 0.98rem; /* answer title */
-    line-height: 1.4;
+    font-size: 0.95rem;
+    line-height: 1.35;
     margin: 0;
-    min-height: 2.6em;
-    letter-spacing: 0;
+    min-height: 0;
+    letter-spacing: -0.015em;
     overflow-wrap: anywhere;
     word-break: keep-all;
     hyphens: none;
   }
   .deal-price {
-    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-size: 1.35rem;
+    font-family: var(--font-display) !important;
+    font-size: 1.55rem;
     font-weight: 800;
-    letter-spacing: 0;
+    letter-spacing: -0.035em;
+    color: #0B1220;
+    line-height: 1;
   }
   .deal-was {
     color: var(--muted);
     text-decoration: line-through;
-    font-size: 0.82rem;
-    margin-left: 0.35rem;
+    font-size: 0.78rem;
+    margin-left: 0.15rem;
   }
-  .deal-unit { color: var(--muted); font-size: 0.78rem; font-weight: 600; }
-  .deal-why { color: #4F5F58; font-size: 0.8rem; line-height: 1.4; min-height: 2.4em; }
+  .deal-unit { color: var(--muted); font-size: 0.72rem; font-weight: 600; }
+  .deal-why {
+    color: #64748B;
+    font-size: 13px;
+    line-height: 1.4;
+    min-height: 0;
+    font-weight: 500;
+  }
   .deal-cta {
     margin-top: auto;
     display: inline-flex;
@@ -2490,58 +2650,88 @@ st.markdown(
     overflow-wrap: anywhere;
   }
 
-  /* Mobile layout polish (360–430px phones included) */
+  /* Mobile layout polish — first viewport: hero → question → 2-col tiles → dock */
   @media (max-width: 768px) {
     .block-container {
-      padding-left: 0.75rem !important;
-      padding-right: 0.75rem !important;
-      padding-bottom: 128px !important;
+      padding-left: 0.7rem !important;
+      padding-right: 0.7rem !important;
+      padding-top: 0.2rem !important;
+      padding-bottom: 112px !important;
+    }
+    .vm-header {
+      margin-left: -0.7rem;
+      margin-right: -0.7rem;
+      padding: 0.8rem 0.85rem 0.9rem;
+    }
+    .vm-header.home {
+      padding-bottom: 0.3rem;
+    }
+    .vm-header.compact { padding: 0.6rem 0.85rem 0.65rem; }
+    .hero-type.in-hero {
+      margin-left: -0.7rem;
+      margin-right: -0.7rem;
+      padding: 0.1rem 0.85rem 0.9rem;
+      margin-bottom: 0.4rem;
     }
     .vm-name,
     h1.vm-name,
     span.vm-name {
-      font-size: clamp(1.85rem, 8vw, 2.1rem) !important;
+      font-size: clamp(1.55rem, 7.5vw, 1.85rem) !important;
       white-space: nowrap !important;
       overflow-wrap: normal !important;
       word-break: keep-all !important;
     }
+    .hero-type.in-hero h1 {
+      font-size: clamp(1.4rem, 6.8vw, 1.75rem) !important;
+      line-height: 1.12 !important;
+      max-width: 18ch;
+    }
     .hero-type h1 {
-      font-size: clamp(1.75rem, 8.2vw, 2.125rem) !important;
+      font-size: clamp(1.45rem, 7vw, 1.85rem) !important;
       line-height: 1.12 !important;
     }
     .solution-card p,
     .guide-card p,
     .share-card-box,
     .chat-bubble p {
-      font-size: 0.98rem !important;
-      line-height: 1.5 !important;
+      font-size: 0.9rem !important;
+      line-height: 1.45 !important;
     }
     .choice-hint,
     .ai-muted,
     .privacy-summary {
-      font-size: 0.78rem !important;
+      font-size: 0.7rem !important;
     }
-    h2 { font-size: 1.15rem !important; line-height: 1.3 !important; }
-    h3 { font-size: 1.02rem !important; line-height: 1.35 !important; }
-    .progress { margin: 0.3rem 0 0.8rem; }
+    h2 { font-size: 1.1rem !important; line-height: 1.3 !important; }
+    h3 { font-size: 1rem !important; line-height: 1.3 !important; }
+    .progress { margin: 0.2rem 0 0.55rem; }
     .step-pill {
-      font-size: 0.62rem !important;
-      padding: 0.35rem 0.2rem !important;
-      min-height: 2.05rem !important;
-      height: 2.05rem !important;
+      font-size: 0.58rem !important;
+      padding: 0.28rem 0.15rem !important;
+      min-height: 1.75rem !important;
+      height: 1.75rem !important;
     }
     .sym-tile {
-      min-height: 142px;
-      height: 142px;
-      padding: 0.72rem 0.72rem 0.68rem;
-      border-radius: 20px;
+      min-height: 100px;
+      height: 100px;
+      padding: 0.55rem 0.6rem 0.5rem;
+      border-radius: 14px;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.sym-tile) {
+      gap: 0.42rem !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.sym-tile) > div[data-testid="stColumn"] {
+      height: 100px !important;
     }
     .sym-tile-title {
-      font-size: 0.8rem !important;
-      line-height: 1.3 !important;
+      font-size: 0.78rem !important;
+      line-height: 1.25 !important;
       word-break: keep-all !important;
       overflow-wrap: anywhere !important;
     }
+    .sym-tile-check { font-size: 0.55rem; min-height: 0.85rem; height: 0.85rem; }
+    .deal-price { font-size: 1.4rem !important; }
+    .deal-why { font-size: 13px !important; }
     .deal-card,
     .solution-card,
     .smart-save-card {
@@ -2869,11 +3059,15 @@ def db_ready() -> bool:
 
 
 def render_brand_header() -> None:
-    """Bold brand mark + one-line identity tagline; modes live in the bottom dock."""
+    """Dark teal Strava/Cal-AI hero: brand + identity; modes live in the bottom dock."""
     lang = current_lang()
+    nav_root = st.session_state.get("nav_root") or "symptoms"
+    step = int(st.session_state.get("flow_step") or 1)
+    home = nav_root == "symptoms" and step <= 1
+    shell = "vm-header home" if home else "vm-header compact"
     st.markdown(
         (
-            '<div class="vm-header">'
+            f'<div class="{shell}" style="--hero-pattern:url(\'{_HERO_PATTERN_SVG}\')">'
             '<div class="vm-brand-row">'
             f"{CAPSULE_LOGO_SVG}"
             '<span class="vm-name">VitaMatch</span>'
@@ -3280,6 +3474,9 @@ def render_scan_picker() -> None:
 
 
 def render_progress(step: int) -> None:
+    # Keep the first viewport free for brand → question → symptom tiles.
+    if int(step) <= 1:
+        return
     lang = current_lang()
     labels = [t("step_symptoms", lang), t("step_solution", lang), t("step_recommend", lang)]
     pills = []
@@ -3333,13 +3530,16 @@ def hero_html(
     accent: str = "",
     subtitle: str = "",
     show_subtitle: bool = False,
+    in_hero: bool = False,
 ) -> str:
     body = _accent_hero_text(text, accent).replace("\n", "<br/>")
     cursor = '<span class="cursor"></span>' if show_cursor else ""
     sub = ""
     if show_subtitle and subtitle:
         sub = f'<p class="hero-sub">{esc(subtitle)}</p>'
-    return f'<div class="hero-type"><h1>{body}{cursor}</h1>{sub}</div>'
+    cls = "hero-type in-hero" if in_hero else "hero-type"
+    style = f' style="--hero-pattern:url(\'{_HERO_PATTERN_SVG}\')"' if in_hero else ""
+    return f'<div class="{cls}"{style}><h1>{body}{cursor}</h1>{sub}</div>'
 
 
 def type_bot_message(key: str, text: str, *, chars_per_tick: int = 4, delay: float = 0.012) -> None:
@@ -3367,13 +3567,20 @@ def type_hero_message(
     subtitle: str = "",
     chars_per_tick: int = 1,
     delay: float = 0.03,
+    in_hero: bool = False,
 ) -> None:
     """Large Cal-AI-style typewriter for the Step 1 hero question."""
     typed: set = st.session_state.typed_keys
     slot = st.empty()
     if key in typed:
         slot.markdown(
-            hero_html(text, accent=accent, subtitle=subtitle, show_subtitle=True),
+            hero_html(
+                text,
+                accent=accent,
+                subtitle=subtitle,
+                show_subtitle=True,
+                in_hero=in_hero,
+            ),
             unsafe_allow_html=True,
         )
         return
@@ -3381,12 +3588,24 @@ def type_hero_message(
     for i in range(0, len(text), max(1, chars_per_tick)):
         shown = text[: i + chars_per_tick]
         slot.markdown(
-            hero_html(shown, show_cursor=True, accent=accent, subtitle=subtitle),
+            hero_html(
+                shown,
+                show_cursor=True,
+                accent=accent,
+                subtitle=subtitle,
+                in_hero=in_hero,
+            ),
             unsafe_allow_html=True,
         )
         time.sleep(delay)
     slot.markdown(
-        hero_html(text, accent=accent, subtitle=subtitle, show_subtitle=True),
+        hero_html(
+            text,
+            accent=accent,
+            subtitle=subtitle,
+            show_subtitle=True,
+            in_hero=in_hero,
+        ),
         unsafe_allow_html=True,
     )
     typed.add(key)
@@ -3616,10 +3835,11 @@ def render_choice_grid() -> None:
 def render_symptom_step() -> None:
     lang = current_lang()
     type_hero_message(
-        f"step1_hero_v4_{lang}",
+        f"step1_hero_v5_{lang}",
         t("step1_question", lang),
         accent=t("step1_accent", lang),
         subtitle=t("step1_sub", lang),
+        in_hero=True,
     )
     st.markdown(
         f'<p class="choice-hint">{esc(t("choice_hint", lang))}</p>',
@@ -3927,15 +4147,16 @@ def render_deal_card(
         '<article class="deal-card">'
         f"{media}"
         '<div class="deal-body">'
-        f'<div style="display:flex;gap:0.35rem;flex-wrap:wrap;align-items:center;">'
+        f'<div class="deal-price-row">'
+        f'<span class="deal-price">A${row.sale_price:.2f}</span>{was}{off}</div>'
+        f'<div style="display:flex;gap:0.3rem;flex-wrap:wrap;align-items:center;">'
         f'<span class="{rank_cls}">{rank_label}</span>'
-        f'<span class="store">{esc(store)}</span>{off}</div>'
+        f'<span class="store">{esc(store)}</span></div>'
         f'<div class="deal-brand">{esc(row.brand or "")}</div>'
         f'<h3 class="deal-title">{esc(title)}</h3>'
+        f'<div class="deal-why">{esc(why)}</div>'
         f'<div class="deal-unit">{esc(row.main_ingredient or "Supplement")}'
         f'{(" · " + esc(pack)) if pack else ""} · {esc(unit)}</div>'
-        f'<div><span class="deal-price">A${row.sale_price:.2f}</span>{was}</div>'
-        f'<div class="deal-why">{esc(why)}</div>'
         f"{cta}"
         f"{nearest_block}"
         "</div></article>"
@@ -4706,26 +4927,36 @@ def render_duty_free_basket_panel(*, key_prefix: str = "duty") -> None:
     meter_html = ""
     over = False
     over_msg = ""
-    caption = ""
     if dest == DEST_CN:
         gauge = cn_customs_gauge(basket)
         pct = gauge["pct"] if basket else 0
         over = bool(gauge["over"])
         bar_cls = "duty-bar over" if over else "duty-bar"
+        used_rmb = int(gauge["used_rmb"])
+        limit_rmb = int(gauge["limit_rmb"])
         meter_html = (
-            f'<p class="duty-meter-line">'
-            f'{esc(t("report_duty_progress_cn", lang).format(**gauge))}</p>'
+            f'<div class="strava-gauge">'
+            f'<div class="strava-gauge-top">'
+            f'<span class="strava-gauge-value">¥{used_rmb:,}'
+            f'<span class="strava-gauge-denom"> / ¥{limit_rmb:,}</span></span>'
+            f'<span class="strava-gauge-meta">≈ A${gauge["used_aud"]:.0f}</span>'
+            f"</div>"
             f'<div class="duty-bar-wrap"><div class="{bar_cls}" style="width:{pct}%;"></div></div>'
             f'<p class="duty-caption">{esc(t("report_duty_caption_cn", lang))}</p>'
+            f"</div>"
         )
         over_msg = t("report_duty_over_cn", lang)
     elif dest == DEST_AU:
         total = basket_aud_total(basket)
         saved = basket_savings_aud(basket)
         meter_html = (
-            f'<p class="duty-meter-line">'
-            f'{esc(t("report_duty_progress_au", lang).format(total=total, saved=saved))}</p>'
+            f'<div class="strava-gauge">'
+            f'<div class="strava-gauge-top">'
+            f'<span class="strava-gauge-value">A${total:.2f}</span>'
+            f'<span class="strava-gauge-meta">−A${saved:.2f}</span>'
+            f"</div>"
             f'<p class="duty-caption">{esc(t("report_duty_caption_au", lang))}</p>'
+            f"</div>"
         )
     else:
         used, left = duty_free_totals(basket)
@@ -4733,15 +4964,21 @@ def render_duty_free_basket_panel(*, key_prefix: str = "duty") -> None:
         over = used > 6
         bar_cls = "duty-bar over" if over else "duty-bar"
         meter_html = (
-            f'<p class="duty-meter-line">'
-            f'{esc(t("report_duty_progress_kr", lang).format(used=used, left=left))}</p>'
+            f'<div class="strava-gauge">'
+            f'<div class="strava-gauge-top">'
+            f'<span class="strava-gauge-value">{used}'
+            f'<span class="strava-gauge-denom"> / 6</span></span>'
+            f'<span class="strava-gauge-meta">'
+            f'{esc({LANG_KO: f"여유 {left}병", LANG_ZH: f"还可 {left} 瓶"}.get(lang, f"{left} left"))}'
+            f'</span>'
+            f"</div>"
             f'<div class="duty-bar-wrap"><div class="{bar_cls}" style="width:{pct}%;"></div></div>'
             f'<p class="duty-caption">{esc(t("report_duty_caption_kr", lang))}</p>'
+            f"</div>"
         )
         over_msg = t("report_duty_over", lang)
 
     st.markdown(meter_html, unsafe_allow_html=True)
-    st.caption(t("report_duty_disclaimer", lang))
     if over and over_msg:
         st.warning(over_msg)
     if not basket:
@@ -5717,21 +5954,35 @@ def render_scan_result(scan) -> None:
         form_label=f"{scan.total_count} {scan.form}",
     )
     source_label = scan.source or "unknown"
+    daily_lbl = "每日" if lang == LANG_ZH else ("하루" if lang == LANG_KO else "Daily")
+    dose_line = guide.get("dose") or (
+        f"{daily_lbl} {scan.daily_dose:g} · {scan.total_count} {scan.form}"
+    )
+    caution_line = (caution_text(scan.main_ingredient, lang) or "").strip()
     st.markdown(
         (
-            '<div class="scan-result-head">'
+            '<div class="scan-info-card">'
+            f'<div class="scan-info-media">'
             f'<img src="{img_src_attr(bottle)}" alt="{esc(scan.product_name)}" />'
-            "<div>"
+            "</div>"
+            '<div class="scan-info-body">'
             f"<h3>{esc(scan.brand)} · {esc(scan.product_name)}</h3>"
-            f"<p>{esc(scan.main_ingredient)} · "
-            f"{'每日' if lang == LANG_ZH else ('하루' if lang == LANG_KO else 'Daily')} {scan.daily_dose:g} · "
-            f"{scan.total_count} {esc(scan.form)}"
-            f" · <b>{esc(source_label)}</b></p>"
-            "</div></div>"
+            '<div class="scan-info-pills">'
+            f'<span class="scan-pill">{esc(scan.main_ingredient)}</span>'
+            f'<span class="scan-pill">{daily_lbl} {scan.daily_dose:g}</span>'
+            f'<span class="scan-pill">{scan.total_count} {esc(scan.form)}</span>'
+            "</div>"
+            f'<p class="scan-info-dose">{esc(dose_line)}</p>'
+            + (
+                f'<p class="scan-info-dose" style="margin-top:0.25rem;">{esc(caution_line)}</p>'
+                if caution_line
+                else ""
+            )
+            + "</div></div>"
         ),
         unsafe_allow_html=True,
     )
-    # One-line explanation whenever a demo badge/result is shown.
+    # Soft consumer note for demo fallback — never expose raw source/debug labels.
     if str(source_label).startswith("demo") or source_label == "demo":
         reason = (st.session_state.get("scan_demo_reason") or "").strip()
         if not reason:
@@ -5741,9 +5992,6 @@ def render_scan_result(scan) -> None:
             st.info(demo_why.format(reason=reason))
         except Exception:  # noqa: BLE001
             st.info(f"{demo_why} {reason}")
-        pick = t("scan_pick_replace", lang)
-        if pick and pick != "scan_pick_replace":
-            st.caption(pick)
 
     gift_body = guide["gift"]
     tip_key = {
