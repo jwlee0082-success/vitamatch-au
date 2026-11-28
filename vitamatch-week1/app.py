@@ -551,7 +551,7 @@ st.set_page_config(
 )
 
 CAPSULE_LOGO_SVG = (
-    '<svg class="vm-logo" width="44" height="44" viewBox="4 4 56 56" fill="none" '
+    '<svg class="vm-logo" width="52" height="52" viewBox="4 4 56 56" fill="none" '
     'xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
     '<defs>'
     '<linearGradient id="capLeft" x1="8" y1="12" x2="34" y2="52" gradientUnits="userSpaceOnUse">'
@@ -581,7 +581,7 @@ CAPSULE_LOGO_SVG = (
 st.markdown(
     """
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
 
   :root {
     --bg: #F7FAF8;
@@ -684,13 +684,14 @@ st.markdown(
   .vm-header {
     display: flex;
     flex-direction: column;
-    gap: 0;
-    margin: 0 0 0.55rem;
+    align-items: flex-start;
+    gap: 0.28rem;
+    margin: 0.1rem 0 0.85rem;
   }
   .vm-brand-row {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     flex-wrap: nowrap;
     white-space: nowrap;
     flex-shrink: 0;
@@ -700,9 +701,9 @@ st.markdown(
   .vm-logo {
     flex-shrink: 0 !important;
     display: block;
-    width: 34px !important;
-    height: 34px !important;
-    filter: drop-shadow(0 4px 10px rgba(13,148,136,0.14));
+    width: 48px !important;
+    height: 48px !important;
+    filter: drop-shadow(0 6px 14px rgba(13,148,136,0.18));
   }
   .vm-name,
   h1.vm-name,
@@ -711,11 +712,11 @@ st.markdown(
     margin: 0 !important;
     padding: 0 !important;
     font-family: var(--font-display) !important;
-    font-size: 1.28rem !important;
+    font-size: clamp(1.45rem, 5.5vw, 1.75rem) !important;
     font-weight: 800 !important;
-    letter-spacing: -0.02em !important;
-    color: var(--ink) !important;
-    line-height: 1.1 !important;
+    letter-spacing: -0.035em !important;
+    color: #0B1220 !important;
+    line-height: 1.05 !important;
     white-space: nowrap !important;
     word-break: keep-all !important;
     overflow-wrap: normal !important;
@@ -728,18 +729,34 @@ st.markdown(
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    background: linear-gradient(135deg, #CCFBF1, #F0FDFA);
-    color: var(--mint-deep);
-    border: 1px solid #99F6E4;
+    background: linear-gradient(135deg, #0F766E 0%, #14B8A6 100%);
+    color: #ECFDF5;
+    border: none;
     border-radius: 999px;
-    padding: 0.12rem 0.45rem;
+    padding: 0.22rem 0.58rem;
     font-family: var(--font-ui) !important;
-    font-size: 0.62rem;
+    font-size: 0.72rem;
     font-weight: 800;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.1em;
     white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(15, 118, 110, 0.28);
   }
-  .vm-tagline { display: none; }
+  .vm-tagline {
+    display: block;
+    margin: 0;
+    padding: 0 0 0 58px;
+    font-family: var(--font-ui) !important;
+    font-size: 0.8rem !important;
+    font-weight: 500 !important;
+    letter-spacing: -0.01em !important;
+    line-height: 1.35 !important;
+    color: #64748B !important;
+    word-break: keep-all;
+    max-width: 34ch;
+  }
+  @media (max-width: 380px) {
+    .vm-tagline { padding-left: 0; max-width: 100%; }
+  }
 
   /* Hidden markers for :has() targeting */
   .vm-bottom-dock,
@@ -818,19 +835,25 @@ st.markdown(
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) .stButton > button {
     width: 100% !important;
-    min-height: 48px !important;
-    height: 48px !important;
+    min-height: 52px !important;
+    height: 52px !important;
     border-radius: 14px !important;
     border: 1px solid transparent !important;
     box-shadow: none !important;
     font-family: var(--font-ui) !important;
-    font-size: 0.78rem !important;
+    font-size: 0.72rem !important;
     font-weight: 750 !important;
     letter-spacing: 0 !important;
     color: #94A3B8 !important;
     background: transparent !important;
     white-space: nowrap !important;
-    padding: 0 0.25rem !important;
+    padding: 0 0.2rem !important;
+  }
+  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-sheet) .stButton > button {
+    min-height: 48px !important;
+    height: 48px !important;
+    border-radius: 14px !important;
+    font-size: 0.85rem !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) .stButton > button[kind="primary"] {
     background: #14B8A6 !important;
@@ -1238,25 +1261,38 @@ st.markdown(
     color: #0F766E;
   }
   .scan-hero {
-    background: #FFFFFF;
-    border: 1px solid #E5E7EB;
-    border-radius: 18px;
-    padding: 1.1rem 1.2rem 1.2rem;
-    margin: 0.5rem 0 1rem;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0.15rem 0 0.55rem;
+    margin: 0 0 0.65rem;
+    box-shadow: none;
   }
   .scan-hero h2 {
-    margin: 0 0 0.35rem;
-    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-size: 1.35rem;
+    margin: 0 0 0.2rem;
+    font-family: var(--font-display) !important;
+    font-size: clamp(1.35rem, 5vw, 1.65rem);
     font-weight: 800;
-    letter-spacing: 0;
-    color: #111827;
+    letter-spacing: -0.03em;
+    color: #0B1220;
   }
   .scan-hero p {
     margin: 0;
-    color: #6B7280;
-    font-size: 0.92rem;
-    line-height: 1.55;
+    color: #64748B;
+    font-size: 0.88rem;
+    line-height: 1.4;
+  }
+  .vm-scan-card-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 10px;
+    background: #F0FDFA;
+    margin-right: 0.45rem;
+    font-size: 1rem;
+    vertical-align: middle;
   }
   .scan-result-head {
     display: flex;
@@ -1344,12 +1380,12 @@ st.markdown(
     margin: 0 !important;
     padding: 0 !important;
     font-family: var(--font-display) !important;
-    font-size: clamp(1.55rem, 6.2vw, 2.15rem) !important;
+    font-size: clamp(1.7rem, 7vw, 2.35rem) !important;
     font-weight: 800 !important;
-    letter-spacing: -0.03em !important;
-    line-height: 1.22 !important;
+    letter-spacing: -0.035em !important;
+    line-height: 1.18 !important;
     color: #0B1220 !important;
-    max-width: 16ch;
+    max-width: 14ch;
     overflow-wrap: anywhere;
     word-break: keep-all;
   }
@@ -2396,7 +2432,7 @@ def init_state() -> None:
         "checkup_show_deals": False,
         "checkup_unlocked": False,
         "checkup_vision_cache": {},  # sha256 → structured result dict only
-        "checkup_show_test_unlock": True,  # hide in production by setting False
+        "checkup_show_test_unlock": False,  # enable only for local QA
     }
     for key, value in defaults.items():
         if key not in st.session_state:
@@ -2568,7 +2604,8 @@ def db_ready() -> bool:
 
 
 def render_brand_header() -> None:
-    """Simple top brand row — modes/language live in the bottom dock."""
+    """Bold brand mark + one-line identity tagline; modes live in the bottom dock."""
+    lang = current_lang()
     st.markdown(
         (
             '<div class="vm-header">'
@@ -2576,7 +2613,9 @@ def render_brand_header() -> None:
             f"{CAPSULE_LOGO_SVG}"
             '<span class="vm-name">VitaMatch</span>'
             '<span class="vm-au">AU</span>'
-            "</div></div>"
+            "</div>"
+            f'<p class="vm-tagline">{esc(t("tagline", lang))}</p>'
+            "</div>"
         ),
         unsafe_allow_html=True,
     )
@@ -2639,43 +2678,30 @@ def _inject_capture_environment() -> None:
 
 
 def render_inapp_browser_banner(lang: str) -> None:
-    """Detect Kakao/WeChat-style webviews and offer a copy-link escape hatch."""
+    """Compact accordion for in-app browser camera workarounds + copy-link."""
     try:
         import streamlit.components.v1 as components
     except Exception:  # noqa: BLE001
         components = None
 
-    title = esc(t("inapp_browser_title", lang))
-    body = esc(t("inapp_browser_body", lang))
-    copy_label = esc(t("inapp_copy_link", lang))
-    copied_label = esc(t("inapp_copied", lang))
-    # Always show static tip (reliable); JS enhances with copy + auto-show for in-app UA.
-    st.markdown(
-        (
-            f'<div class="vm-inapp-banner" id="vm-inapp-static">'
-            f"<strong>{title}</strong>{body}"
-            f"</div>"
-        ),
-        unsafe_allow_html=True,
-    )
-    if components is None:
-        return
-    components.html(
-        f"""
-<div style="font-family:system-ui,sans-serif;">
+    with st.expander(t("inapp_help_label", lang), expanded=False):
+        st.caption(t("inapp_browser_body", lang))
+        if components is None:
+            return
+        components.html(
+            f"""
+<div style="font-family:'Plus Jakarta Sans',system-ui,sans-serif;">
   <button id="vmCopyBtn" style="
-    width:100%;padding:0.7rem 0.9rem;border:none;border-radius:12px;
-    background:#0F766E;color:#ECFDF5;font-weight:700;font-size:0.9rem;cursor:pointer;">
-    {copy_label}
+    width:100%;padding:0.65rem 0.85rem;border:none;border-radius:12px;
+    background:#0F766E;color:#ECFDF5;font-weight:700;font-size:0.88rem;cursor:pointer;">
+    {esc(t("inapp_copy_link", lang))}
   </button>
-  <div id="vmCopyStatus" style="margin-top:0.35rem;font-size:0.78rem;color:#64748B;min-height:1.1em;"></div>
+  <div id="vmCopyStatus" style="margin-top:0.3rem;font-size:0.75rem;color:#64748B;min-height:1em;"></div>
 </div>
 <script>
 (function () {{
   const btn = document.getElementById('vmCopyBtn');
   const status = document.getElementById('vmCopyStatus');
-  const ua = navigator.userAgent || '';
-  const inApp = /KAKAOTALK|Instagram|FBAN|FBAV|Line\\/|MicroMessenger|NAVER|DaumApps/i.test(ua);
   function href() {{
     try {{ return (window.top && window.top.location && window.top.location.href) || window.location.href; }}
     catch (e) {{ return window.location.href; }}
@@ -2691,14 +2717,11 @@ def render_inapp_browser_banner(lang: str) -> None:
       }}
     }});
   }}
-  if (inApp && status) {{
-    status.textContent = {json.dumps(t("inapp_browser_title", lang), ensure_ascii=False)};
-  }}
 }})();
 </script>
-        """,
-        height=88,
-    )
+            """,
+            height=72,
+        )
 
 
 def render_mobile_capture_inputs(
@@ -2710,17 +2733,15 @@ def render_mobile_capture_inputs(
     help_text: str | None = None,
     upload_types: list[str] | None = None,
 ) -> tuple[object | None, object | None]:
-    """Mobile-first capture: file inputs with capture=environment (no stuck webcam dialog)."""
+    """Modern card stack: Camera (capture=environment) + Gallery upload."""
     lang = current_lang()
     types = upload_types or ["jpg", "jpeg", "png", "webp"]
-    render_inapp_browser_banner(lang)
     st.markdown('<div class="vm-capture-stack"></div>', unsafe_allow_html=True)
 
-    # Primary: native file picker with rear-camera capture (works when getUserMedia stalls).
     st.markdown(
         (
             '<div class="vm-capture-block">'
-            f"<h4>{esc(camera_label)}</h4>"
+            f'<h4><span class="vm-scan-card-icon">📷</span>{esc(t("scan_card_camera", lang))}</h4>'
             f"<p>{esc(help_text or t('scan_capture_help', lang))}</p>"
             "</div>"
         ),
@@ -2728,17 +2749,16 @@ def render_mobile_capture_inputs(
     )
     take_photo = st.file_uploader(
         camera_label,
-        type=[t for t in types if t != "pdf"],
+        type=[x for x in types if x != "pdf"],
         key=f"{upload_key}_take",
         accept_multiple_files=False,
         label_visibility="collapsed",
-        help=help_text or t("scan_capture_help", lang),
     )
 
     st.markdown(
         (
             '<div class="vm-capture-block">'
-            f"<h4>{esc(upload_label)}</h4>"
+            f'<h4><span class="vm-scan-card-icon">🖼️</span>{esc(t("scan_card_gallery", lang))}</h4>'
             "</div>"
         ),
         unsafe_allow_html=True,
@@ -2751,8 +2771,8 @@ def render_mobile_capture_inputs(
         label_visibility="collapsed",
     )
     _inject_capture_environment()
+    render_inapp_browser_banner(lang)
 
-    # Optional desktop webcam — kept out of the main path so mobile Take Photo never hangs.
     photo = None
     with st.expander(t("scan_webcam_optional", lang), expanded=False):
         photo = st.camera_input(
@@ -2782,7 +2802,7 @@ def render_bottom_nav() -> None:
             b1, b2 = st.columns(2, gap="small")
             with b1:
                 if st.button(
-                    t("scan_pick_bottle_title", lang),
+                    f"{t('nav_icon_bottle', lang)}  {t('scan_pick_bottle_title', lang)}",
                     key="nav_sheet_bottle",
                     type="primary",
                     use_container_width=True,
@@ -2794,7 +2814,7 @@ def render_bottom_nav() -> None:
                     st.rerun()
             with b2:
                 if st.button(
-                    t("scan_pick_checkup_title", lang),
+                    f"{t('nav_icon_checkup', lang)}  {t('scan_pick_checkup_title', lang)}",
                     key="nav_sheet_checkup",
                     type="secondary",
                     use_container_width=True,
@@ -2831,7 +2851,7 @@ def render_bottom_nav() -> None:
         with c1:
             st.markdown('<div class="vm-bottom-nav"></div>', unsafe_allow_html=True)
             if st.button(
-                t("nav_symptoms", lang),
+                f"{t('nav_icon_symptoms', lang)}  {t('nav_symptoms', lang)}",
                 key="nav_tab_symptoms",
                 type="primary" if root == "symptoms" and not sheet else "secondary",
                 use_container_width=True,
@@ -2843,12 +2863,11 @@ def render_bottom_nav() -> None:
                 st.rerun()
         with c2:
             if st.button(
-                t("nav_scan", lang),
+                f"{t('nav_icon_scan', lang)}  {t('nav_scan', lang)}",
                 key="nav_tab_scan",
                 type="primary" if root == "scan" or sheet == "scan" else "secondary",
                 use_container_width=True,
             ):
-                # Toggle Scan submenu (Bottle / Checkup) above the bar.
                 if sheet == "scan":
                     st.session_state.nav_sheet = None
                 else:
@@ -2859,7 +2878,7 @@ def render_bottom_nav() -> None:
                 st.rerun()
         with c3:
             if st.button(
-                t("nav_language", lang),
+                f"{t('nav_icon_language', lang)}  {t('nav_language', lang)}",
                 key="nav_tab_language",
                 type="primary" if sheet == "language" else "secondary",
                 use_container_width=True,
@@ -2873,17 +2892,18 @@ def render_scan_picker() -> None:
     lang = current_lang()
     st.markdown(
         (
-            f'<div class="vm-scan-pick-mark"></div>'
-            f'<p class="choice-hint" style="margin-top:0.35rem;">{esc(t("scan_pick_title", lang))}</p>'
-            f'<p class="choice-hint">{esc(t("scan_pick_blurb", lang))}</p>'
+            '<div class="vm-scan-pick-mark"></div>'
+            '<div class="scan-hero">'
+            f"<h2>{esc(t('scan_pick_title', lang))}</h2>"
+            f"<p>{esc(t('scan_pick_blurb', lang))}</p>"
+            "</div>"
         ),
         unsafe_allow_html=True,
     )
-    st.info(t("scan_pick_blurb", lang))
     c1, c2 = st.columns(2, gap="small")
     with c1:
         if st.button(
-            t("scan_pick_bottle_title", lang),
+            f"{t('nav_icon_bottle', lang)}  {t('scan_pick_bottle_title', lang)}",
             key="scan_pick_bottle_main",
             type="primary",
             use_container_width=True,
@@ -2895,7 +2915,7 @@ def render_scan_picker() -> None:
             st.rerun()
     with c2:
         if st.button(
-            t("scan_pick_checkup_title", lang),
+            f"{t('nav_icon_checkup', lang)}  {t('scan_pick_checkup_title', lang)}",
             key="scan_pick_checkup_main",
             type="secondary",
             use_container_width=True,
@@ -3174,7 +3194,7 @@ def render_choice_grid() -> None:
 
 def render_symptom_step() -> None:
     lang = current_lang()
-    type_hero_message(f"step1_hero_v2_{lang}", t("step1_question", lang))
+    type_hero_message(f"step1_hero_v3_{lang}", t("step1_question", lang))
     st.markdown(
         f'<p class="choice-hint">{esc(t("choice_hint", lang))}</p>',
         unsafe_allow_html=True,
@@ -4833,19 +4853,14 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
     if unlocked:
         st.success(t("checkup_unlocked_badge", lang))
         if consented:
-            st.caption(checkup_copy("checkup_capture_hint", lang))
             photo, uploaded = render_mobile_capture_inputs(
                 camera_label=t("scan_take_photo", lang),
                 upload_label=t("scan_upload_photo", lang),
                 camera_key=f"{key_prefix}_camera",
                 upload_key=f"{key_prefix}_upload",
-                help_text=t("scan_capture_help", lang),
+                help_text=checkup_copy("checkup_capture_hint", lang),
                 upload_types=["png", "jpg", "jpeg", "webp", "pdf"],
             )
-            st.caption(checkup_copy("checkup_camera_permission", lang))
-            st.caption(checkup_copy("checkup_camera_fallback", lang))
-            # Prefer the freshest non-empty source; camera and upload share the
-            # same compress → SHA cache → Zero-Retention Vision path.
             image_file = photo or uploaded
             if st.button(
                 t("checkup_analyze", lang),
@@ -5158,23 +5173,16 @@ def render_scan_result(scan) -> None:
 
 def render_scan_mode() -> None:
     lang = current_lang()
-    env_info = load_vision_env(env_path=_ENV_FILE)
     has_key = vision_keys_present()
     st.markdown(
         (
             '<div class="scan-hero">'
             f"<h2>{esc(t('scan_title', lang))}</h2>"
-            f"<p>{esc(t('scan_blurb', lang))}</p>"
-            f"<p style='margin-top:0.55rem;font-size:0.8rem;'>{esc(t('scan_api_note', lang))}</p>"
+            f"<p>{esc(t('scan_blurb_short', lang))}</p>"
             "</div>"
         ),
         unsafe_allow_html=True,
     )
-    key_state = (
-        f"GEMINI={'✓' if env_info.get('GEMINI_API_KEY') == 'set' or env_info.get('GOOGLE_API_KEY') == 'set' else '✗'} · "
-        f"OPENAI={'✓' if env_info.get('OPENAI_API_KEY') == 'set' else '✗'}"
-    )
-    st.caption(t("vision_key_status", lang) + key_state)
 
     photo, uploaded = render_mobile_capture_inputs(
         camera_label=t("scan_take_photo", lang),
@@ -5186,7 +5194,6 @@ def render_scan_mode() -> None:
     )
 
     image_file = photo or uploaded
-    # New upload/camera input clears prior inline result until Analyze is pressed again.
     if image_file is not None:
         image_token = f"{getattr(image_file, 'name', 'cam')}:{len(image_file.getvalue())}"
         if st.session_state.get("scan_image_token") != image_token:
@@ -5226,7 +5233,6 @@ def render_scan_mode() -> None:
                 st.session_state.scan_demo_reason = ""
             st.rerun()
 
-        # Show analysis card immediately under Analyze Bottle (incl. free-sample fallback).
         if st.session_state.get("scan_inline_result"):
             note = (st.session_state.get("scan_status_note") or "").strip()
             kind = (st.session_state.get("scan_status_kind") or "").strip()
@@ -5258,7 +5264,7 @@ def render_scan_mode() -> None:
     st.markdown(
         (
             '<div class="vm-capture-block">'
-            f"<h4>{esc(t('scan_search', lang))}</h4>"
+            f'<h4><span class="vm-scan-card-icon">🔍</span>{esc(t("scan_card_search", lang))}</h4>'
             "</div>"
         ),
         unsafe_allow_html=True,
@@ -5279,26 +5285,34 @@ def render_scan_mode() -> None:
         else:
             st.warning(t("no_match_product", lang))
 
-    st.caption(t("scan_demo_hint", lang))
-    # Keep sample picker usable even after a fallback so users can replace the result.
-    demo_cols = st.columns(min(4, len(SAMPLE_BOTTLES)))
-    for idx, sample in enumerate(SAMPLE_BOTTLES):
-        if lang == LANG_ZH:
-            label = sample.get("label_zh") or sample.get("label_en")
-        elif lang == LANG_KO:
-            label = sample.get("label_ko") or sample.get("label_en")
-        else:
-            label = sample.get("label_en") or sample.get("label_zh")
-        with demo_cols[idx % len(demo_cols)]:
-            if st.button(label, key=f"demo_{sample['id']}", use_container_width=True):
-                demo = sample_by_id(sample["id"])
-                if demo:
-                    st.session_state.scan_inline_result = False
-                    st.session_state.scan_demo_reason = t("demo_manual_pick", lang)
-                    _persist_scan(demo)
-                    st.rerun()
+    with st.expander(t("scan_demo", lang), expanded=False):
+        st.caption(t("scan_demo_hint", lang))
+        demo_cols = st.columns(min(4, len(SAMPLE_BOTTLES)))
+        for idx, sample in enumerate(SAMPLE_BOTTLES):
+            if lang == LANG_ZH:
+                label = sample.get("label_zh") or sample.get("label_en")
+            elif lang == LANG_KO:
+                label = sample.get("label_ko") or sample.get("label_en")
+            else:
+                label = sample.get("label_en") or sample.get("label_zh")
+            with demo_cols[idx % len(demo_cols)]:
+                if st.button(label, key=f"demo_{sample['id']}", use_container_width=True):
+                    demo = sample_by_id(sample["id"])
+                    if demo:
+                        st.session_state.scan_inline_result = False
+                        st.session_state.scan_demo_reason = t("demo_manual_pick", lang)
+                        _persist_scan(demo)
+                        st.rerun()
 
-    # Search / demo results render below those controls (upload path renders inline above).
+    with st.expander(t("scan_advanced", lang), expanded=False):
+        env_info = load_vision_env(env_path=_ENV_FILE)
+        key_state = (
+            f"GEMINI={'✓' if env_info.get('GEMINI_API_KEY') == 'set' or env_info.get('GOOGLE_API_KEY') == 'set' else '✗'} · "
+            f"OPENAI={'✓' if env_info.get('OPENAI_API_KEY') == 'set' else '✗'}"
+        )
+        st.caption(t("vision_key_status", lang) + key_state)
+        st.caption(t("scan_api_note", lang))
+
     if not st.session_state.get("scan_inline_result"):
         scan = scan_from_session(st.session_state.get("scan_result"))
         if scan:

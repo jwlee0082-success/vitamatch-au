@@ -10,9 +10,12 @@ DEFAULT_LANG = LANG_EN
 # Display order for language controls: English → 简体中文 → 한국어
 SUPPORTED_LANGS = (LANG_EN, LANG_ZH, LANG_KO)
 
-UI: dict[str, dict[str, str]] = {'tagline': {'zh': '智能保健品指南 · 澳洲最低价匹配',
-             'en': 'Smart supplement guide & lowest AU prices',
-             'ko': '스마트 건강기능식품 가이드 · 호주 최저가 매칭'},
+UI: dict[str, dict[str, str]] = {
+ 'tagline': {
+     'zh': '澳洲保健品智能推荐 · 最低价比对',
+     'en': 'Smart AU Supplement & Deal Finder',
+     'ko': '호주 영양제 맞춤 추천 & 최저가 비교',
+ },
  'mode_guide': {'zh': '症状匹配', 'en': 'Symptoms Guide', 'ko': '증상 매칭'},
  'mode_scan': {'zh': '拍照识保健品', 'en': 'Scan Bottle', 'ko': '병 촬영 인식'},
  # Compact tab labels for the top segmented control (full titles stay in page heroes).
@@ -60,30 +63,67 @@ UI: dict[str, dict[str, str]] = {'tagline': {'zh': '智能保健品指南 · 澳
  'step_solution': {'zh': '2. 方案', 'en': '2. Solution', 'ko': '2. 플랜'},
  'step_recommend': {'zh': '3. 推荐', 'en': '3. Deals', 'ko': '3. 추천'},
  'step1_question': {
-     'zh': '你现在有哪些不适，或想改善的健康目标？',
-     'en': 'What feels off right now — or what health goal are you chasing?',
-     'ko': '지금 어떤 불편함이나 건강 목표가 있나요?',
+     'zh': '今天哪里不舒服？',
+     'en': 'What feels off today?',
+     'ko': '오늘 어떤 컨디션이 신경 쓰이시나요?',
  },
- 'choice_hint': {'zh': '点选卡片，可多选',
-                 'en': 'Tap cards to multi-select',
-                 'ko': '카드를 눌러 다중 선택하세요'},
+ 'choice_hint': {
+     'zh': '点选卡片，可多选',
+     'en': 'Tap to multi-select',
+     'ko': '카드를 눌러 선택하세요',
+ },
  'inapp_browser_title': {
      'zh': '请在外部浏览器打开',
      'en': 'Open in Chrome or Safari',
      'ko': 'Chrome/Safari에서 열어 주세요',
  },
  'inapp_browser_body': {
-     'zh': 'KakaoTalk / WeChat 等内置浏览器常会拦截摄像头。点右上角 ⋯ →「在浏览器中打开」，或复制链接后粘贴到 Chrome / Safari。',
-     'en': 'In-app browsers (KakaoTalk, WeChat, etc.) often block the camera. Tap ⋯ → Open in browser, or copy this link into Chrome / Safari.',
-     'ko': '카카오톡·위챗 등 인앱 브라우저는 카메라를 막을 수 있습니다. ⋯ → 브라우저에서 열기, 또는 링크를 복사해 Chrome/Safari에 붙여 넣으세요.',
+     'zh': '内置浏览器可能拦截摄像头。点 ⋯ → 在浏览器中打开，或复制链接。',
+     'en': 'In-app browsers may block the camera. Tap ⋯ → Open in browser, or copy the link.',
+     'ko': '인앱 브라우저는 카메라를 막을 수 있어요. ⋯ → 브라우저에서 열기, 또는 링크 복사.',
  },
  'inapp_copy_link': {'zh': '复制链接', 'en': 'Copy link', 'ko': '링크 복사'},
  'inapp_copied': {'zh': '已复制', 'en': 'Copied', 'ko': '복사됨'},
+ 'inapp_help_label': {
+     'zh': '相机打不开？',
+     'en': 'Camera blocked?',
+     'ko': '카메라가 안 되나요?',
+ },
  'scan_webcam_optional': {
      'zh': '桌面摄像头（可选）',
      'en': 'Desktop webcam (optional)',
      'ko': '데스크톱 웹캠 (선택)',
  },
+ 'scan_advanced': {
+     'zh': '高级选项',
+     'en': 'Advanced',
+     'ko': '고급 옵션',
+ },
+ 'scan_blurb_short': {
+     'zh': '拍照、上传相册，或搜索产品名。',
+     'en': 'Snap, upload from gallery, or search by name.',
+     'ko': '촬영·앨범 업로드·제품명 검색.',
+ },
+ 'scan_card_camera': {
+     'zh': '拍照',
+     'en': 'Camera',
+     'ko': '카메라',
+ },
+ 'scan_card_gallery': {
+     'zh': '相册',
+     'en': 'Gallery',
+     'ko': '갤러리',
+ },
+ 'scan_card_search': {
+     'zh': '搜索产品',
+     'en': 'Search product',
+     'ko': '제품 검색',
+ },
+ 'nav_icon_symptoms': {'zh': '🩺', 'en': '🩺', 'ko': '🩺'},
+ 'nav_icon_scan': {'zh': '📷', 'en': '📷', 'ko': '📷'},
+ 'nav_icon_language': {'zh': '🌐', 'en': '🌐', 'ko': '🌐'},
+ 'nav_icon_bottle': {'zh': '🧴', 'en': '🧴', 'ko': '🧴'},
+ 'nav_icon_checkup': {'zh': '📋', 'en': '📋', 'ko': '📋'},
  'other_placeholder': {'zh': '描述你的症状… 例如：眼睛干涩、腹胀、掉发',
                        'en': 'Describe your symptoms… e.g. dry eyes, bloating, hair thinning',
                        'ko': '증상을 적어 주세요… 예: 눈 건조, 더부룩함, 탈모'},
@@ -253,21 +293,20 @@ UI: dict[str, dict[str, str]] = {'tagline': {'zh': '智能保健品指南 · 澳
                                   'page.',
                             'ko': '일부 「딜 보기 / 구매」 링크는 제휴 파트너 링크입니다. 클릭 시 수수료가 발생할 수 있으나 구매 가격은 '
                                   '추가되지 않습니다. 최종 가격은 판매처 페이지 표시가 기준입니다.'},
- 'scan_title': {'zh': '拍照识保健品', 'en': 'Scan Bottle', 'ko': '병 촬영 인식'},
- 'scan_blurb': {'zh': '在 Chemist Warehouse、Coles 或 Woolworths '
-                      '拍下瓶身，或从相册上传。我们会解读品牌、成分与服用量，并给出送礼瓶数建议与附近最低价。',
-                'en': 'Snap a bottle at Chemist Warehouse, Coles or Woolworths — or upload from '
-                      'your gallery. We read brand, ingredients and dose, then suggest gift pack '
-                      'size plus nearby lowest prices.',
-                'ko': 'Chemist Warehouse, Coles 또는 Woolworths에서 병을 찍거나 앨범에서 업로드하세요. 브랜드·성분·복용량을 읽고 '
-                      '선물용 병 수와 근처 최저가를 안내합니다.'},
+ 'scan_title': {'zh': '扫描瓶身', 'en': 'Scan bottle', 'ko': '병 스캔'},
+ 'scan_blurb': {
+     'zh': '拍照或上传瓶身，匹配澳洲最低价。',
+     'en': 'Snap or upload a bottle to match lowest AU deals.',
+     'ko': '병을 촬영·업로드하면 호주 최저가 딜을 찾아 드려요.',
+ },
  'scan_camera': {'zh': '拍照识别', 'en': 'Take a photo', 'ko': '사진 촬영'},
  'scan_upload': {'zh': '上传瓶身照片', 'en': 'Upload bottle photo', 'ko': '병 사진 업로드'},
  'scan_analyze_btn': {'zh': '分析瓶身', 'en': 'Analyze Bottle', 'ko': '병 분석하기'},
- 'scan_analyze_hint': {'zh': '上传或拍照后点击下方按钮，立即查看产品名、成分、服用量、送礼瓶数与最低价联盟链接。',
-                       'en': 'After uploading or taking a photo, tap below to show product name, '
-                             'ingredient, daily dose, gift bottles, and lowest affiliate deals.',
-                       'ko': '업로드 또는 촬영 후 아래 버튼을 누르면 제품명·성분·복용량·선물 병 수·최저가 제휴 링크가 바로 표시됩니다.'},
+ 'scan_analyze_hint': {
+     'zh': '点下方分析，查看成分、服用量与最低价。',
+     'en': 'Tap Analyze for ingredients, dose, and lowest deals.',
+     'ko': '분석하면 성분·복용량·최저가가 표시됩니다.',
+ },
  'scan_fallback_note': {'zh': '已切换到免费样例 / 文本搜索路径（未计费调用 Vision）。',
                         'en': 'Fell back to free sample / text search (no billable Vision call).',
                         'ko': '무료 샘플 / 텍스트 검색 경로로 전환했습니다 (Vision 과금 호출 없음).'},
@@ -280,7 +319,7 @@ UI: dict[str, dict[str, str]] = {'tagline': {'zh': '智能保健品指南 · 澳
                        'en': 'Not right? Pick a sample or search a product name to replace this '
                              'result.',
                        'ko': '결과가 맞지 않나요? 샘플을 고르거나 제품명을 검색해 바꾸세요.'},
- 'scan_search': {'zh': '或按产品名搜索', 'en': 'Or search by product name', 'ko': '또는 제품명으로 검색'},
+ 'scan_search': {'zh': '按产品名搜索', 'en': 'Search by product name', 'ko': '제품명 검색'},
  'scan_search_ph': {'zh': '例如：Swisse Magnesium / 澳佳宝 维生素D',
                     'en': 'e.g. Swisse Magnesium / Blackmores Vitamin D',
                     'ko': '예: Swisse Magnesium / Blackmores Vitamin D / 밀크씨슬'},
@@ -579,14 +618,14 @@ UI: dict[str, dict[str, str]] = {'tagline': {'zh': '智能保健品指南 · 澳
      'ko': 'Unlock됨 · 가린 본인 결과지를 업로드할 수 있습니다',
  },
  'checkup_test_unlock': {
-     'zh': 'Test Unlock（仅测试 · 切换 session checkup_unlocked）',
-     'en': 'Test Unlock (dev only · toggles session checkup_unlocked)',
-     'ko': 'Test Unlock (테스트 전용 · session checkup_unlocked 전환)',
+     'zh': '开发者解锁',
+     'en': 'Developer unlock',
+     'ko': '개발자 잠금 해제',
  },
  'checkup_test_unlock_help': {
-     'zh': '部署前联调开关。上线时可隐藏此区块。',
-     'en': 'Pre-payment QA switch. Hide this block in production.',
-     'ko': '결제 연동 전 QA 스위치입니다. 운영 배포 시 이 블록을 숨기세요.',
+     'zh': '仅用于联调。',
+     'en': 'For local QA only.',
+     'ko': '로컬 QA 전용입니다.',
  },
  'checkup_status_no_key': {
      'zh': '未配置 Vision Key。文件未保存 — 请改用免费样例，或配置密钥后再试。',
