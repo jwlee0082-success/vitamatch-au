@@ -637,13 +637,22 @@ st.markdown(
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
-  h1, h2, h3, h4, .vm-name, .ai-report h3, .ai-section h4, .checkup-hero h2,
+  h1, h2, h3, h4, .ai-report h3, .ai-section h4, .checkup-hero h2,
   .pass-card h4, .nutrient-section h3, .location-panel h3 {
     font-family: var(--font-display) !important;
     letter-spacing: 0;
     line-height: 1.3;
     overflow-wrap: anywhere;
     word-break: keep-all;
+  }
+  /* Brand wordmark must never wrap or break into a vertical column. */
+  .vm-name {
+    font-family: var(--font-display) !important;
+    letter-spacing: -0.02em !important;
+    line-height: 1.1 !important;
+    overflow-wrap: normal !important;
+    word-break: keep-all !important;
+    white-space: nowrap !important;
   }
   .stApp {
     background:
@@ -685,7 +694,8 @@ st.markdown(
     flex-wrap: nowrap;
     white-space: nowrap;
     flex-shrink: 0;
-    min-width: 0;
+    width: max-content;
+    max-width: 100%;
   }
   .vm-logo {
     flex-shrink: 0 !important;
@@ -694,17 +704,10 @@ st.markdown(
     height: 34px !important;
     filter: drop-shadow(0 4px 10px rgba(13,148,136,0.14));
   }
-  .vm-title-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: nowrap;
-    white-space: nowrap;
-    flex-shrink: 0;
-    min-height: 34px;
-  }
   .vm-name,
-  h1.vm-name {
+  h1.vm-name,
+  span.vm-name {
+    display: inline-block !important;
     margin: 0 !important;
     padding: 0 !important;
     font-family: var(--font-display) !important;
@@ -718,6 +721,7 @@ st.markdown(
     overflow-wrap: normal !important;
     flex-shrink: 0 !important;
     max-width: none !important;
+    width: auto !important;
   }
   .vm-au {
     display: inline-flex;
@@ -2212,9 +2216,12 @@ st.markdown(
       padding-bottom: 88px !important;
     }
     .vm-name,
-    h1.vm-name {
+    h1.vm-name,
+    span.vm-name {
       font-size: 1.18rem !important;
       white-space: nowrap !important;
+      overflow-wrap: normal !important;
+      word-break: keep-all !important;
     }
     h1 { font-size: 1.35rem !important; line-height: 1.2 !important; }
     h2 { font-size: 1.15rem !important; line-height: 1.3 !important; }
@@ -2549,10 +2556,9 @@ def render_brand_header() -> None:
             '<div class="vm-header">'
             '<div class="vm-brand-row">'
             f"{CAPSULE_LOGO_SVG}"
-            '<div class="vm-title-row">'
-            '<h1 class="vm-name">VitaMatch</h1>'
+            '<span class="vm-name">VitaMatch</span>'
             '<span class="vm-au">AU</span>'
-            "</div></div></div>"
+            "</div></div>"
         ),
         unsafe_allow_html=True,
     )
@@ -2763,9 +2769,31 @@ def render_scan_picker() -> None:
         unsafe_allow_html=True,
     )
     st.info(t("scan_pick_blurb", lang))
-    # Open the bottom sheet so Bottle / Checkup are one tap away.
-    if st.session_state.get("nav_sheet") != "scan":
-        st.session_state.nav_sheet = "scan"
+    c1, c2 = st.columns(2, gap="small")
+    with c1:
+        if st.button(
+            t("scan_pick_bottle_title", lang),
+            key="scan_pick_bottle_main",
+            type="primary",
+            use_container_width=True,
+        ):
+            st.session_state.nav_root = "scan"
+            st.session_state.scan_kind = "bottle"
+            st.session_state.app_mode = "scan"
+            st.session_state.nav_sheet = None
+            st.rerun()
+    with c2:
+        if st.button(
+            t("scan_pick_checkup_title", lang),
+            key="scan_pick_checkup_main",
+            type="secondary",
+            use_container_width=True,
+        ):
+            st.session_state.nav_root = "scan"
+            st.session_state.scan_kind = "checkup"
+            st.session_state.app_mode = "checkup"
+            st.session_state.nav_sheet = None
+            st.rerun()
 
 
 def render_progress(step: int) -> None:
