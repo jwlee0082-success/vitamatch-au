@@ -686,7 +686,7 @@ def make_user_location_from_text(text: str | None, *, source: str = "typed") -> 
 
 
 def label_for_gps_coords(lat: float, lng: float) -> str:
-    """Best-effort suburb name near GPS fix (for display only)."""
+    """Best-effort suburb name near GPS fix (for display only — never raw coords)."""
     best_name = ""
     best_km = float("inf")
     for name, coords in _SUBURB_LABEL_COORDS:
@@ -694,9 +694,9 @@ def label_for_gps_coords(lat: float, lng: float) -> str:
         if km < best_km:
             best_km = km
             best_name = name
-    if best_name and best_km <= 12.0:
-        return f"{best_name} · GPS"
-    return f"GPS · {lat:.5f}, {lng:.5f}"
+    if best_name and best_km <= 25.0:
+        return best_name
+    return "Near you"
 
 
 def make_user_location_from_coords(
@@ -708,9 +708,8 @@ def make_user_location_from_coords(
 ) -> UserLocation:
     nice = (label or "").strip()
     if not nice:
-        nice = label_for_gps_coords(float(lat), float(lng)) if source == "gps" else (
-            f"{float(lat):.5f}, {float(lng):.5f}"
-        )
+        # Always prefer a suburb-style label — never surface lat/lng in the UI.
+        nice = label_for_gps_coords(float(lat), float(lng))
     return UserLocation(label=nice, lat=float(lat), lng=float(lng), source=source)
 
 

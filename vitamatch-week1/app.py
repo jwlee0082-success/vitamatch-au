@@ -93,6 +93,7 @@ from stores import (
     UserLocation,
     empty_user_location,
     find_nearest_store,
+    label_for_gps_coords,
     make_user_location_from_coords,
     make_user_location_from_text,
     resolve_user_location,
@@ -2529,73 +2530,60 @@ st.markdown(
     font-weight: 500;
   }
   .nutrient-deal-tag {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    margin: 0 0 0.55rem;
-    background: #FFFFFF;
-    color: #0B1220;
-    border: 1px solid rgba(15, 23, 42, 0.08);
-    border-radius: 999px;
-    padding: 0.32rem 0.7rem 0.32rem 0.35rem;
+    display: inline-block !important;
+    margin: 0 0 10px !important;
+    padding: 6px 14px !important;
+    border-radius: 999px !important;
+    background: #0f172a !important;
+    color: #ffffff !important;
     font-family: var(--font-ui) !important;
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: 0;
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
-    line-height: 1.2;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.02em !important;
+    line-height: 1.25 !important;
     max-width: 100%;
     box-sizing: border-box;
-  }
-  .nutrient-deal-tag .ndt-kicker {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.16rem 0.45rem;
-    border-radius: 999px;
-    background: #0F766E;
-    color: #ECFDF5;
-    font-size: 0.64rem;
-    font-weight: 750;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
     white-space: nowrap;
-  }
-  .nutrient-deal-tag .ndt-name {
-    color: #0B1220;
-    font-weight: 700;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
-    max-width: 16rem;
   }
+  /* Deep-teal pill CTAs — kill Streamlit underline link chrome. */
   .deal-cta-open,
-  a.deal-cta {
-    display: inline-flex !important;
-    align-items: center;
-    justify-content: center;
-    gap: 0.35rem;
-    width: 100%;
-    min-height: 2.6rem;
-    margin: 0.15rem 0 0 !important;
-    padding: 0.65rem 0.9rem !important;
-    background: linear-gradient(180deg, #0F766E 0%, #0D9488 100%) !important;
-    color: #F0FDFA !important;
+  a.deal-cta,
+  a.deal-cta-open,
+  div[data-testid="stMarkdownContainer"] a.deal-cta,
+  div[data-testid="stMarkdownContainer"] a.deal-cta-open {
+    display: flex !important;
+    justify-content: center !important;
+    align-items: center !important;
+    width: 100% !important;
+    min-height: 2.6rem !important;
+    margin: 0.35rem 0 0 !important;
+    padding: 13px 16px !important;
+    background: #0f766e !important;
+    color: #ffffff !important;
     text-decoration: none !important;
     border: none !important;
-    border-radius: 12px !important;
-    font-weight: 750 !important;
+    border-radius: 999px !important;
+    font-weight: 700 !important;
     font-size: 0.9rem !important;
     letter-spacing: 0 !important;
     line-height: 1.25 !important;
-    text-align: center;
-    box-shadow: 0 4px 12px rgba(13, 148, 136, 0.22);
-    box-sizing: border-box;
+    text-align: center !important;
+    box-shadow: 0 4px 12px rgba(15, 118, 110, 0.22) !important;
+    box-sizing: border-box !important;
   }
   .deal-cta-open:hover,
-  a.deal-cta:hover {
-    filter: brightness(1.04);
+  a.deal-cta:hover,
+  a.deal-cta-open:hover,
+  div[data-testid="stMarkdownContainer"] a.deal-cta:hover,
+  div[data-testid="stMarkdownContainer"] a.deal-cta-open:hover,
+  .deal-cta-open:visited,
+  a.deal-cta:visited {
+    filter: brightness(1.05);
     text-decoration: none !important;
-    color: #F0FDFA !important;
+    color: #ffffff !important;
+    background: #0f766e !important;
   }
   /* Primary Streamlit actions share the same deep-teal CTA language. */
   button[kind="primary"],
@@ -2842,38 +2830,41 @@ st.markdown(
     margin-top: auto;
     position: relative;
     z-index: 2;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
     box-sizing: border-box;
-    min-height: 2.5rem;
+    min-height: 2.6rem;
     flex: 0 0 auto;
-    background: linear-gradient(180deg, #0F766E 0%, #0D9488 100%);
-    color: #F0FDFA !important;
+    background: #0f766e !important;
+    color: #ffffff !important;
     text-decoration: none !important;
-    border: none;
-    border-radius: 12px;
-    padding: 0.55rem 0.7rem;
+    border: none !important;
+    border-radius: 999px !important;
+    padding: 13px 16px !important;
     font-family: var(--font-ui) !important;
-    font-weight: 750;
-    font-size: 0.82rem;
+    font-weight: 700 !important;
+    font-size: 0.9rem !important;
     letter-spacing: 0;
     line-height: 1.25;
     white-space: normal;
     text-align: center;
-    box-shadow: 0 3px 8px rgba(13, 148, 136, 0.2);
+    box-shadow: 0 4px 12px rgba(15, 118, 110, 0.22);
   }
   .deal-cta.maps {
-    background: linear-gradient(180deg, #0F766E 0%, #0D9488 100%) !important;
-    color: #F0FDFA !important;
+    background: #0f766e !important;
+    color: #ffffff !important;
     border: none !important;
-    box-shadow: 0 3px 8px rgba(13, 148, 136, 0.2);
+    border-radius: 999px !important;
+    box-shadow: 0 4px 12px rgba(15, 118, 110, 0.22);
     margin-top: 0.45rem;
-    padding: 0.55rem 0.75rem;
-    font-size: 0.82rem;
-    min-height: 2.4rem;
+    padding: 13px 16px !important;
+    font-size: 0.9rem !important;
+    font-weight: 700 !important;
+    min-height: 2.6rem;
     white-space: nowrap;
+    text-decoration: none !important;
   }
   /* View lowest deal + Open affiliate deal on one row */
   .vm-deal-cta-row {
@@ -3034,29 +3025,30 @@ st.markdown(
   }
   .round-msg {
     display: block;
-    margin: 0.35rem 0 0;
-    padding: 0.55rem 0.9rem;
-    border-radius: 999px;
-    background: #F0FDFA;
-    border: 1px solid #99F6E4;
-    color: #0F766E;
-    font-size: 0.82rem;
-    font-weight: 600;
+    margin: 0.4rem 0 0;
+    padding: 16px;
+    border-radius: 18px;
+    background: #ffffff;
+    border: 1px solid #d1fae5;
+    color: #334155;
+    font-size: 0.84rem;
+    font-weight: 500;
     line-height: 1.4;
     overflow-wrap: anywhere;
     word-break: keep-all;
+    box-sizing: border-box;
   }
   .round-msg.block {
-    border-radius: 16px;
-    background: #F8FAFC;
-    border-color: #E2E8F0;
+    border-radius: 18px;
+    background: #ffffff;
+    border: 1px solid #d1fae5;
     color: #334155;
     font-weight: 500;
   }
   .round-msg.warn {
-    background: #FFFBEB;
-    border-color: #FDE68A;
-    color: #92400E;
+    background: #fffbeb;
+    border-color: #fde68a;
+    color: #92400e;
   }
   .empty {
     background: #FFFFFF;
@@ -3720,13 +3712,52 @@ def nutrient_section_html(title: str, blurb: str = "", *, kicker: str = "") -> s
 
 
 def nutrient_deal_tag_html(nutrient_label: str, *, lang: str) -> str:
-    """Pill badge above a nutrient deal card (Nutrient · Vitamin D)."""
+    """Dark pill badge: 'NUTRIENT · Calcium' (single text node — no glued spans)."""
+    name = re.sub(r"\s+", " ", (nutrient_label or "").strip())
+    # Keep "NUTRIENT · Name" in one string so Streamlit cannot collapse the gap.
+    label = f"NUTRIENT · {name}" if name else "NUTRIENT"
+    if lang == LANG_ZH:
+        label = f"营养素 · {name}" if name else "营养素"
+    elif lang == LANG_KO:
+        label = f"영양소 · {name}" if name else "영양소"
     return (
-        '<div class="nutrient-deal-tag">'
-        f'<span class="ndt-kicker">{esc(t("nutrient_tag", lang))}</span>'
-        f'<span class="ndt-name">{esc(nutrient_label)}</span>'
-        "</div>"
+        f'<span class="nutrient-deal-tag" style="display:inline-block;padding:6px 14px;'
+        f'border-radius:999px;background:#0f172a;color:#ffffff;font-size:12px;'
+        f'font-weight:700;margin:0 0 10px;line-height:1.25;white-space:nowrap;">'
+        f"{esc(label)}</span>"
     )
+
+
+def teal_pill_cta_html(href: str, label: str) -> str:
+    """Full-width deep-teal pill button for outbound / affiliate links."""
+    text = (label or "").strip()
+    if text and not text.endswith("→"):
+        text = f"{text} →"
+    style = (
+        "display:flex;justify-content:center;align-items:center;width:100%;"
+        "padding:13px 16px;border-radius:999px;background:#0f766e;color:#ffffff;"
+        "font-weight:700;text-decoration:none;box-sizing:border-box;min-height:2.6rem;"
+        "border:none;margin:0.35rem 0 0;line-height:1.25;text-align:center;"
+        "box-shadow:0 4px 12px rgba(15,118,110,0.22);"
+    )
+    if not href:
+        return f'<span class="deal-cta deal-cta-open" style="{style}opacity:0.5;">{esc(text)}</span>'
+    return (
+        f'<a class="deal-cta deal-cta-open" href="{esc(href)}" target="_blank" '
+        f'rel="noopener noreferrer" style="{style}">{esc(text)}</a>'
+    )
+
+
+def _friendly_location_label(origin: UserLocation, lang: str) -> str:
+    """Suburb-style chip text — never show raw GPS coordinates."""
+    raw = (origin.label or "").strip()
+    if raw and not re.search(r"-?\d+\.\d{2,}", raw) and not raw.upper().startswith("GPS"):
+        return raw.replace(" · GPS", "").strip()
+    if origin.has_coords and origin.lat is not None and origin.lng is not None:
+        nice = label_for_gps_coords(float(origin.lat), float(origin.lng))
+        if nice and not re.search(r"-?\d+\.\d{2,}", nice):
+            return nice.replace(" · GPS", "").strip()
+    return t("location_current", lang)
 
 
 def ensure_anon_session_id() -> str:
@@ -4940,14 +4971,13 @@ def build_solution_panel_html(
                 "color:#0B1220;overflow-wrap:break-word;word-break:normal;'>"
                 f"{esc(nutrient['name'])}</h3>"
                 "</div></div>"
-                "<p style='margin:0;padding:0.45rem 0.75rem;border-radius:999px;"
-                "background:#F0FDFA;border:1px solid #99F6E4;color:#0F766E;"
-                "font-size:0.8rem;font-weight:600;line-height:1.35;"
-                "overflow-wrap:break-word;word-break:keep-all;'>"
+                "<p style='margin:0;padding:16px;border-radius:18px;background:#ffffff;"
+                "border:1px solid #d1fae5;color:#334155;font-size:0.82rem;font-weight:500;"
+                "line-height:1.4;overflow-wrap:break-word;word-break:keep-all;'>"
                 f"{esc(impact_s)}</p>"
-                "<p style='margin:auto 0 0;padding:0.4rem 0.75rem;border-radius:999px;"
-                "background:#F8FAFC;border:1px solid #E2E8F0;color:#334155;"
-                "font-size:0.76rem;font-weight:650;line-height:1.35;'>"
+                "<p style='margin:auto 0 0;padding:12px 16px;border-radius:18px;"
+                "background:#ffffff;border:1px solid #d1fae5;color:#0f766e;"
+                "font-size:0.78rem;font-weight:650;line-height:1.35;'>"
                 f"{esc(action_s)}</p>"
                 "</article>"
             )
@@ -5146,15 +5176,7 @@ def nearest_store_html(nearest: NearestStore | None, retailer: str) -> str:
         f'line-height:1.4;display:block;">{esc(nearest.address)}</p>'
         f'<p class="nearest-meta" style="margin:0 0 0.45rem;font-size:0.72rem;color:#64748B;'
         f'line-height:1.4;display:block;">{esc(dist)}</p>'
-        f'<a class="deal-cta maps deal-cta-open" href="{esc(nearest.maps_url)}" '
-        f'target="_blank" rel="noopener noreferrer" style="display:flex;align-items:center;'
-        f'justify-content:center;gap:0.3rem;width:100%;box-sizing:border-box;min-height:2.4rem;'
-        f'margin:0.45rem 0 0;padding:0.55rem 0.75rem;'
-        f'background:linear-gradient(180deg,#0F766E 0%,#0D9488 100%);color:#F0FDFA;'
-        f'text-decoration:none;border:none;border-radius:12px;'
-        f'font-weight:750;font-size:0.84rem;text-align:center;white-space:nowrap;'
-        f'box-shadow:0 3px 8px rgba(13,148,136,0.2);">'
-        f'{esc(t("maps_cta", lang))}</a>'
+        f"{teal_pill_cta_html(nearest.maps_url, t('maps_cta', lang))}"
         "</div>"
     )
 
@@ -5216,28 +5238,13 @@ def render_deal_card(
         getattr(row, "affiliate_url", None),
     )
     href = esc(aff_url) if aff_url else ""
-    cta_style = (
-        "display:flex;align-items:center;justify-content:center;gap:0.3rem;width:100%;"
-        "box-sizing:border-box;min-height:2.6rem;margin:0.55rem 0 0;padding:0.65rem 0.85rem;"
-        "background:linear-gradient(180deg,#0F766E 0%,#0D9488 100%);color:#F0FDFA;"
-        "text-decoration:none;border:none;border-radius:12px;font-weight:750;"
-        "font-size:0.9rem;letter-spacing:0;line-height:1.25;text-align:center;"
-        "box-shadow:0 4px 12px rgba(13,148,136,0.22);"
-    )
-    view_label = t("view_deal", lang).strip()
-    if not view_label.endswith("→"):
-        view_label = f"{view_label} →"
     cta = (
-        f'<a class="deal-cta deal-cta-open" href="{href}" target="_blank" '
-        f'rel="noopener noreferrer" style="{cta_style}">{esc(view_label)}</a>'
+        f"{teal_pill_cta_html(href, t('view_deal', lang))}"
         f'<p class="aff-note" style="margin:0.4rem 0 0;font-size:0.7rem;font-weight:600;'
         f'color:#6B7280;text-align:center;display:block;">'
         f'{esc(t("affiliate_note", lang))}</p>'
         if href
-        else (
-            f'<span class="deal-cta" style="{cta_style}opacity:0.5;">'
-            f'{esc(t("link_unavailable", lang))}</span>'
-        )
+        else teal_pill_cta_html("", t("link_unavailable", lang))
     )
     nearest_block = nearest_store_html(nearest, store)
     brand_label = clean_product_name(row.brand)
@@ -5604,20 +5611,14 @@ def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
         st.rerun()
 
     origin = current_user_location()
-    if origin.has_coords and (origin.label or "").strip():
+    if origin.has_coords:
+        place = _friendly_location_label(origin, lang)
         st.markdown(
             f'<div class="loc-status">'
-            f'<span class="loc-pill">📍 {esc(origin.label.strip())}</span>'
-            f"</div>",
-            unsafe_allow_html=True,
-        )
-    elif origin.has_coords:
-        # Prefer suburb label; never surface raw lat/lng on the main surface.
-        soft = (
-            "위치 확인됨" if lang == LANG_KO else ("已定位" if lang == LANG_ZH else "Location set")
-        )
-        st.markdown(
-            f'<div class="loc-status"><span class="loc-pill">📍 {esc(soft)}</span></div>',
+            f'<span class="loc-pill" style="display:inline-flex;align-items:center;'
+            f'padding:0.4rem 0.85rem;border-radius:999px;background:#ECFDF5;color:#065F46;'
+            f'border:1px solid #A7F3D0;font-size:0.8rem;font-weight:700;">'
+            f"📍 {esc(place)}</span></div>",
             unsafe_allow_html=True,
         )
     else:
@@ -5628,35 +5629,9 @@ def render_location_panel(*, key_prefix: str = "rec") -> UserLocation:
             unsafe_allow_html=True,
         )
 
-    # Lat/lng widgets stay mounted (for GPS sync) but stay collapsed / unlabeled.
-    with st.expander(t("location_advanced_coords", lang), expanded=False):
-        c_lat, c_lng, c_btn = st.columns([1, 1, 1])
-        with c_lat:
-            st.number_input(
-                "lat",
-                key=_LOC_LAT_WIDGET,
-                format="%.6f",
-                step=0.0001,
-                label_visibility="collapsed",
-            )
-        with c_lng:
-            st.number_input(
-                "lng",
-                key=_LOC_LNG_WIDGET,
-                format="%.6f",
-                step=0.0001,
-                label_visibility="collapsed",
-            )
-        with c_btn:
-            if st.button(
-                t("location_apply_coords", lang),
-                key=f"{key_prefix}_apply_coords",
-                use_container_width=True,
-            ):
-                lat = float(st.session_state.get(_LOC_LAT_WIDGET) or 0)
-                lng = float(st.session_state.get(_LOC_LNG_WIDGET) or 0)
-                _apply_coords_to_session(lat, lng, source="coords")
-                st.rerun()
+    # Keep lat/lng session keys in sync for GPS — no Advanced coordinates UI.
+    st.session_state[_LOC_LAT_WIDGET] = float(st.session_state.get("coord_lat") or 0.0)
+    st.session_state[_LOC_LNG_WIDGET] = float(st.session_state.get("coord_lng") or 0.0)
 
     return origin
 
@@ -5716,13 +5691,9 @@ def render_tracked_deal_button(
         st.session_state[open_key] = url
 
     if open_url:
-        # Single teal outbound CTA — no underlined text links, no duplicate secondary.
-        open_label = (label or t("open_tracked", lang)).strip()
-        if not open_label.endswith("→"):
-            open_label = f"{open_label} →"
+        # Single teal outbound pill — no underlined text links.
         st.markdown(
-            f'<a class="deal-cta deal-cta-open" href="{esc(open_url)}" target="_blank" '
-            f'rel="noopener noreferrer">{esc(open_label)}</a>'
+            f"{teal_pill_cta_html(open_url, label or t('open_tracked', lang))}"
             f'<p class="aff-note">{esc(t("affiliate_note", lang))}</p>',
             unsafe_allow_html=True,
         )
@@ -6255,6 +6226,7 @@ def render_return_gift_pass(
 
     if include_checkup and not st.session_state.get("_checkup_panel_rendered"):
         st.session_state["_checkup_panel_rendered"] = True
+        # One Scan Checkup header only — blurb once, Zero-Retention chip once.
         st.markdown(
             vm_summary_panel(
                 kicker=t("mode_checkup", lang),
