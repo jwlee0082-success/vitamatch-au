@@ -666,8 +666,8 @@ st.markdown(
   .block-container {
     max-width: 960px !important;
     margin: 0 auto !important;
-    padding-top: 0.85rem !important;
-    padding-bottom: 88px !important;
+    padding-top: 0.55rem !important;
+    padding-bottom: 108px !important;
     padding-left: 1rem !important;
     padding-right: 1rem !important;
   }
@@ -685,13 +685,13 @@ st.markdown(
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 0.28rem;
-    margin: 0.1rem 0 0.85rem;
+    gap: 0.2rem;
+    margin: 0 0 0.7rem;
   }
   .vm-brand-row {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 11px;
     flex-wrap: nowrap;
     white-space: nowrap;
     flex-shrink: 0;
@@ -701,8 +701,8 @@ st.markdown(
   .vm-logo {
     flex-shrink: 0 !important;
     display: block;
-    width: 48px !important;
-    height: 48px !important;
+    width: 44px !important;
+    height: 44px !important;
     filter: drop-shadow(0 6px 14px rgba(13,148,136,0.18));
   }
   .vm-name,
@@ -712,11 +712,11 @@ st.markdown(
     margin: 0 !important;
     padding: 0 !important;
     font-family: var(--font-display) !important;
-    font-size: clamp(1.45rem, 5.5vw, 1.75rem) !important;
+    font-size: clamp(1.75rem, 7.2vw, 2rem) !important; /* ~28–32px */
     font-weight: 800 !important;
-    letter-spacing: -0.035em !important;
+    letter-spacing: -0.03em !important;
     color: #0B1220 !important;
-    line-height: 1.05 !important;
+    line-height: 1 !important;
     white-space: nowrap !important;
     word-break: keep-all !important;
     overflow-wrap: normal !important;
@@ -733,23 +733,24 @@ st.markdown(
     color: #ECFDF5;
     border: none;
     border-radius: 999px;
-    padding: 0.22rem 0.58rem;
+    padding: 0.28rem 0.62rem;
     font-family: var(--font-ui) !important;
-    font-size: 0.72rem;
+    font-size: 0.78rem;
     font-weight: 800;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.11em;
     white-space: nowrap;
-    box-shadow: 0 4px 12px rgba(15, 118, 110, 0.28);
+    line-height: 1;
+    box-shadow: 0 4px 14px rgba(15, 118, 110, 0.3);
   }
   .vm-tagline {
     display: block;
     margin: 0;
-    padding: 0 0 0 58px;
+    padding: 0 0 0 55px;
     font-family: var(--font-ui) !important;
-    font-size: 0.8rem !important;
+    font-size: 0.78rem !important;
     font-weight: 500 !important;
     letter-spacing: -0.01em !important;
-    line-height: 1.35 !important;
+    line-height: 1.3 !important;
     color: #64748B !important;
     word-break: keep-all;
     max-width: 34ch;
@@ -822,9 +823,9 @@ st.markdown(
     display: flex !important;
     flex-direction: row !important;
     align-items: stretch !important;
-    gap: 0.3rem !important;
+    gap: 0.2rem !important;
     margin: 0 !important;
-    padding: 0.45rem 0.65rem calc(0.45rem + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 0.35rem 0.45rem calc(0.4rem + env(safe-area-inset-bottom, 0px)) !important;
     background: #0B1220 !important;
     border-top: 1px solid #1E293B !important;
     box-shadow: 0 -10px 28px rgba(2, 6, 23, 0.35) !important;
@@ -832,34 +833,91 @@ st.markdown(
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) > div[data-testid="stColumn"] {
     flex: 1 1 0 !important;
     min-width: 0 !important;
+    position: relative !important;
   }
-  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) .stButton > button {
-    width: 100% !important;
-    min-height: 52px !important;
-    height: 52px !important;
-    border-radius: 14px !important;
-    border: 1px solid transparent !important;
-    box-shadow: none !important;
+  /* Icon-above-label face; Streamlit button is a transparent hit target. */
+  .vm-nav-face {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.18rem;
+    min-height: 58px;
+    padding: 0.4rem 0.2rem 0.35rem;
+    border-radius: 14px;
+    pointer-events: none;
+    user-select: none;
+  }
+  .vm-nav-face.on {
+    background: rgba(20, 184, 166, 0.16);
+  }
+  .vm-nav-ico {
+    display: block;
+    font-size: 1.2rem;
+    line-height: 1;
+  }
+  .vm-nav-lbl {
+    display: block;
     font-family: var(--font-ui) !important;
-    font-size: 0.72rem !important;
-    font-weight: 750 !important;
-    letter-spacing: 0 !important;
-    color: #94A3B8 !important;
+    font-size: 0.62rem;
+    font-weight: 750;
+    letter-spacing: 0.01em;
+    line-height: 1.1;
+    color: #94A3B8;
+    white-space: nowrap;
+  }
+  .vm-nav-face.on .vm-nav-lbl { color: #5EEAD4; }
+  .vm-nav-caret {
+    display: inline-block;
+    margin-left: 0.12rem;
+    font-size: 0.55rem;
+    opacity: 0.85;
+    vertical-align: 0.05em;
+  }
+  div[data-testid="stColumn"]:has(.vm-nav-face)
+    > div[data-testid="stVerticalBlock"]
+    > div[data-testid="stElementContainer"]:has(.vm-nav-face)
+    + div[data-testid="stElementContainer"] {
+    position: absolute !important;
+    inset: 0 !important;
+    z-index: 2 !important;
+    margin: 0 !important;
+  }
+  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) .stButton > button,
+  div[data-testid="stColumn"]:has(.vm-nav-face) .stButton > button {
+    width: 100% !important;
+    min-height: 58px !important;
+    height: 100% !important;
+    border-radius: 14px !important;
+    border: none !important;
+    box-shadow: none !important;
     background: transparent !important;
-    white-space: nowrap !important;
-    padding: 0 0.2rem !important;
+    color: transparent !important;
+    opacity: 0.01 !important;
+    padding: 0 !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-sheet) .stButton > button {
-    min-height: 48px !important;
-    height: 48px !important;
+    min-height: 46px !important;
+    height: 46px !important;
     border-radius: 14px !important;
     font-size: 0.85rem !important;
+    opacity: 1 !important;
+    color: inherit !important;
+    background: inherit !important;
   }
-  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) .stButton > button[kind="primary"] {
+  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-sheet) {
+    background: rgba(15, 23, 42, 0.98) !important;
+    border-top: 1px solid #334155 !important;
+    border-radius: 18px 18px 0 0 !important;
+  }
+  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-sheet) .stButton > button[kind="primary"] {
     background: #14B8A6 !important;
     color: #042F2E !important;
-    border-color: transparent !important;
-    box-shadow: 0 4px 14px rgba(20, 184, 166, 0.35) !important;
+  }
+  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-sheet) .stButton > button[kind="secondary"] {
+    background: #1E293B !important;
+    color: #E2E8F0 !important;
+    border: 1px solid #334155 !important;
   }
   .vm-inapp-banner {
     margin: 0 0 0.85rem;
@@ -1325,75 +1383,117 @@ st.markdown(
   }
 
   .progress {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.4rem;
-    margin: 0.55rem 0 0.85rem;
-    align-items: stretch;
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
+    margin: 0.35rem 0 0.95rem;
+    padding: 0.22rem;
+    background: #EEF2F6;
+    border: 1px solid #E2E8F0;
+    border-radius: 999px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.7);
   }
   .step-pill {
-    background: #FFFFFF;
-    border: 1px solid #E2E8F0;
-    border-radius: 14px;
-    padding: 0.38rem 0.4rem;
-    min-height: 2.45rem;
-    height: 2.45rem;
+    flex: 1 1 0;
+    background: transparent;
+    border: none;
+    border-radius: 999px;
+    padding: 0.42rem 0.35rem;
+    min-height: 2.15rem;
+    height: 2.15rem;
     box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: 0.28rem;
     text-align: center;
     font-family: var(--font-ui) !important;
-    font-size: 0.7rem;
+    font-size: 0.68rem;
     font-weight: 650;
-    letter-spacing: 0;
-    line-height: 1.15;
+    letter-spacing: -0.01em;
+    line-height: 1;
     color: #94A3B8;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    box-shadow: none;
+  }
+  .step-pill .step-n {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.05rem;
+    height: 1.05rem;
+    border-radius: 999px;
+    background: #E2E8F0;
+    color: #64748B;
+    font-size: 0.58rem;
+    font-weight: 800;
+    flex-shrink: 0;
   }
   .step-pill.active {
-    background: linear-gradient(180deg, #0F766E 0%, #0D9488 100%);
-    border-color: transparent;
-    color: #F0FDFA;
+    background: #0B1220;
+    color: #F8FAFC;
     font-weight: 750;
-    box-shadow: 0 4px 12px rgba(13, 148, 136, 0.22);
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18);
+  }
+  .step-pill.active .step-n {
+    background: #14B8A6;
+    color: #042F2E;
   }
   .step-pill.done {
-    background: #F0FDFA;
-    border-color: #99F6E4;
+    background: #CCFBF1;
     color: #0F766E;
     font-weight: 700;
+  }
+  .step-pill.done .step-n {
+    background: #99F6E4;
+    color: #0F766E;
   }
 
   .hero-type {
     min-height: 0;
     display: flex;
+    flex-direction: column;
     align-items: flex-start;
     justify-content: flex-start;
-    margin: 0.35rem 0 0.85rem;
+    gap: 0.35rem;
+    margin: 0.2rem 0 0.55rem;
     animation: chatIn 0.35s ease both;
   }
   .hero-type h1 {
     margin: 0 !important;
     padding: 0 !important;
     font-family: var(--font-display) !important;
-    font-size: clamp(1.7rem, 7vw, 2.35rem) !important;
+    font-size: clamp(2rem, 8.2vw, 2.25rem) !important; /* ~32–36px */
     font-weight: 800 !important;
     letter-spacing: -0.035em !important;
-    line-height: 1.18 !important;
+    line-height: 1.12 !important;
     color: #0B1220 !important;
-    max-width: 14ch;
+    max-width: 12ch;
     overflow-wrap: anywhere;
     word-break: keep-all;
+  }
+  .hero-type .hero-accent {
+    color: #0F766E;
+    background: linear-gradient(180deg, transparent 62%, rgba(45, 212, 191, 0.35) 62%);
+    border-radius: 2px;
+    padding: 0 0.04em;
+  }
+  .hero-type .hero-sub {
+    margin: 0;
+    font-family: var(--font-ui) !important;
+    font-size: 0.92rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.3;
+    color: #64748B;
   }
   .hero-type .cursor {
     display: inline-block;
     width: 3px;
-    height: 0.95em;
-    background: #0D9488;
+    height: 0.92em;
+    background: #14B8A6;
     margin-left: 3px;
     vertical-align: -3px;
     border-radius: 2px;
@@ -1465,40 +1565,62 @@ st.markdown(
   /* Full visual card — Streamlit button sits as a transparent hit target on top. */
   .sym-tile {
     background: #FFFFFF;
-    border: 1px solid #E5E7EB;
-    border-radius: 16px;
-    padding: 0.75rem 0.8rem 0.7rem;
-    min-height: 138px;
-    height: 138px;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 20px;
+    padding: 0.8rem 0.85rem 0.75rem;
+    min-height: 142px;
+    height: 142px;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
     pointer-events: none;
-    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    box-shadow:
+      0 1px 0 rgba(255,255,255,0.8) inset,
+      0 8px 22px rgba(15, 23, 42, 0.06);
     overflow: hidden;
   }
   .sym-tile.on {
-    background: linear-gradient(180deg, #ECFDF5 0%, #FFFFFF 100%);
-    border-color: #0D9488;
-    box-shadow: 0 0 0 1px #0D9488, 0 6px 16px rgba(13, 148, 136, 0.12);
+    background: linear-gradient(165deg, #ECFDF5 0%, #FFFFFF 55%);
+    border-color: #14B8A6;
+    box-shadow:
+      0 0 0 1.5px #14B8A6,
+      0 10px 24px rgba(20, 184, 166, 0.18);
+    transform: translateY(-1px);
   }
   .sym-tile-top {
     display: flex;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.45rem;
     margin-bottom: 0;
-    min-height: 1.2rem;
+    min-height: 1.7rem;
+  }
+  .sym-ico-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.7rem;
+    height: 1.7rem;
+    border-radius: 10px;
+    background: #F1F5F9;
+    border: 1px solid #E2E8F0;
+    font-size: 0.95rem;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .sym-tile.on .sym-ico-badge {
+    background: #CCFBF1;
+    border-color: #99F6E4;
   }
   .tile-icon {
     color: #0F766E;
     flex-shrink: 0;
   }
   .choice-tag {
-    font-size: 0.62rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
+    font-size: 0.6rem;
+    font-weight: 750;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: #94A3B8;
     white-space: nowrap;
@@ -1509,12 +1631,12 @@ st.markdown(
     flex: 1 1 auto;
     display: flex;
     align-items: center;
-    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-size: clamp(0.8rem, 2.6vw, 0.92rem);
-    font-weight: 700;
-    letter-spacing: 0;
-    line-height: 1.3;
-    color: #0F172A;
+    font-family: var(--font-display) !important;
+    font-size: clamp(0.82rem, 2.7vw, 0.95rem);
+    font-weight: 750;
+    letter-spacing: -0.015em;
+    line-height: 1.28;
+    color: #0B1220;
     overflow-wrap: anywhere;
     word-break: keep-all;
   }
@@ -1526,8 +1648,8 @@ st.markdown(
     min-height: 1rem;
     height: 1rem;
     font-size: 0.62rem;
-    font-weight: 750;
-    letter-spacing: 0.04em;
+    font-weight: 800;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
     color: #0F766E;
   }
@@ -1546,7 +1668,7 @@ st.markdown(
     min-width: 0 !important;
     max-width: none !important;
     flex: none !important;
-    height: 138px !important;
+    height: 142px !important;
   }
   @media (min-width: 769px) {
     div[data-testid="stHorizontalBlock"]:has(.solution-card),
@@ -1612,7 +1734,7 @@ st.markdown(
     height: 100% !important;
     min-height: 100% !important;
     border: none !important;
-    border-radius: 16px !important;
+    border-radius: 20px !important;
     background: transparent !important;
     box-shadow: none !important;
     color: transparent !important;
@@ -2267,32 +2389,34 @@ st.markdown(
     .block-container {
       padding-left: 0.75rem !important;
       padding-right: 0.75rem !important;
-      padding-bottom: 88px !important;
+      padding-bottom: 108px !important;
     }
     .vm-name,
     h1.vm-name,
     span.vm-name {
-      font-size: 1.18rem !important;
+      font-size: clamp(1.75rem, 7.5vw, 2rem) !important;
       white-space: nowrap !important;
       overflow-wrap: normal !important;
       word-break: keep-all !important;
     }
-    h1 { font-size: 1.35rem !important; line-height: 1.2 !important; }
+    .hero-type h1 {
+      font-size: clamp(2rem, 8.5vw, 2.25rem) !important;
+      line-height: 1.12 !important;
+    }
     h2 { font-size: 1.15rem !important; line-height: 1.3 !important; }
     h3 { font-size: 1.02rem !important; line-height: 1.35 !important; }
-    .progress { gap: 0.3rem; margin: 0.45rem 0 0.75rem; }
+    .progress { margin: 0.3rem 0 0.8rem; }
     .step-pill {
-      font-size: 0.64rem !important;
-      padding: 0.3rem 0.22rem !important;
-      min-height: 2.35rem !important;
-      height: 2.35rem !important;
-      border-radius: 12px !important;
+      font-size: 0.62rem !important;
+      padding: 0.35rem 0.2rem !important;
+      min-height: 2.05rem !important;
+      height: 2.05rem !important;
     }
     .sym-tile {
-      min-height: 138px;
-      height: 138px;
-      padding: 0.7rem 0.7rem 0.65rem;
-      border-radius: 16px;
+      min-height: 142px;
+      height: 142px;
+      padding: 0.72rem 0.72rem 0.68rem;
+      border-radius: 20px;
     }
     .sym-tile-title {
       font-size: 0.8rem !important;
@@ -2847,13 +2971,28 @@ def render_bottom_nav() -> None:
                             set_lang(code)
                         st.rerun()
 
+        def _nav_face(icon: str, label: str, *, active: bool, caret: bool = False) -> str:
+            on = " on" if active else ""
+            caret_html = '<span class="vm-nav-caret">▾</span>' if caret else ""
+            return (
+                f'<div class="vm-nav-face{on}">'
+                f'<span class="vm-nav-ico">{icon}</span>'
+                f'<span class="vm-nav-lbl">{esc(label)}{caret_html}</span>'
+                "</div>"
+            )
+
         c1, c2, c3 = st.columns(3, gap="small")
         with c1:
             st.markdown('<div class="vm-bottom-nav"></div>', unsafe_allow_html=True)
+            symptoms_on = root == "symptoms" and not sheet
+            st.markdown(
+                _nav_face(t("nav_icon_symptoms", lang), t("nav_symptoms", lang), active=symptoms_on),
+                unsafe_allow_html=True,
+            )
             if st.button(
-                f"{t('nav_icon_symptoms', lang)}  {t('nav_symptoms', lang)}",
+                t("nav_symptoms", lang),
                 key="nav_tab_symptoms",
-                type="primary" if root == "symptoms" and not sheet else "secondary",
+                type="primary" if symptoms_on else "secondary",
                 use_container_width=True,
             ):
                 st.session_state.nav_root = "symptoms"
@@ -2862,10 +3001,20 @@ def render_bottom_nav() -> None:
                 st.session_state.nav_sheet = None
                 st.rerun()
         with c2:
+            scan_on = root == "scan" or sheet == "scan"
+            st.markdown(
+                _nav_face(
+                    t("nav_icon_scan", lang),
+                    t("nav_scan", lang),
+                    active=scan_on,
+                    caret=True,
+                ),
+                unsafe_allow_html=True,
+            )
             if st.button(
-                f"{t('nav_icon_scan', lang)}  {t('nav_scan', lang)}",
+                t("nav_scan", lang),
                 key="nav_tab_scan",
-                type="primary" if root == "scan" or sheet == "scan" else "secondary",
+                type="primary" if scan_on else "secondary",
                 use_container_width=True,
             ):
                 if sheet == "scan":
@@ -2877,10 +3026,15 @@ def render_bottom_nav() -> None:
                         st.session_state.app_mode = "scan"
                 st.rerun()
         with c3:
+            lang_on = sheet == "language"
+            st.markdown(
+                _nav_face(t("nav_icon_language", lang), t("nav_language", lang), active=lang_on),
+                unsafe_allow_html=True,
+            )
             if st.button(
-                f"{t('nav_icon_language', lang)}  {t('nav_language', lang)}",
+                t("nav_language", lang),
                 key="nav_tab_language",
-                type="primary" if sheet == "language" else "secondary",
+                type="primary" if lang_on else "secondary",
                 use_container_width=True,
             ):
                 st.session_state.nav_sheet = None if sheet == "language" else "language"
@@ -2937,7 +3091,10 @@ def render_progress(step: int) -> None:
             cls += " active"
         elif i < step:
             cls += " done"
-        pills.append(f'<div class="{cls}">{html.escape(label)}</div>')
+        pills.append(
+            f'<div class="{cls}"><span class="step-n">{i}</span>'
+            f"{html.escape(label)}</div>"
+        )
     st.markdown(
         f'<div class="progress">{"".join(pills)}</div>',
         unsafe_allow_html=True,
@@ -2955,10 +3112,36 @@ def bubble_html(text: str, show_cursor: bool = False) -> str:
     )
 
 
-def hero_html(text: str, show_cursor: bool = False) -> str:
-    body = esc(text).replace("\n", "<br/>")
+def _accent_hero_text(text: str, accent: str) -> str:
+    """Escape text and wrap the accent phrase once it fully appears."""
+    body = esc(text)
+    accent = (accent or "").strip()
+    if not accent:
+        return body
+    accent_esc = esc(accent)
+    idx = body.find(accent_esc)
+    if idx < 0:
+        return body
+    return (
+        f"{body[:idx]}<span class='hero-accent'>{accent_esc}</span>"
+        f"{body[idx + len(accent_esc):]}"
+    )
+
+
+def hero_html(
+    text: str,
+    show_cursor: bool = False,
+    *,
+    accent: str = "",
+    subtitle: str = "",
+    show_subtitle: bool = False,
+) -> str:
+    body = _accent_hero_text(text, accent).replace("\n", "<br/>")
     cursor = '<span class="cursor"></span>' if show_cursor else ""
-    return f'<div class="hero-type"><h1>{body}{cursor}</h1></div>'
+    sub = ""
+    if show_subtitle and subtitle:
+        sub = f'<p class="hero-sub">{esc(subtitle)}</p>'
+    return f'<div class="hero-type"><h1>{body}{cursor}</h1>{sub}</div>'
 
 
 def type_bot_message(key: str, text: str, *, chars_per_tick: int = 4, delay: float = 0.012) -> None:
@@ -2978,20 +3161,36 @@ def type_bot_message(key: str, text: str, *, chars_per_tick: int = 4, delay: flo
     st.session_state.typed_keys = typed
 
 
-def type_hero_message(key: str, text: str, *, chars_per_tick: int = 1, delay: float = 0.028) -> None:
+def type_hero_message(
+    key: str,
+    text: str,
+    *,
+    accent: str = "",
+    subtitle: str = "",
+    chars_per_tick: int = 1,
+    delay: float = 0.03,
+) -> None:
     """Large Cal-AI-style typewriter for the Step 1 hero question."""
     typed: set = st.session_state.typed_keys
     slot = st.empty()
     if key in typed:
-        slot.markdown(hero_html(text), unsafe_allow_html=True)
+        slot.markdown(
+            hero_html(text, accent=accent, subtitle=subtitle, show_subtitle=True),
+            unsafe_allow_html=True,
+        )
         return
 
-    # Type character-by-character for a premium first-screen impact.
     for i in range(0, len(text), max(1, chars_per_tick)):
         shown = text[: i + chars_per_tick]
-        slot.markdown(hero_html(shown, show_cursor=True), unsafe_allow_html=True)
+        slot.markdown(
+            hero_html(shown, show_cursor=True, accent=accent, subtitle=subtitle),
+            unsafe_allow_html=True,
+        )
         time.sleep(delay)
-    slot.markdown(hero_html(text), unsafe_allow_html=True)
+    slot.markdown(
+        hero_html(text, accent=accent, subtitle=subtitle, show_subtitle=True),
+        unsafe_allow_html=True,
+    )
     typed.add(key)
     st.session_state.typed_keys = typed
 
@@ -3174,7 +3373,8 @@ def render_choice_grid() -> None:
                 st.markdown(
                     (
                         f'<div class="sym-tile {"on" if is_on else ""}">'
-                        f'<div class="sym-tile-top">{item["icon"]}'
+                        f'<div class="sym-tile-top">'
+                        f'<span class="sym-ico-badge">{item["icon"]}</span>'
                         f'<span class="choice-tag">{esc(item["tag"])}</span></div>'
                         f'<p class="sym-tile-title">{esc(item["title"])}</p>'
                         f'<p class="sym-tile-check">{esc(selected_label)}</p>'
@@ -3194,7 +3394,12 @@ def render_choice_grid() -> None:
 
 def render_symptom_step() -> None:
     lang = current_lang()
-    type_hero_message(f"step1_hero_v3_{lang}", t("step1_question", lang))
+    type_hero_message(
+        f"step1_hero_v4_{lang}",
+        t("step1_question", lang),
+        accent=t("step1_accent", lang),
+        subtitle=t("step1_sub", lang),
+    )
     st.markdown(
         f'<p class="choice-hint">{esc(t("choice_hint", lang))}</p>',
         unsafe_allow_html=True,
