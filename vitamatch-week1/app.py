@@ -48,6 +48,7 @@ from purchase_report import (
     DESTINATIONS,
     basket_aud_total,
     basket_savings_aud,
+    build_dosage_card_png,
     build_score_badges,
     build_share_card_text,
     build_verdict,
@@ -1274,15 +1275,18 @@ st.markdown(
     display: inline-flex;
     align-items: center;
     margin: 0;
-    padding: 0.28rem 0.65rem;
+    padding: 0.28rem 0.7rem;
     border-radius: 999px;
     background: #ECFDF5;
     color: #065F46;
     border: 1px solid #A7F3D0;
-    font-size: 0.72rem;
+    font-size: 0.74rem;
     font-weight: 650;
     white-space: nowrap;
-    line-height: 1.2;
+    line-height: 1.25;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .guide-grid {
     display: grid;
@@ -2520,15 +2524,92 @@ st.markdown(
   .nutrient-deal-tag {
     display: inline-flex;
     align-items: center;
-    margin: 0 0 0.45rem;
-    background: #F1F5F9;
+    gap: 0.35rem;
+    margin: 0 0 0.55rem;
+    background: #FFFFFF;
     color: #0B1220;
-    border-radius: 7px;
-    padding: 0.2rem 0.55rem;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 999px;
+    padding: 0.32rem 0.7rem 0.32rem 0.35rem;
     font-family: var(--font-ui) !important;
-    font-size: 0.7rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
+    line-height: 1.2;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .nutrient-deal-tag .ndt-kicker {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.16rem 0.45rem;
+    border-radius: 999px;
+    background: #0F766E;
+    color: #ECFDF5;
+    font-size: 0.64rem;
     font-weight: 750;
-    letter-spacing: 0.02em;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .nutrient-deal-tag .ndt-name {
+    color: #0B1220;
+    font-weight: 700;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 16rem;
+  }
+  .deal-cta-open {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    width: 100%;
+    min-height: 2.55rem;
+    margin: 0 !important;
+    padding: 0.6rem 0.85rem !important;
+    background: linear-gradient(180deg, #0F766E 0%, #0D9488 100%) !important;
+    color: #F0FDFA !important;
+    text-decoration: none !important;
+    border: none !important;
+    border-radius: 12px !important;
+    font-weight: 750 !important;
+    font-size: 0.88rem !important;
+    letter-spacing: 0 !important;
+    line-height: 1.25 !important;
+    text-align: center;
+    box-shadow: 0 4px 12px rgba(13, 148, 136, 0.22);
+    box-sizing: border-box;
+  }
+  .deal-cta-open .cta-arrow {
+    font-weight: 800;
+    font-size: 1rem;
+    line-height: 1;
+  }
+  .checkup-consent-box {
+    background: #FFFFFF;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 14px;
+    padding: 0.75rem 0.85rem 0.55rem;
+    margin: 0.55rem 0 0.65rem;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.035);
+  }
+  .share-png-wrap {
+    margin: 0.55rem 0 0.35rem;
+    padding: 0.65rem 0.7rem;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+  }
+  .share-png-wrap img {
+    display: block;
+    width: 100%;
+    max-width: 320px;
+    margin: 0 auto 0.45rem;
+    border-radius: 12px;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
   }
 
   .deal-card {
@@ -3475,7 +3556,7 @@ def vm_summary_panel(
     chip_html = ""
     if chips:
         bits = "".join(
-            f'<span class="vm-chip">{esc(clip_copy(c, max_chars=36))}</span>'
+            f'<span class="vm-chip">{esc(clip_copy(c, max_chars=52))}</span>'
             for c in chips
             if (c or "").strip()
         )
@@ -3508,37 +3589,31 @@ def family_dosage_preview_html(
     benefit: str,
     lang: str,
 ) -> str:
-    """Structured family-dosage preview (share text stays plain for copy/share)."""
+    """Compact 4-row dosage preview (product · benefit · dose · caution)."""
     if lang == LANG_ZH:
         rows = [
             ("产品", f"{brand} · {product_name}"),
-            ("成分", ingredient),
-            ("功效", benefit),
-            ("服用", dose),
-            ("一瓶", duration),
+            ("功效", benefit or ingredient),
+            ("服用", dose or duration),
             ("注意", caution),
         ]
     elif lang == LANG_KO:
         rows = [
             ("제품", f"{brand} · {product_name}"),
-            ("성분", ingredient),
-            ("효능", benefit),
-            ("복용", dose),
-            ("기간", duration),
+            ("효능", benefit or ingredient),
+            ("복용", dose or duration),
             ("주의", caution),
         ]
     else:
         rows = [
             ("Product", f"{brand} · {product_name}"),
-            ("Ingredient", ingredient),
-            ("Benefit", benefit),
-            ("Dose", dose),
-            ("Bottle", duration),
+            ("Benefit", benefit or ingredient),
+            ("Dose", dose or duration),
             ("Caution", caution),
         ]
     blocks: list[str] = []
     for label, value in rows:
-        val = clip_copy(value, max_chars=88)
+        val = clip_copy(value, max_chars=64)
         if not val:
             continue
         blocks.append(
@@ -3548,6 +3623,33 @@ def family_dosage_preview_html(
             "</div>"
         )
     return f'<div class="share-card-box">{"".join(blocks)}</div>'
+
+
+def nutrient_section_html(title: str, blurb: str = "", *, kicker: str = "") -> str:
+    """Deal-card-toned section header for Best price / All deals blocks."""
+    kicker_html = (
+        f'<p class="vm-kicker">{esc(kicker)}</p>' if (kicker or "").strip() else ""
+    )
+    blurb_html = (
+        f"<p>{esc(clip_copy(blurb, max_chars=88))}</p>" if (blurb or "").strip() else ""
+    )
+    return (
+        '<div class="nutrient-section">'
+        f"{kicker_html}"
+        f"<h3>{esc(title)}</h3>"
+        f"{blurb_html}"
+        "</div>"
+    )
+
+
+def nutrient_deal_tag_html(nutrient_label: str, *, lang: str) -> str:
+    """Pill badge above a nutrient deal card (Nutrient · Vitamin D)."""
+    return (
+        '<div class="nutrient-deal-tag">'
+        f'<span class="ndt-kicker">{esc(t("nutrient_tag", lang))}</span>'
+        f'<span class="ndt-name">{esc(nutrient_label)}</span>'
+        "</div>"
+    )
 
 
 def ensure_anon_session_id() -> str:
@@ -5516,28 +5618,28 @@ def render_tracked_deal_button(
         st.session_state[open_key] = url
 
     if open_url:
-        # Side-by-side: secondary view action | primary open affiliate CTA.
-        st.markdown('<div class="vm-deal-cta-row"></div>', unsafe_allow_html=True)
-        view_col, open_col = st.columns(2, gap="small")
-        with view_col:
-            if st.button(
-                btn_label,
-                key=key,
-                use_container_width=True,
-                type="secondary",
-            ):
-                _record_click()
-                st.rerun()
-        with open_col:
-            st.markdown(
-                f'<a class="deal-cta" href="{esc(open_url)}" target="_blank" '
-                f'rel="noopener noreferrer">{esc(t("open_tracked", lang))}</a>',
-                unsafe_allow_html=True,
-            )
+        # Full-width click-forward CTA (Strava / modern deal-app style).
+        open_label = t("open_tracked", lang).strip()
+        if not open_label.endswith("→"):
+            open_label = f"{open_label} →"
+        st.markdown(
+            f'<a class="deal-cta deal-cta-open" href="{esc(open_url)}" target="_blank" '
+            f'rel="noopener noreferrer">{esc(open_label)}</a>',
+            unsafe_allow_html=True,
+        )
         st.markdown(
             f'<p class="aff-note">{esc(t("affiliate_note", lang))}</p>',
             unsafe_allow_html=True,
         )
+        # Keep a quieter secondary re-track control under the primary CTA.
+        if st.button(
+            btn_label,
+            key=key,
+            use_container_width=True,
+            type="secondary",
+        ):
+            _record_click()
+            st.rerun()
         return
 
     btn_kind = "secondary" if button_type == "secondary" else "primary"
@@ -5632,8 +5734,7 @@ def render_recommend_step() -> None:
             try:
                 if nlabel:
                     st.markdown(
-                        f'<div class="nutrient-deal-tag">{esc(t("nutrient_tag", lang))}'
-                        f" · {esc(nlabel)}</div>",
+                        nutrient_deal_tag_html(nlabel, lang=lang),
                         unsafe_allow_html=True,
                     )
                 st.markdown(
@@ -5661,11 +5762,11 @@ def render_recommend_step() -> None:
         # Conversion order: Best Price → Smart Save/dose/synergy → duty/share → Pass → all deals.
         if selected_names:
             st.markdown(
-                f'<div class="nutrient-section">'
-                f'<p class="vm-kicker">{esc(t("nutrient_tag", lang))}</p>'
-                f"<h3>{esc(t('best_per_nutrient', lang))}</h3>"
-                f"<p>{esc(clip_copy(t('best_per_nutrient_blurb', lang), max_chars=88))}</p>"
-                f"</div>",
+                nutrient_section_html(
+                    t("best_per_nutrient", lang),
+                    t("best_per_nutrient_blurb", lang),
+                    kicker=t("lowest_price", lang),
+                ),
                 unsafe_allow_html=True,
             )
             covered = {label for label, _ in per_nutrient}
@@ -5681,11 +5782,11 @@ def render_recommend_step() -> None:
         elif rows:
             # No nutrient picks — still surface the top deal before the AI report.
             st.markdown(
-                f'<div class="nutrient-section">'
-                f'<p class="vm-kicker">{esc(t("nutrient_tag", lang))}</p>'
-                f"<h3>{esc(t('best_per_nutrient', lang))}</h3>"
-                f"<p>{esc(clip_copy(t('best_per_nutrient_blurb', lang), max_chars=88))}</p>"
-                f"</div>",
+                nutrient_section_html(
+                    t("best_per_nutrient", lang),
+                    t("best_per_nutrient_blurb", lang),
+                    kicker=t("lowest_price", lang),
+                ),
                 unsafe_allow_html=True,
             )
             _render_deal_grid(rows[:2], key_prefix="guide_best_top")
@@ -5723,10 +5824,10 @@ def render_recommend_step() -> None:
             "全部优惠" if lang == LANG_ZH else ("전체 딜" if lang == LANG_KO else "All deals")
         )
         st.markdown(
-            f'<div class="nutrient-section">'
-            f'<p class="vm-kicker">{esc(deals_kicker)}</p>'
-            f"<h3>{esc(t('all_deals_title', lang))}</h3>"
-            f"</div>",
+            nutrient_section_html(
+                t("all_deals_title", lang),
+                kicker=deals_kicker,
+            ),
             unsafe_allow_html=True,
         )
         if rows:
@@ -6069,7 +6170,7 @@ def render_return_gift_pass(
                 kicker=t("mode_checkup", lang),
                 title=t("pass_checkup_heading", lang),
                 body=t("checkup_blurb", lang),
-                chips=[t("checkup_zero_badge", lang), t("checkup_zero_note", lang)],
+                chips=[t("checkup_zero_line", lang)],
                 css_class="checkup-hero",
             ),
             unsafe_allow_html=True,
@@ -6522,6 +6623,39 @@ def render_ai_purchase_report(
         ),
         height=130,
     )
+    # WeChat-ready PNG infographic (download / save / forward).
+    try:
+        png_bytes = build_dosage_card_png(
+            brand=baseline.brand,
+            product_name=baseline.product_name,
+            ingredient=baseline.main_ingredient or "",
+            dose=dose_body or caution,
+            caution=caution,
+            duration=duration_body or "",
+            lang=lang,
+            benefit=who_body,
+        )
+    except Exception:  # noqa: BLE001
+        png_bytes = b""
+    if png_bytes:
+        import base64
+
+        b64 = base64.b64encode(png_bytes).decode("ascii")
+        st.markdown(
+            f'<div class="share-png-wrap">'
+            f'<p class="vm-kicker">{esc(t("share_card_image_hint", lang))}</p>'
+            f'<img src="data:image/png;base64,{b64}" alt="VitaMatch dosage card" />'
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+        st.download_button(
+            t("share_card_download", lang),
+            data=png_bytes,
+            file_name=f"vitamatch-dose-card-{baseline.product_id}.png",
+            mime="image/png",
+            key=f"{key_prefix}_dose_png_{baseline.product_id}",
+            use_container_width=True,
+        )
 
     # --- Return Gift Pass + Scan Checkup (A$7.99 section; not a top-nav tab) ---
     if include_pass_checkup:
@@ -6577,11 +6711,11 @@ def render_checkup_nutrient_deals(selected_names: list[str], *, key_prefix: str 
         return
 
     st.markdown(
-        f'<div class="nutrient-section">'
-        f'<p class="vm-kicker">{esc(t("nutrient_tag", lang))}</p>'
-        f"<h3>{esc(t('best_per_nutrient', lang))}</h3>"
-        f"<p>{esc(clip_copy(t('best_per_nutrient_blurb', lang), max_chars=88))}</p>"
-        f"</div>",
+        nutrient_section_html(
+            t("best_per_nutrient", lang),
+            t("best_per_nutrient_blurb", lang),
+            kicker=t("lowest_price", lang),
+        ),
         unsafe_allow_html=True,
     )
     if per_nutrient:
@@ -6593,8 +6727,7 @@ def render_checkup_nutrient_deals(selected_names: list[str], *, key_prefix: str 
                 else nearest_from_recommendation(row)
             )
             st.markdown(
-                f'<div class="nutrient-chip">{esc(t("nutrient_tag", lang))} — '
-                f"{esc(nlabel)}</div>",
+                nutrient_deal_tag_html(nlabel, lang=lang),
                 unsafe_allow_html=True,
             )
             st.markdown(
@@ -6723,6 +6856,15 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                 st.rerun()
             unlocked = checkup_is_unlocked()
 
+    st.markdown(
+        f'<div class="checkup-consent-box">'
+        f'<p class="vm-kicker">{esc(t("checkup_consent_kicker", lang))}</p>'
+        f'<p class="vm-panel-sub" style="margin:0 0 0.35rem;">'
+        f'{esc(clip_copy(t("checkup_blurb", lang), max_chars=88))}</p>'
+        f'<span class="vm-chip">{esc(t("checkup_zero_line", lang))}</span>'
+        f"</div>",
+        unsafe_allow_html=True,
+    )
     consented = st.checkbox(
         t("checkup_consent", lang),
         key=f"{key_prefix}_consent",
@@ -6891,8 +7033,8 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         vm_summary_panel(
             kicker=t("checkup_status_label", lang),
             title=result.title(lang),
-            body=f"{t('checkup_zero_badge', lang)} · {t('checkup_zero_note', lang)}",
-            chips=[t("checkup_findings", lang)],
+            body=t("checkup_findings", lang),
+            chips=[t("checkup_zero_line", lang)],
             css_class="checkup-hero",
         ),
         unsafe_allow_html=True,

@@ -32,6 +32,7 @@ __all__ = (
     "basket_aud_total",
     "basket_bottle_count",
     "basket_savings_aud",
+    "build_dosage_card_png",
     "build_score_badges",
     "build_share_card_text",
     "build_verdict",
@@ -656,6 +657,16 @@ def resolve_share_app_url(lang: str, *, public_url: str | None = None) -> tuple[
     return "Open VitaMatch AU for details (lang=en)", False
 
 
+def _clip_share(text: str | None, *, max_chars: int = 56) -> str:
+    blob = re.sub(r"\s+", " ", (text or "").strip())
+    if len(blob) <= max_chars:
+        return blob
+    cut = blob[: max(10, max_chars - 1)]
+    if " " in cut[16:]:
+        cut = cut.rsplit(" ", 1)[0]
+    return cut.rstrip(".,;:·-–— ") + "…"
+
+
 def build_share_card_text(
     *,
     brand: str,
@@ -669,75 +680,183 @@ def build_share_card_text(
     app_url: str = "",
     has_public_url: bool = False,
 ) -> str:
-    benefit_line = (benefit or "").strip()
-    link_line = (app_url or "").strip()
+    """Compact WeChat/Kakao-friendly dosage note (≤6 short lines)."""
+    product = _clip_share(f"{brand} · {product_name}", max_chars=48)
+    benefit_line = _clip_share(benefit or ingredient, max_chars=48)
+    dose_line = _clip_share(dose or duration, max_chars=48)
+    caution_line = _clip_share(caution, max_chars=48)
+    link_line = (app_url or "").strip() if has_public_url else ""
+
     if lang == LANG_ZH:
         lines = [
-            "【VitaMatch 复药提醒卡】",
-            f"产品：{brand} · {product_name}",
-            f"核心成分：{ingredient}",
+            "【VitaMatch 服用卡】",
+            f"📦 {product}",
+            f"✨ {benefit_line}" if benefit_line else "",
+            f"⏰ {dose_line}" if dose_line else "",
+            f"⚠️ {caution_line}" if caution_line else "",
         ]
-        if benefit_line:
-            lines.append(f"关键功效：{benefit_line}")
-        lines.extend(
-            [
-                f"服用时间/方法：{dose}",
-                f"一瓶可吃：{duration}" if duration else "一瓶可吃：见瓶身说明",
-                f"注意：{caution}",
-                "Scanned by VitaMatch AU",
-            ]
-        )
         if link_line:
-            lines.append(
-                f"应用链接：{link_line}"
-                if has_public_url
-                else f"应用：{link_line}"
-            )
-        lines.append("— 家人/朋友备忘（非医疗诊断）")
-        return "\n".join(lines)
+            lines.append(f"🔗 {link_line}")
+        lines.append("— 家人备忘 · 非医疗诊断")
+        return "\n".join(x for x in lines if x)
+
     if lang == LANG_KO:
         lines = [
-            "[VitaMatch 복약 안내 카드]",
-            f"제품: {brand} · {product_name}",
-            f"핵심 성분: {ingredient}",
+            "[VitaMatch 복약 카드]",
+            f"📦 {product}",
+            f"✨ {benefit_line}" if benefit_line else "",
+            f"⏰ {dose_line}" if dose_line else "",
+            f"⚠️ {caution_line}" if caution_line else "",
         ]
-        if benefit_line:
-            lines.append(f"핵심 효능: {benefit_line}")
-        lines.extend(
-            [
-                f"복용 시간·방법: {dose}",
-                f"한 병: {duration}" if duration else "한 병: 병 라벨 기준",
-                f"주의: {caution}",
-                "Scanned by VitaMatch AU",
-            ]
-        )
         if link_line:
-            lines.append(
-                f"앱 링크: {link_line}" if has_public_url else f"앱: {link_line}"
-            )
-        lines.append("— 가족·지인 전달용 메모 (의료 진단 아님)")
-        return "\n".join(lines)
+            lines.append(f"🔗 {link_line}")
+        lines.append("— 가족 전달용 · 의료 진단 아님")
+        return "\n".join(x for x in lines if x)
+
     lines = [
-        "[VitaMatch Family Dosage Card]",
-        f"Product: {brand} · {product_name}",
-        f"Key ingredient: {ingredient}",
+        "[VitaMatch dose card]",
+        f"📦 {product}",
+        f"✨ {benefit_line}" if benefit_line else "",
+        f"⏰ {dose_line}" if dose_line else "",
+        f"⚠️ {caution_line}" if caution_line else "",
     ]
-    if benefit_line:
-        lines.append(f"Key benefit: {benefit_line}")
-    lines.extend(
-        [
-            f"When / how to take: {dose}",
-            f"Bottle lasts: {duration}" if duration else "Bottle lasts: see label",
-            f"Watch out: {caution}",
-            "Scanned by VitaMatch AU",
-        ]
-    )
     if link_line:
-        lines.append(
-            f"App: {link_line}" if has_public_url else f"App note: {link_line}"
+        lines.append(f"🔗 {link_line}")
+    lines.append("— Family note · not medical advice")
+    return "\n".join(x for x in lines if x)
+
+
+def _dosage_card_font(size: int):
+    """Prefer CJK-capable system fonts for share PNG cards."""
+    from PIL import ImageFont
+
+    candidates = (
+        "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc",
+        "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    )
+    for path in candidates:
+        try:
+            return ImageFont.truetype(path, size=size)
+        except OSError:
+            continue
+    return ImageFont.load_default()
+
+
+def _wrap_png_text(draw, text: str, font, max_width: int) -> list[str]:
+    words = (text or "").split()
+    if not words:
+        return []
+    # CJK often has no spaces — chunk by characters when needed.
+    if len(words) == 1 and len(words[0]) > 18:
+        chars = list(words[0])
+        lines: list[str] = []
+        buf = ""
+        for ch in chars:
+            trial = buf + ch
+            if draw.textlength(trial, font=font) <= max_width:
+                buf = trial
+            else:
+                if buf:
+                    lines.append(buf)
+                buf = ch
+        if buf:
+            lines.append(buf)
+        return lines[:4]
+    lines = []
+    buf = words[0]
+    for w in words[1:]:
+        trial = f"{buf} {w}"
+        if draw.textlength(trial, font=font) <= max_width:
+            buf = trial
+        else:
+            lines.append(buf)
+            buf = w
+    lines.append(buf)
+    return lines[:4]
+
+
+def build_dosage_card_png(
+    *,
+    brand: str,
+    product_name: str,
+    ingredient: str,
+    dose: str,
+    caution: str,
+    duration: str,
+    lang: str,
+    benefit: str = "",
+) -> bytes:
+    """Render a clean WeChat-ready dosage infographic as PNG bytes."""
+    from io import BytesIO
+
+    from PIL import Image, ImageDraw
+
+    W, H = 720, 960
+    img = Image.new("RGB", (W, H), "#F4F7F6")
+    draw = ImageDraw.Draw(img)
+
+    # Soft card background
+    draw.rounded_rectangle((36, 36, W - 36, H - 36), radius=28, fill="#FFFFFF")
+    draw.rounded_rectangle((36, 36, W - 36, 210), radius=28, fill="#0F766E")
+    # Squared bottom of header band
+    draw.rectangle((36, 150, W - 36, 210), fill="#0F766E")
+
+    title_font = _dosage_card_font(28)
+    brand_font = _dosage_card_font(36)
+    label_font = _dosage_card_font(18)
+    body_font = _dosage_card_font(24)
+    foot_font = _dosage_card_font(16)
+
+    if lang == LANG_ZH:
+        header = "家人服用提醒卡"
+        labels = ("产品", "核心功效", "服用方法", "注意")
+        foot = "VitaMatch AU · 一般营养信息 · 非医疗诊断"
+    elif lang == LANG_KO:
+        header = "가족 복약 안내 카드"
+        labels = ("제품", "핵심 효능", "복용 방법", "주의")
+        foot = "VitaMatch AU · 일반 영양 정보 · 의료 진단 아님"
+    else:
+        header = "Family dosage card"
+        labels = ("Product", "Key benefit", "How to take", "Caution")
+        foot = "VitaMatch AU · General nutrition info · Not medical advice"
+
+    draw.text((64, 78), "VITAMATCH AU", fill="#99F6E4", font=label_font)
+    draw.text((64, 118), header, fill="#F0FDFA", font=title_font)
+
+    product = _clip_share(f"{brand} · {product_name}", max_chars=60)
+    rows = [
+        (labels[0], product),
+        (labels[1], _clip_share(benefit or ingredient, max_chars=72)),
+        (labels[2], _clip_share(dose or duration, max_chars=72)),
+        (labels[3], _clip_share(caution, max_chars=72)),
+    ]
+
+    y = 250
+    for label, value in rows:
+        if not value:
+            continue
+        draw.rounded_rectangle(
+            (64, y, W - 64, y + 128),
+            radius=16,
+            fill="#F8FAFC",
+            outline="#E2E8F0",
         )
-    lines.append("— A care note for family/friends (not a medical diagnosis)")
-    return "\n".join(lines)
+        draw.text((84, y + 16), label.upper(), fill="#0F766E", font=label_font)
+        wrapped = _wrap_png_text(draw, value, body_font, W - 180)
+        ty = y + 48
+        for line in wrapped:
+            draw.text((84, ty), line, fill="#0B1220", font=body_font)
+            ty += 30
+        y += 148
+
+    draw.text((64, H - 88), foot, fill="#94A3B8", font=foot_font)
+    # Keep brand readable near footer
+    draw.text((64, H - 112), brand[:28] or "VitaMatch", fill="#64748B", font=label_font)
+
+    buf = BytesIO()
+    img.save(buf, format="PNG", optimize=True)
+    return buf.getvalue()
 
 
 def whatsapp_share_url(text: str) -> str:

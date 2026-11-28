@@ -344,7 +344,7 @@ UI: dict[str, dict[str, str]] = {
  'gift_buy_3': {'zh': '按建议买 3 瓶（联盟价）',
                 'en': 'Buy 3 bottles (affiliate)',
                 'ko': '추천 3병 구매 (제휴가)'},
- 'open_tracked': {'zh': '打开联盟优惠', 'en': 'Open affiliate deal', 'ko': '제휴 딜 열기'},
+ 'open_tracked': {'zh': '查看最低价 →', 'en': 'View lowest deal →', 'ko': '최저가 딜 보기 →'},
  'vision_too_large': {'zh': '图片过大，压缩后仍无法分析，请靠近标签重拍。',
                       'en': 'Photo still too large after compress — retake closer to the label.',
                       'ko': '압축 후에도 이미지가 너무 큽니다. 라벨에 더 가까이 다시 찍어 주세요.'},
@@ -745,9 +745,29 @@ UI: dict[str, dict[str, str]] = {
      'ko': 'Zero-Retention',
  },
  'checkup_zero_note': {
-     'zh': '分析后立即丢弃，不落盘。',
-     'en': 'Discarded after analysis — nothing saved.',
-     'ko': '분석 직후 폐기 · 저장 없음.',
+     'zh': '分析后立即删除',
+     'en': 'deleted after analysis',
+     'ko': '분석 후 즉시 삭제',
+ },
+ 'checkup_zero_line': {
+     'zh': 'Zero-Retention · 分析后立即删除',
+     'en': 'Zero-Retention · deleted after analysis',
+     'ko': 'Zero-Retention · 분석 후 즉시 삭제',
+ },
+ 'checkup_consent_kicker': {
+     'zh': '上传前同意',
+     'en': 'Before you upload',
+     'ko': '업로드 전 동의',
+ },
+ 'share_card_download': {
+     'zh': '下载服用卡图片',
+     'en': 'Download dosage card PNG',
+     'ko': '복약 카드 이미지 다운로드',
+ },
+ 'share_card_image_hint': {
+     'zh': '可发送到微信的清晰卡片图',
+     'en': 'Clean card image ready for WeChat',
+     'ko': '위챗 전송용 깔끔한 카드 이미지',
  },
  'checkup_rx': {
      'zh': '正在服用处方药（优先显示就医提示）',
