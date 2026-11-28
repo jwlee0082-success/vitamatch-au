@@ -12,9 +12,59 @@ SUPPORTED_LANGS = (LANG_EN, LANG_ZH, LANG_KO)
 
 UI: dict[str, dict[str, str]] = {
  'tagline': {
-     'zh': '澳洲保健品智能推荐 · 最低价比对',
-     'en': 'Smart AU Supplement & Deal Finder',
-     'ko': '호주 영양제 맞춤 추천 & 최저가 비교',
+     'zh': '智能匹配 · 澳洲最低价',
+     'en': 'Match smarter. Pay less in AU.',
+     'ko': '맞춤 추천 · 호주 최저가',
+ },
+ 'symptom_feedback_tiredness': {
+     'zh': '能量点 → 先看 B12、铁、辅酶 Q10。',
+     'en': 'Energy cue → B12, Iron, CoQ10 often come first.',
+     'ko': '활력 포인트 → B12 · 철분 · CoQ10을 먼저 봐요.',
+ },
+ 'symptom_feedback_immunity': {
+     'zh': '免疫点 → C、D、锌是常见起步组合。',
+     'en': 'Immunity cue → C, D, and Zinc are common starters.',
+     'ko': '면역 포인트 → C · D · 아연이 자주 나와요.',
+ },
+ 'symptom_feedback_bone_joint': {
+     'zh': '关节点 → D、钙、镁、葡萄糖胺常一起看。',
+     'en': 'Mobility cue → D, Calcium, Magnesium, Glucosamine.',
+     'ko': '관절 포인트 → D · 칼슘 · 마그네슘 · 글루코사민.',
+ },
+ 'symptom_feedback_sleep_stress': {
+     'zh': '放松点 → 镁与 B 族常被优先考虑。',
+     'en': 'Rest cue → Magnesium and B-complex often lead.',
+     'ko': '휴식 포인트 → 마그네슘 · B군이 먼저예요.',
+ },
+ 'symptom_feedback_focus': {
+     'zh': '专注点 → Omega-3 与 B12 常被提及。',
+     'en': 'Focus cue → Omega-3 and B12 come up often.',
+     'ko': '집중 포인트 → 오메가3 · B12를 먼저 봐요.',
+ },
+ 'symptom_feedback_other': {
+     'zh': '自定义 → 用一句话描述，我们再匹配营养方向。',
+     'en': 'Custom → add one line and we’ll map nutrient angles.',
+     'ko': '직접 입력 → 한 줄만 적어 주시면 영양 방향을 맞춰요.',
+ },
+ 'symptom_feedback_removed': {
+     'zh': '已取消选择。',
+     'en': 'Removed — keep tapping to refine.',
+     'ko': '선택 해제했어요. 계속 골라 보세요.',
+ },
+ 'inapp_short': {
+     'zh': '相机打不开？复制链接到 Safari / Chrome。',
+     'en': 'Camera blocked? Copy link → Safari / Chrome.',
+     'ko': '카메라가 막히나요? 링크 복사 → Safari/Chrome.',
+ },
+ 'scan_snap_title': {
+     'zh': '拍摄瓶身',
+     'en': 'Snap the bottle',
+     'ko': '병 촬영하기',
+ },
+ 'scan_snap_hint': {
+     'zh': '点下方打开相机或相册。',
+     'en': 'Tap below to open camera or gallery.',
+     'ko': '아래에서 카메라 또는 갤러리를 여세요.',
  },
  'mode_guide': {'zh': '症状匹配', 'en': 'Symptoms Guide', 'ko': '증상 매칭'},
  'mode_scan': {'zh': '拍照识保健品', 'en': 'Scan Bottle', 'ko': '병 촬영 인식'},

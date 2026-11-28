@@ -667,7 +667,7 @@ st.markdown(
     max-width: 960px !important;
     margin: 0 auto !important;
     padding-top: 0.55rem !important;
-    padding-bottom: 108px !important;
+    padding-bottom: 128px !important;
     padding-left: 1rem !important;
     padding-right: 1rem !important;
   }
@@ -712,7 +712,7 @@ st.markdown(
     margin: 0 !important;
     padding: 0 !important;
     font-family: var(--font-display) !important;
-    font-size: clamp(1.75rem, 7.2vw, 2rem) !important; /* ~28–32px */
+    font-size: clamp(1.85rem, 7.8vw, 2.1rem) !important; /* ~30–34px */
     font-weight: 800 !important;
     letter-spacing: -0.03em !important;
     color: #0B1220 !important;
@@ -789,7 +789,7 @@ st.markdown(
     left: 0 !important;
     right: 0 !important;
     bottom: 0 !important;
-    z-index: 999 !important;
+    z-index: 10050 !important;
     width: 100vw !important;
     max-width: 960px !important;
     margin: 0 auto !important;
@@ -800,7 +800,7 @@ st.markdown(
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-sheet) {
     position: relative !important;
-    z-index: 1000 !important;
+    z-index: 10051 !important;
     margin: 0 !important;
     padding: 0.55rem 0.75rem 0.35rem !important;
     background: rgba(255,255,255,0.98) !important;
@@ -819,7 +819,7 @@ st.markdown(
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) {
     position: relative !important;
-    z-index: 1001 !important;
+    z-index: 10052 !important;
     display: flex !important;
     flex-direction: row !important;
     align-items: stretch !important;
@@ -935,6 +935,41 @@ st.markdown(
     margin-bottom: 0.25rem;
     font-size: 0.88rem;
     color: #78350F;
+  }
+  .vm-live-fb {
+    margin: 0 0 0.75rem;
+    padding: 0.7rem 0.85rem;
+    border-radius: 14px;
+    border: 1px solid #E2E8F0;
+    background: #F8FAFC;
+    color: #475569;
+    font-family: var(--font-ui) !important;
+    font-size: 0.86rem;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    line-height: 1.35;
+    word-break: keep-all;
+    animation: chatIn 0.28s ease both;
+  }
+  .vm-live-fb.on {
+    border-color: #99F6E4;
+    background: linear-gradient(180deg, #ECFDF5 0%, #FFFFFF 100%);
+    color: #0F766E;
+  }
+  .vm-copy-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    margin: 0.35rem 0 0.85rem;
+    padding: 0.55rem 0.7rem;
+    border-radius: 12px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    color: #64748B;
+    font-size: 0.78rem;
+    line-height: 1.3;
+    word-break: keep-all;
   }
 
   /* Capture stack — camera / upload / search never collide */
@@ -2389,12 +2424,12 @@ st.markdown(
     .block-container {
       padding-left: 0.75rem !important;
       padding-right: 0.75rem !important;
-      padding-bottom: 108px !important;
+      padding-bottom: 128px !important;
     }
     .vm-name,
     h1.vm-name,
     span.vm-name {
-      font-size: clamp(1.75rem, 7.5vw, 2rem) !important;
+      font-size: clamp(1.85rem, 8vw, 2.1rem) !important;
       white-space: nowrap !important;
       overflow-wrap: normal !important;
       word-break: keep-all !important;
@@ -2802,25 +2837,27 @@ def _inject_capture_environment() -> None:
 
 
 def render_inapp_browser_banner(lang: str) -> None:
-    """Compact accordion for in-app browser camera workarounds + copy-link."""
+    """Slim one-line tip + Copy link (no long accordion copy)."""
     try:
         import streamlit.components.v1 as components
     except Exception:  # noqa: BLE001
         components = None
 
-    with st.expander(t("inapp_help_label", lang), expanded=False):
-        st.caption(t("inapp_browser_body", lang))
-        if components is None:
-            return
-        components.html(
-            f"""
-<div style="font-family:'Plus Jakarta Sans',system-ui,sans-serif;">
+    st.markdown(
+        f'<div class="vm-copy-row"><span>{esc(t("inapp_short", lang))}</span></div>',
+        unsafe_allow_html=True,
+    )
+    if components is None:
+        return
+    components.html(
+        f"""
+<div style="font-family:'Plus Jakarta Sans',Inter,system-ui,sans-serif;margin-top:-4px;">
   <button id="vmCopyBtn" style="
-    width:100%;padding:0.65rem 0.85rem;border:none;border-radius:12px;
-    background:#0F766E;color:#ECFDF5;font-weight:700;font-size:0.88rem;cursor:pointer;">
+    width:100%;padding:0.62rem 0.8rem;border:none;border-radius:12px;
+    background:#0B1220;color:#F8FAFC;font-weight:750;font-size:0.86rem;cursor:pointer;">
     {esc(t("inapp_copy_link", lang))}
   </button>
-  <div id="vmCopyStatus" style="margin-top:0.3rem;font-size:0.75rem;color:#64748B;min-height:1em;"></div>
+  <div id="vmCopyStatus" style="margin-top:0.25rem;font-size:0.72rem;color:#64748B;min-height:1em;"></div>
 </div>
 <script>
 (function () {{
@@ -2843,9 +2880,43 @@ def render_inapp_browser_banner(lang: str) -> None:
   }}
 }})();
 </script>
+        """,
+        height=64,
+    )
+
+
+def _inject_auto_open_capture() -> None:
+    """Best-effort: open the rear-camera file picker once after Bottle entry."""
+    try:
+        import streamlit.components.v1 as components
+
+        components.html(
+            f"""
+<script>
+(function () {{
+  function openFirst() {{
+    {_docs_for_js()}
+    for (var i = 0; i < docs.length; i++) {{
+      var inputs = docs[i].querySelectorAll('input[type="file"]');
+      if (inputs && inputs[0]) {{
+        try {{
+          inputs[0].setAttribute('accept', 'image/*');
+          inputs[0].setAttribute('capture', 'environment');
+          inputs[0].click();
+        }} catch (e) {{}}
+        return;
+      }}
+    }}
+  }}
+  setTimeout(openFirst, 450);
+  setTimeout(openFirst, 1100);
+}})();
+</script>
             """,
-            height=72,
+            height=0,
         )
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def render_mobile_capture_inputs(
@@ -2856,18 +2927,24 @@ def render_mobile_capture_inputs(
     upload_key: str,
     help_text: str | None = None,
     upload_types: list[str] | None = None,
+    auto_open: bool = False,
+    compact: bool = False,
 ) -> tuple[object | None, object | None]:
-    """Modern card stack: Camera (capture=environment) + Gallery upload."""
+    """Camera-first stack with capture=environment + gallery upload."""
     lang = current_lang()
     types = upload_types or ["jpg", "jpeg", "png", "webp"]
     st.markdown('<div class="vm-capture-stack"></div>', unsafe_allow_html=True)
 
+    cam_title = t("scan_snap_title", lang) if compact else t("scan_card_camera", lang)
+    cam_hint = help_text if help_text is not None else (
+        t("scan_snap_hint", lang) if compact else t("scan_capture_help", lang)
+    )
     st.markdown(
         (
             '<div class="vm-capture-block">'
-            f'<h4><span class="vm-scan-card-icon">📷</span>{esc(t("scan_card_camera", lang))}</h4>'
-            f"<p>{esc(help_text or t('scan_capture_help', lang))}</p>"
-            "</div>"
+            f'<h4><span class="vm-scan-card-icon">📷</span>{esc(cam_title)}</h4>'
+            + (f"<p>{esc(cam_hint)}</p>" if cam_hint else "")
+            + "</div>"
         ),
         unsafe_allow_html=True,
     )
@@ -2895,15 +2972,19 @@ def render_mobile_capture_inputs(
         label_visibility="collapsed",
     )
     _inject_capture_environment()
+    if auto_open and not st.session_state.get("_bottle_auto_opened"):
+        st.session_state._bottle_auto_opened = True
+        _inject_auto_open_capture()
     render_inapp_browser_banner(lang)
 
     photo = None
-    with st.expander(t("scan_webcam_optional", lang), expanded=False):
-        photo = st.camera_input(
-            camera_label,
-            key=camera_key,
-            label_visibility="collapsed",
-        )
+    if not compact:
+        with st.expander(t("scan_webcam_optional", lang), expanded=False):
+            photo = st.camera_input(
+                camera_label,
+                key=camera_key,
+                label_visibility="collapsed",
+            )
     return photo, (take_photo or uploaded)
 
 
@@ -2935,6 +3016,8 @@ def render_bottom_nav() -> None:
                     st.session_state.scan_kind = "bottle"
                     st.session_state.app_mode = "scan"
                     st.session_state.nav_sheet = None
+                    st.session_state._bottle_auto_opened = False
+                    st.session_state._in_bottle_scan = False
                     st.rerun()
             with b2:
                 if st.button(
@@ -3066,6 +3149,8 @@ def render_scan_picker() -> None:
             st.session_state.scan_kind = "bottle"
             st.session_state.app_mode = "scan"
             st.session_state.nav_sheet = None
+            st.session_state._bottle_auto_opened = False
+            st.session_state._in_bottle_scan = False
             st.rerun()
     with c2:
         if st.button(
@@ -3330,14 +3415,20 @@ def safe_image_url(url: str | None, *, fallback: str | None = None) -> str:
 
 
 def toggle_symptom(symptom_id: str) -> None:
+    lang = current_lang()
     selected = list(st.session_state.selected_symptoms)
     if symptom_id in selected:
         selected = [s for s in selected if s != symptom_id]
         if symptom_id == OTHER_ID:
             # Defer clear: key="other_text" widget may already own this key this run.
             st.session_state["_clear_other_text"] = True
+        st.session_state.live_feedback = t("symptom_feedback_removed", lang)
+        st.session_state.live_feedback_on = False
     else:
         selected = selected + [symptom_id]
+        fb_key = f"symptom_feedback_{symptom_id}"
+        st.session_state.live_feedback = t(fb_key, lang)
+        st.session_state.live_feedback_on = True
     st.session_state.selected_symptoms = selected
 
 
@@ -3404,6 +3495,13 @@ def render_symptom_step() -> None:
         f'<p class="choice-hint">{esc(t("choice_hint", lang))}</p>',
         unsafe_allow_html=True,
     )
+    live_fb = (st.session_state.get("live_feedback") or "").strip()
+    if live_fb:
+        on_cls = " on" if st.session_state.get("live_feedback_on") else ""
+        st.markdown(
+            f'<div class="vm-live-fb{on_cls}">{esc(live_fb)}</div>',
+            unsafe_allow_html=True,
+        )
     # Apply deferred clear before the other_text widget can remount.
     _apply_pending_other_text_clear()
     render_choice_grid()
@@ -5379,11 +5477,19 @@ def render_scan_result(scan) -> None:
 def render_scan_mode() -> None:
     lang = current_lang()
     has_key = vision_keys_present()
+    # Reset auto-open when leaving Bottle, re-arm on each Bottle entry.
+    if st.session_state.get("scan_kind") == "bottle" and st.session_state.get("app_mode") == "scan":
+        if not st.session_state.get("_in_bottle_scan"):
+            st.session_state._bottle_auto_opened = False
+        st.session_state._in_bottle_scan = True
+    else:
+        st.session_state._in_bottle_scan = False
+
     st.markdown(
         (
             '<div class="scan-hero">'
-            f"<h2>{esc(t('scan_title', lang))}</h2>"
-            f"<p>{esc(t('scan_blurb_short', lang))}</p>"
+            f"<h2>{esc(t('scan_snap_title', lang))}</h2>"
+            f"<p>{esc(t('scan_snap_hint', lang))}</p>"
             "</div>"
         ),
         unsafe_allow_html=True,
@@ -5394,8 +5500,10 @@ def render_scan_mode() -> None:
         upload_label=t("scan_upload_photo", lang),
         camera_key="scan_camera",
         upload_key="scan_upload",
-        help_text=t("scan_capture_help", lang),
+        help_text="",
         upload_types=["jpg", "jpeg", "png", "webp"],
+        auto_open=True,
+        compact=True,
     )
 
     image_file = photo or uploaded
