@@ -579,52 +579,79 @@ CAPSULE_LOGO_SVG = (
 st.markdown(
     """
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
 
   :root {
-    --bg: #F9FAF8;
+    --bg: #F7FAF8;
     --card: #FFFFFF;
-    --ink: #111827;
-    --muted: #6B7280;
-    --line: #E5E7EB;
-    --mint: #059669;
-    --mint-deep: #064E3B;
-    --mint-soft: #ECFDF5;
-    --sage: #A7F3D0;
+    --ink: #0F172A;
+    --muted: #64748B;
+    --line: #E2E8F0;
+    --mint: #0D9488;
+    --mint-deep: #0F766E;
+    --mint-soft: #F0FDFA;
+    --sage: #99F6E4;
     --coral: #E11D48;
     --coral-soft: #FFF1F2;
-    --navy: #111827;
+    --navy: #0F172A;
     --radius: 16px;
+    --font-display: 'Plus Jakarta Sans', 'Noto Sans KR', 'Noto Sans SC', 'Inter', system-ui, sans-serif;
+    --font-body: 'Inter', 'Noto Sans KR', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
+    --font-ui: 'Plus Jakarta Sans', 'Inter', 'Noto Sans KR', 'Noto Sans SC', system-ui, sans-serif;
   }
 
+  html, body, [class*="css"], .stApp, .stMarkdown, .stText,
+  [data-testid="stMarkdownContainer"], [data-testid="stWidgetLabel"],
+  [data-testid="stCheckbox"], [data-testid="stExpander"],
+  input, textarea, select, button, label, p, h1, h2, h3, h4, h5, h6, span, div {
+    font-family: var(--font-body) !important;
+  }
   html, body, [class*="css"] {
-    font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     color: var(--ink);
-    letter-spacing: -0.02em;
-    line-height: 1.6;
+    letter-spacing: -0.011em;
+    line-height: 1.55;
+    font-feature-settings: "kern" 1, "liga" 1;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  h1, h2, h3, h4, .vm-name, .ai-report h3, .ai-section h4, .checkup-hero h2,
+  .pass-card h4, .nutrient-section h3, .location-panel h3 {
+    font-family: var(--font-display) !important;
+    letter-spacing: -0.03em;
   }
   .stApp {
     background:
-      radial-gradient(900px 380px at 12% -8%, #EEF6F1 0%, transparent 55%),
-      linear-gradient(180deg, #F9FAF8 0%, #F4F6F3 100%);
+      radial-gradient(920px 420px at 8% -10%, #E6FFFA 0%, transparent 58%),
+      radial-gradient(700px 320px at 100% 0%, #F0F9FF 0%, transparent 50%),
+      linear-gradient(180deg, #F8FAFC 0%, #F1F5F4 100%);
   }
   header[data-testid="stHeader"] { background: transparent; }
   #MainMenu, footer, [data-testid="stDeployButton"], [data-testid="stAppDeployButton"],
   [data-testid="stStatusWidget"], section[data-testid="stSidebar"] { display: none !important; }
   .block-container {
-    max-width: 720px !important;
+    max-width: 740px !important;
     margin: 0 auto !important;
-    padding-top: 1.35rem !important;
+    padding-top: 1.15rem !important;
     padding-bottom: 3.5rem !important;
-    padding-left: 1.25rem !important;
-    padding-right: 1.25rem !important;
+    padding-left: 1.15rem !important;
+    padding-right: 1.15rem !important;
+  }
+
+  /* Kill Streamlit default pink/red focus rings on segmented controls & buttons. */
+  [data-testid="stButtonGroup"] button:focus,
+  [data-testid="stButtonGroup"] button:focus-visible,
+  .stButton > button:focus,
+  .stButton > button:focus-visible {
+    outline: none !important;
+    box-shadow: none !important;
   }
 
   .vm-header {
     display: flex;
     flex-direction: column;
-    gap: 0.18rem;
-    margin-bottom: 0.35rem;
+    gap: 0.22rem;
+    margin-bottom: 0.55rem;
   }
   .vm-brand-row {
     display: flex;
@@ -634,7 +661,7 @@ st.markdown(
   .vm-logo {
     flex-shrink: 0;
     display: block;
-    filter: drop-shadow(0 6px 14px rgba(16,185,129,0.18));
+    filter: drop-shadow(0 8px 18px rgba(13,148,136,0.16));
   }
   .vm-title-row {
     display: flex;
@@ -645,115 +672,136 @@ st.markdown(
   .vm-name {
     margin: 0 !important;
     padding: 0 !important;
-    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-size: 1.45rem;
+    font-family: var(--font-display) !important;
+    font-size: clamp(1.35rem, 4vw, 1.55rem);
     font-weight: 800;
-    letter-spacing: -0.04em;
-    color: #111827;
+    letter-spacing: -0.045em;
+    color: var(--ink);
     line-height: 1 !important;
   }
   .vm-au {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    background: #ECFDF5;
-    color: #059669;
-    border: 1px solid #A7F3D0;
+    background: linear-gradient(135deg, #CCFBF1, #F0FDFA);
+    color: var(--mint-deep);
+    border: 1px solid #99F6E4;
     border-radius: 999px;
-    padding: 0.16rem 0.5rem;
-    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-size: 0.72rem;
+    padding: 0.18rem 0.55rem;
+    font-family: var(--font-ui) !important;
+    font-size: 0.7rem;
     font-weight: 800;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
   }
   .vm-tagline {
     margin: 0;
     padding-left: calc(44px + 0.75rem);
     color: var(--muted);
-    font-family: 'Inter', sans-serif;
-    font-size: 0.88rem;
-    font-weight: 400;
+    font-family: var(--font-body) !important;
+    font-size: 0.9rem;
+    font-weight: 500;
     letter-spacing: -0.01em;
-    line-height: 1.5;
+    line-height: 1.45;
   }
-  .vm-top-controls {
-    height: 0;
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-    visibility: hidden;
+
+  /* ---- Modern language + mode segmented nav ---- */
+  .vm-seg-hide {
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    visibility: hidden !important;
   }
-  div[data-testid="stElementContainer"]:has(.vm-top-controls) {
+  div[data-testid="stElementContainer"]:has(.vm-seg-hide) {
     display: none !important;
     height: 0 !important;
     margin: 0 !important;
     padding: 0 !important;
     min-height: 0 !important;
   }
-  /* Keep language + mode tabs on one clean horizontal row (even in narrow previews). */
-  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) {
-    display: flex !important;
-    flex-direction: row !important;
-    flex-wrap: nowrap !important;
-    align-items: center !important;
-    gap: 0.55rem !important;
-    margin: 0.15rem 0 0.55rem !important;
+  .vm-nav-hint {
+    margin: 0.15rem 0 0.28rem;
+    font-family: var(--font-ui) !important;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #94A3B8;
   }
-  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) > div[data-testid="stColumn"] {
-    width: auto !important;
-    flex: 1 1 0 !important;
-    min-width: 0 !important;
-    max-width: none !important;
+  div[data-testid="stElementContainer"]:has(.vm-seg-hide.lang) + div[data-testid="stElementContainer"],
+  div[data-testid="stElementContainer"]:has(.vm-seg-hide.mode) + div[data-testid="stElementContainer"] {
+    margin-top: 0 !important;
+    margin-bottom: 0.55rem !important;
   }
-  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"] {
+  div[data-testid="stElementContainer"]:has(.vm-seg-hide.lang) + div[data-testid="stElementContainer"] [data-testid="stButtonGroup"],
+  div[data-testid="stElementContainer"]:has(.vm-seg-hide.mode) + div[data-testid="stElementContainer"] [data-testid="stButtonGroup"] {
     width: 100% !important;
   }
-  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"] > div {
+  div[data-testid="stElementContainer"]:has(.vm-seg-hide.lang) + div[data-testid="stElementContainer"] [data-testid="stButtonGroup"] > div,
+  div[data-testid="stElementContainer"]:has(.vm-seg-hide.mode) + div[data-testid="stElementContainer"] [data-testid="stButtonGroup"] > div {
     width: 100% !important;
     display: flex !important;
     flex-wrap: nowrap !important;
-    background: #FFFFFF !important;
-    border: 1px solid #E5E7EB !important;
-    border-radius: 999px !important;
-    padding: 0.18rem !important;
-    gap: 0.15rem !important;
+    align-items: stretch !important;
+    gap: 0.2rem !important;
+    padding: 0.22rem !important;
+    background: rgba(255,255,255,0.92) !important;
+    border: 1px solid #E2E8F0 !important;
+    border-radius: 14px !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
   }
-  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"] button {
+  div[data-testid="stElementContainer"]:has(.vm-seg-hide.lang) + div[data-testid="stElementContainer"] [data-testid="stButtonGroup"] button,
+  div[data-testid="stElementContainer"]:has(.vm-seg-hide.mode) + div[data-testid="stElementContainer"] [data-testid="stButtonGroup"] button {
     flex: 1 1 0 !important;
     min-width: 0 !important;
-    height: 2.05rem !important;
-    min-height: 2.05rem !important;
-    padding: 0 0.45rem !important;
-    border-radius: 999px !important;
-    border: none !important;
+    height: 2.35rem !important;
+    min-height: 2.35rem !important;
+    padding: 0 0.55rem !important;
+    border-radius: 10px !important;
+    border: 1px solid transparent !important;
     box-shadow: none !important;
-    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
-    font-size: 0.72rem !important;
-    font-weight: 700 !important;
-    letter-spacing: -0.02em !important;
+    font-family: var(--font-ui) !important;
+    font-size: 0.84rem !important;
+    font-weight: 650 !important;
+    letter-spacing: -0.015em !important;
     white-space: nowrap !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
-    color: #6B7280 !important;
+    color: #64748B !important;
     background: transparent !important;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease !important;
   }
-  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls)
+  div[data-testid="stElementContainer"]:has(.vm-seg-hide.lang) + div[data-testid="stElementContainer"]
     [data-testid="stButtonGroup"] button[kind="primary"],
-  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls)
+  div[data-testid="stElementContainer"]:has(.vm-seg-hide.lang) + div[data-testid="stElementContainer"]
     [data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"],
-  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls)
+  div[data-testid="stElementContainer"]:has(.vm-seg-hide.lang) + div[data-testid="stElementContainer"]
+    [data-testid="stButtonGroup"] button[aria-checked="true"],
+  div[data-testid="stElementContainer"]:has(.vm-seg-hide.mode) + div[data-testid="stElementContainer"]
+    [data-testid="stButtonGroup"] button[kind="primary"],
+  div[data-testid="stElementContainer"]:has(.vm-seg-hide.mode) + div[data-testid="stElementContainer"]
+    [data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"],
+  div[data-testid="stElementContainer"]:has(.vm-seg-hide.mode) + div[data-testid="stElementContainer"]
     [data-testid="stButtonGroup"] button[aria-checked="true"] {
-    background: #111827 !important;
-    color: #FFFFFF !important;
+    background: linear-gradient(180deg, #0F766E 0%, #0D9488 100%) !important;
+    color: #F0FDFA !important;
+    border-color: transparent !important;
+    box-shadow: 0 4px 10px rgba(13, 148, 136, 0.22) !important;
+    font-weight: 750 !important;
   }
-  @media (max-width: 420px) {
-    div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) {
-      flex-wrap: wrap !important;
-      gap: 0.4rem !important;
-    }
-    div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) > div[data-testid="stColumn"] {
-      flex: 1 1 100% !important;
-    }
+
+  /* Primary Streamlit CTAs — match healthcare retail feel */
+  .stButton > button {
+    font-family: var(--font-ui) !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.015em !important;
+    border-radius: 12px !important;
+    font-variant-numeric: tabular-nums;
+  }
+  .stButton > button[kind="primary"] {
+    background: linear-gradient(180deg, #0F766E, #0D9488) !important;
+    border: none !important;
+    color: #fff !important;
   }
   .guide-grid {
     display: grid;
@@ -2124,8 +2172,12 @@ def render_brand_header() -> None:
     )
     st.markdown(header, unsafe_allow_html=True)
 
-    # Language [English | 简体中文 | 한국어] then mode tabs (Guide / Bottle / Checkup).
-    st.markdown('<div class="vm-top-controls"></div>', unsafe_allow_html=True)
+    # Language + mode nav — markers drive adjacent CSS for polished segmented pills.
+    st.markdown(
+        f'<p class="vm-nav-hint">{esc(t("nav_lang_hint", lang))}</p>',
+        unsafe_allow_html=True,
+    )
+    st.markdown('<div class="vm-seg-hide lang"></div>', unsafe_allow_html=True)
     lang_labels = {
         LANG_EN: t("lang_en", lang),
         LANG_ZH: t("lang_zh", lang),
@@ -2147,12 +2199,17 @@ def render_brand_header() -> None:
         set_lang(picked_lang)
         st.rerun()
 
+    st.markdown(
+        f'<p class="vm-nav-hint">{esc(t("nav_mode_hint", lang))}</p>',
+        unsafe_allow_html=True,
+    )
+    st.markdown('<div class="vm-seg-hide mode"></div>', unsafe_allow_html=True)
     mode = st.session_state.app_mode
     mode_options = ["guide", "scan", "checkup"]
     mode_labels = {
-        "guide": t("mode_guide", lang),
-        "scan": t("mode_scan", lang),
-        "checkup": t("mode_checkup", lang),
+        "guide": t("mode_guide_tab", lang),
+        "scan": t("mode_scan_tab", lang),
+        "checkup": t("mode_checkup_tab", lang),
     }
     if "mode_seg" not in st.session_state or st.session_state.mode_seg not in mode_options:
         st.session_state.mode_seg = mode if mode in mode_options else "guide"
@@ -3318,7 +3375,7 @@ def render_duty_free_basket_panel(*, key_prefix: str = "duty") -> None:
     bar_cls = "duty-bar over" if over else "duty-bar"
     st.markdown(
         f'<div class="duty-panel">'
-        f"<h4 style='margin:0 0 0.35rem;font-family:Plus Jakarta Sans,sans-serif;"
+        f"<h4 style='margin:0 0 0.35rem;font-family:var(--font-display),Plus Jakarta Sans,sans-serif;"
         f"font-size:1rem;font-weight:800;color:#0F766E;'>"
         f"{esc(t('report_duty_title', lang))}</h4>"
         f"<p style='margin:0 0 0.4rem;color:#374151;font-size:0.9rem;'>"
@@ -3442,7 +3499,7 @@ def _share_channels_html(
     # Optional future Kakao JS SDK: set KAKAO_JS_KEY then enable sendKakao() below.
     kakao_key = json.dumps((os.getenv("KAKAO_JS_KEY") or "").strip(), ensure_ascii=False)
     return f"""
-    <div class="vm-share" style="font-family:'Plus Jakarta Sans',system-ui,sans-serif;width:100%;">
+    <div class="vm-share" style="font-family:'Plus Jakarta Sans','Inter','Noto Sans KR','Noto Sans SC',system-ui,sans-serif;width:100%;">
       <style>
         .vm-share-grid {{
           display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0.45rem;

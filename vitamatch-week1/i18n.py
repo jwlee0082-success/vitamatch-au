@@ -15,6 +15,12 @@ UI: dict[str, dict[str, str]] = {'tagline': {'zh': '智能保健品指南 · 澳
              'ko': '스마트 건강기능식품 가이드 · 호주 최저가 매칭'},
  'mode_guide': {'zh': '症状匹配', 'en': 'Symptoms Guide', 'ko': '증상 매칭'},
  'mode_scan': {'zh': '拍照识保健品', 'en': 'Scan Bottle', 'ko': '병 촬영 인식'},
+ # Compact tab labels for the top segmented control (full titles stay in page heroes).
+ 'mode_guide_tab': {'zh': '症状', 'en': 'Guide', 'ko': '증상'},
+ 'mode_scan_tab': {'zh': '扫瓶', 'en': 'Bottle', 'ko': '스캔'},
+ 'mode_checkup_tab': {'zh': '体检', 'en': 'Checkup', 'ko': '검진'},
+ 'nav_lang_hint': {'zh': '语言', 'en': 'Language', 'ko': '언어'},
+ 'nav_mode_hint': {'zh': '功能', 'en': 'Explore', 'ko': '기능'},
  'lang_zh': {'zh': '简体中文', 'en': '简体中文', 'ko': '简体中文'},
  'lang_en': {'zh': 'English', 'en': 'English', 'ko': 'English'},
  'step_symptoms': {'zh': '1. 症状', 'en': '1. Symptoms', 'ko': '1. 증상'},
