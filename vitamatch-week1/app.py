@@ -1502,19 +1502,19 @@ st.markdown(
   }
   .smart-save-card {
     background: #FFFFFF;
-    border: 1px solid rgba(15, 23, 42, 0.08);
+    border: 1.5px solid #0f766e;
     border-radius: 14px;
-    padding: 0.85rem 0.9rem 0.8rem;
+    padding: 0.9rem 0.95rem 0.85rem;
     display: flex;
     flex-direction: column;
-    gap: 0.45rem;
+    gap: 0.55rem;
     min-height: 100%;
-    margin-bottom: 0.35rem;
-    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+    margin-bottom: 0.45rem;
+    box-shadow: 0 8px 22px rgba(15, 118, 110, 0.08);
   }
   .smart-save-card .smart-save-name {
     font-family: var(--font-display) !important;
-    font-size: 0.95rem;
+    font-size: 0.98rem;
     font-weight: 750;
     color: #0B1220;
     line-height: 1.35;
@@ -1522,40 +1522,92 @@ st.markdown(
   .smart-save-card .save-pill {
     display: inline-flex;
     align-self: flex-start;
-    padding: 0.2rem 0.5rem;
-    border-radius: 7px;
-    background: #FFF1F2;
-    color: #E11D48;
-    font-size: 0.72rem;
+    padding: 0.32rem 0.7rem;
+    border-radius: 999px;
+    background: #0f766e;
+    color: #ecfdf5;
+    font-size: 0.78rem;
     font-weight: 800;
     letter-spacing: 0.02em;
     white-space: nowrap;
+    line-height: 1.2;
   }
   .smart-save-prices {
     display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.35rem 0.65rem;
+    flex-direction: column;
+    gap: 0.35rem;
+    margin-top: 0.1rem;
+  }
+  .smart-save-prices .price-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
   }
   .smart-save-prices .price-was {
     color: #94A3B8;
-    font-size: 0.8rem;
+    font-size: 0.82rem;
     text-decoration: line-through;
     white-space: nowrap;
+    font-weight: 500;
   }
   .smart-save-prices .price-now {
-    color: #0B1220;
-    font-size: 1.2rem;
+    color: #0f766e;
+    font-size: 1.35rem;
     font-weight: 800;
     letter-spacing: -0.03em;
     white-space: nowrap;
+    line-height: 1.15;
   }
   .smart-save-prices .price-tag {
-    font-size: 0.68rem;
-    font-weight: 700;
+    font-size: 0.66rem;
+    font-weight: 750;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
     color: #64748B;
+  }
+  .tip-highlight {
+    display: block;
+    margin: 0.4rem 0 0;
+    background: #ecfdf5;
+    border-left: 3px solid #0f766e;
+    padding: 8px 12px;
+    border-radius: 8px;
+    color: #0f766e;
+    font-size: 0.84rem;
+    font-weight: 600;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    word-break: keep-all;
+  }
+  .sample-panel {
+    background: #FFFFFF;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 14px;
+    padding: 0.95rem 1rem 0.9rem;
+    margin: 0.55rem 0 0.65rem;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+  }
+  .sample-panel h3 {
+    margin: 0 0 0.35rem;
+    font-family: var(--font-display) !important;
+    font-size: 18px !important;
+    font-weight: 750 !important;
+    letter-spacing: -0.02em;
+    color: #0B1220;
+    line-height: 1.25;
+  }
+  /* Sample report pick buttons — roomy, tap-friendly cards */
+  div[data-testid="stHorizontalBlock"]:has(.sample-panel-marker) button,
+  div[data-testid="stHorizontalBlock"]:has(.vm-sample-btn-row) button {
+    min-height: 3rem !important;
+    border-radius: 14px !important;
+    font-weight: 700 !important;
+    font-size: 0.9rem !important;
+    padding: 0.7rem 0.85rem !important;
+    border: 1.5px solid #0f766e !important;
+    color: #0f766e !important;
+    background: #ffffff !important;
+    box-shadow: 0 4px 12px rgba(15, 118, 110, 0.08) !important;
   }
   .dose-scan {
     display: grid;
@@ -6498,7 +6550,7 @@ def render_ai_purchase_report(
         f'<div class="ai-section">'
         f'<p class="vm-kicker">{esc(smart_kicker)}</p>'
         f"<h4>{esc(t('report_smart_title', lang))}</h4>"
-        f'<p class="round-msg">{esc(clip_copy(t("report_smart_blurb", lang), max_chars=72))}</p>'
+        f'<p class="tip-highlight">{esc(clip_copy(t("report_smart_blurb", lang), max_chars=72))}</p>'
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -6517,16 +6569,27 @@ def render_ai_purchase_report(
                 pct=pct,
             )
             st.markdown(
-                '<article class="smart-save-card">'
+                '<article class="smart-save-card" style="border:1.5px solid #0f766e;'
+                'border-radius:14px;padding:0.9rem 0.95rem;background:#ffffff;'
+                'box-shadow:0 8px 22px rgba(15,118,110,0.08);">'
                 f'<div class="smart-save-name">{esc(save.alt.brand)} · '
                 f"{esc(save.alt.product_name)}</div>"
-                f'<span class="save-pill">{esc(pill)}</span>'
-                f'<div class="smart-save-prices">'
+                f'<span class="save-pill" style="display:inline-flex;padding:0.32rem 0.7rem;'
+                f'border-radius:999px;background:#0f766e;color:#ecfdf5;font-size:0.78rem;'
+                f'font-weight:800;">{esc(pill)}</span>'
+                '<div class="smart-save-prices" style="display:flex;flex-direction:column;gap:0.4rem;">'
+                '<div class="price-row was">'
                 f'<span class="price-tag">{esc(t("report_smart_was", lang))}</span>'
-                f'<span class="price-was">{_aud(save.baseline_unit)}{esc(unit_suffix)}</span>'
+                f'<span class="price-was" style="display:block;color:#94A3B8;font-size:0.82rem;'
+                f'text-decoration:line-through;font-weight:500;">'
+                f"{_aud(save.baseline_unit)}{esc(unit_suffix)}</span>"
+                "</div>"
+                '<div class="price-row now">'
                 f'<span class="price-tag">{esc(t("report_smart_now", lang))}</span>'
-                f'<span class="price-now">{_aud(save.alt_unit)}{esc(unit_suffix)}</span>'
-                f"</div></article>",
+                f'<span class="price-now" style="display:block;color:#0f766e;font-size:1.35rem;'
+                f'font-weight:800;letter-spacing:-0.03em;line-height:1.15;">'
+                f"{_aud(save.alt_unit)}{esc(unit_suffix)}</span>"
+                "</div></div></article>",
                 unsafe_allow_html=True,
             )
             render_tracked_deal_button(
@@ -6534,7 +6597,7 @@ def render_ai_purchase_report(
                 flow_type="smart_save",
                 key=f"{key_prefix}_smart_{i}_{save.alt.product_id}",
                 label=t("report_smart_cta", lang),
-                button_type="secondary",
+                button_type="primary",
             )
 
     # --- Dose + cautions (compact 1–2 line rows) ---
@@ -6569,11 +6632,17 @@ def render_ai_purchase_report(
     dose_kicker = (
         "服用要点" if lang == LANG_ZH else ("복용 요약" if lang == LANG_KO else "Dosage")
     )
+    dose_tip = clip_copy(dose_body or who_body, max_chars=72)
     st.markdown(
         f'<div class="ai-section">'
         f'<p class="vm-kicker">{esc(dose_kicker)}</p>'
         f"<h4>{esc(t('report_dose_title', lang))}</h4>"
-        f'<div class="dose-scan">{"".join(dose_rows)}</div>'
+        + (
+            f'<p class="tip-highlight">{esc(dose_tip)}</p>'
+            if dose_tip
+            else ""
+        )
+        + f'<div class="dose-scan">{"".join(dose_rows)}</div>'
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -6592,7 +6661,7 @@ def render_ai_purchase_report(
         f'<div class="ai-section">'
         f'<p class="vm-kicker">{esc(syn_kicker)}</p>'
         f"<h4>{esc(t('report_synergy_title', lang))}</h4>"
-        f'<p class="round-msg">{esc(clip_copy(syn.reason, max_chars=72))}</p>'
+        f'<p class="tip-highlight">{esc(clip_copy(syn.reason, max_chars=72))}</p>'
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -6944,22 +7013,26 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
     )
 
     # --- Free samples (API cost $0, no Unlock) — always 2 previews ---
-    sample_kicker = (
-        "免费样例" if lang == LANG_ZH else ("무료 샘플" if lang == LANG_KO else "Free samples")
-    )
     st.markdown(
-        vm_summary_panel(
-            kicker=sample_kicker,
-            title=t("checkup_samples_free", lang),
-            body=t("checkup_samples", lang),
-        ),
+        f'<div class="sample-panel">'
+        f'<p class="vm-kicker">{esc(t("checkup_samples_kicker", lang))}</p>'
+        f"<h3>{esc(t('checkup_samples_free', lang))}</h3>"
+        f'<p class="tip-highlight">{esc(t("checkup_samples", lang))}</p>'
+        f"</div>",
         unsafe_allow_html=True,
     )
-    s1, s2 = st.columns(2)
+    s1, s2 = st.columns(2, gap="medium")
     for col, sample in zip((s1, s2), SAMPLE_CHECKUPS[:2]):
         with col:
+            # Marker so CSS can style these as roomy card buttons
+            st.markdown(
+                '<div class="vm-sample-btn-row sample-panel-marker" '
+                'aria-hidden="true" style="height:0;overflow:hidden;"></div>',
+                unsafe_allow_html=True,
+            )
+            btn_label = f"{sample_label(sample, lang).strip()} →"
             if st.button(
-                sample_label(sample, lang),
+                btn_label,
                 key=f"{key_prefix}_sample_{sample['id']}",
                 use_container_width=True,
             ):
