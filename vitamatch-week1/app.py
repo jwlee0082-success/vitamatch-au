@@ -805,13 +805,12 @@ st.markdown(
     display: flex !important;
     flex-direction: row !important;
     align-items: stretch !important;
-    gap: 0.25rem !important;
+    gap: 0.3rem !important;
     margin: 0 !important;
-    padding: 0.4rem 0.65rem calc(0.4rem + env(safe-area-inset-bottom, 0px)) !important;
-    background: rgba(255,255,255,0.98) !important;
-    border-top: 1px solid #E2E8F0 !important;
-    box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.06) !important;
-    backdrop-filter: blur(10px);
+    padding: 0.45rem 0.65rem calc(0.45rem + env(safe-area-inset-bottom, 0px)) !important;
+    background: #0B1220 !important;
+    border-top: 1px solid #1E293B !important;
+    box-shadow: 0 -10px 28px rgba(2, 6, 23, 0.35) !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) > div[data-testid="stColumn"] {
     flex: 1 1 0 !important;
@@ -826,17 +825,35 @@ st.markdown(
     box-shadow: none !important;
     font-family: var(--font-ui) !important;
     font-size: 0.78rem !important;
-    font-weight: 700 !important;
+    font-weight: 750 !important;
     letter-spacing: 0 !important;
-    color: #64748B !important;
+    color: #94A3B8 !important;
     background: transparent !important;
     white-space: nowrap !important;
     padding: 0 0.25rem !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) .stButton > button[kind="primary"] {
-    background: #ECFDF5 !important;
-    color: #0F766E !important;
-    border-color: #A7F3D0 !important;
+    background: #14B8A6 !important;
+    color: #042F2E !important;
+    border-color: transparent !important;
+    box-shadow: 0 4px 14px rgba(20, 184, 166, 0.35) !important;
+  }
+  .vm-inapp-banner {
+    margin: 0 0 0.85rem;
+    padding: 0.85rem 0.95rem;
+    border-radius: 16px;
+    border: 1px solid #FCD34D;
+    background: linear-gradient(180deg, #FFFBEB 0%, #FFFFFF 100%);
+    color: #92400E;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    word-break: keep-all;
+  }
+  .vm-inapp-banner strong {
+    display: block;
+    margin-bottom: 0.25rem;
+    font-size: 0.88rem;
+    color: #78350F;
   }
 
   /* Capture stack — camera / upload / search never collide */
@@ -1320,29 +1337,30 @@ st.markdown(
     display: flex;
     align-items: flex-start;
     justify-content: flex-start;
-    margin: 0.15rem 0 0.65rem;
+    margin: 0.35rem 0 0.85rem;
     animation: chatIn 0.35s ease both;
   }
   .hero-type h1 {
     margin: 0 !important;
     padding: 0 !important;
     font-family: var(--font-display) !important;
-    font-size: clamp(1.15rem, 4.2vw, 1.55rem) !important;
-    font-weight: 750 !important;
-    letter-spacing: 0 !important;
-    line-height: 1.35 !important;
-    color: #111827 !important;
-    max-width: 28ch;
+    font-size: clamp(1.55rem, 6.2vw, 2.15rem) !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.03em !important;
+    line-height: 1.22 !important;
+    color: #0B1220 !important;
+    max-width: 16ch;
     overflow-wrap: anywhere;
     word-break: keep-all;
   }
   .hero-type .cursor {
     display: inline-block;
-    width: 2px;
-    height: 0.92em;
-    background: #059669;
+    width: 3px;
+    height: 0.95em;
+    background: #0D9488;
     margin-left: 3px;
     vertical-align: -3px;
+    border-radius: 2px;
     animation: blink 0.85s step-end infinite;
   }
   @keyframes chatIn {
@@ -2575,40 +2593,112 @@ def _sync_nav_from_mode() -> None:
             st.session_state.scan_kind = "bottle" if mode == "scan" else "checkup"
 
 
+def _docs_for_js() -> str:
+    return """
+  var docs = [];
+  try { docs.push(document); } catch (e) {}
+  try { if (window.parent && window.parent.document) docs.push(window.parent.document); } catch (e) {}
+  try { if (window.top && window.top.document) docs.push(window.top.document); } catch (e) {}
+"""
+
+
 def _inject_capture_environment() -> None:
-    """Best-effort: mark file inputs for rear-camera capture on mobile browsers."""
+    """Mark the Take Photo file input with capture=environment; leave gallery alone."""
     try:
         import streamlit.components.v1 as components
 
         components.html(
-            """
+            f"""
 <script>
-(function () {
-  function apply(doc) {
+(function () {{
+  function apply(doc) {{
     if (!doc) return;
-    doc.querySelectorAll('input[type="file"]').forEach(function (el) {
-      try {
-        el.setAttribute('capture', 'environment');
-        var accept = (el.getAttribute('accept') || '');
-        if (!accept || accept.indexOf('image') === -1) {
-          el.setAttribute('accept', 'image/*');
-        }
-      } catch (e) {}
-    });
-  }
-  var docs = [];
-  try { docs.push(document); } catch (e) {}
-  try { if (window.parent && window.parent.document) docs.push(window.parent.document); } catch (e) {}
+    var inputs = Array.prototype.slice.call(doc.querySelectorAll('input[type="file"]'));
+    inputs.forEach(function (el, idx) {{
+      try {{
+        el.setAttribute('accept', 'image/*');
+        if (idx === 0) {{
+          el.setAttribute('capture', 'environment');
+        }} else {{
+          el.removeAttribute('capture');
+        }}
+      }} catch (e) {{}}
+    }});
+  }}
+  {_docs_for_js()}
   docs.forEach(apply);
-  setTimeout(function () { docs.forEach(apply); }, 400);
-  setTimeout(function () { docs.forEach(apply); }, 1200);
-})();
+  setTimeout(function () {{ docs.forEach(apply); }}, 350);
+  setTimeout(function () {{ docs.forEach(apply); }}, 1000);
+}})();
 </script>
             """,
             height=0,
         )
     except Exception:  # noqa: BLE001
         pass
+
+
+def render_inapp_browser_banner(lang: str) -> None:
+    """Detect Kakao/WeChat-style webviews and offer a copy-link escape hatch."""
+    try:
+        import streamlit.components.v1 as components
+    except Exception:  # noqa: BLE001
+        components = None
+
+    title = esc(t("inapp_browser_title", lang))
+    body = esc(t("inapp_browser_body", lang))
+    copy_label = esc(t("inapp_copy_link", lang))
+    copied_label = esc(t("inapp_copied", lang))
+    # Always show static tip (reliable); JS enhances with copy + auto-show for in-app UA.
+    st.markdown(
+        (
+            f'<div class="vm-inapp-banner" id="vm-inapp-static">'
+            f"<strong>{title}</strong>{body}"
+            f"</div>"
+        ),
+        unsafe_allow_html=True,
+    )
+    if components is None:
+        return
+    components.html(
+        f"""
+<div style="font-family:system-ui,sans-serif;">
+  <button id="vmCopyBtn" style="
+    width:100%;padding:0.7rem 0.9rem;border:none;border-radius:12px;
+    background:#0F766E;color:#ECFDF5;font-weight:700;font-size:0.9rem;cursor:pointer;">
+    {copy_label}
+  </button>
+  <div id="vmCopyStatus" style="margin-top:0.35rem;font-size:0.78rem;color:#64748B;min-height:1.1em;"></div>
+</div>
+<script>
+(function () {{
+  const btn = document.getElementById('vmCopyBtn');
+  const status = document.getElementById('vmCopyStatus');
+  const ua = navigator.userAgent || '';
+  const inApp = /KAKAOTALK|Instagram|FBAN|FBAV|Line\\/|MicroMessenger|NAVER|DaumApps/i.test(ua);
+  function href() {{
+    try {{ return (window.top && window.top.location && window.top.location.href) || window.location.href; }}
+    catch (e) {{ return window.location.href; }}
+  }}
+  if (btn) {{
+    btn.addEventListener('click', async function () {{
+      const url = href();
+      try {{
+        await navigator.clipboard.writeText(url);
+        if (status) status.textContent = {json.dumps(t("inapp_copied", lang), ensure_ascii=False)};
+      }} catch (e) {{
+        if (status) status.textContent = url;
+      }}
+    }});
+  }}
+  if (inApp && status) {{
+    status.textContent = {json.dumps(t("inapp_browser_title", lang), ensure_ascii=False)};
+  }}
+}})();
+</script>
+        """,
+        height=88,
+    )
 
 
 def render_mobile_capture_inputs(
@@ -2620,19 +2710,31 @@ def render_mobile_capture_inputs(
     help_text: str | None = None,
     upload_types: list[str] | None = None,
 ) -> tuple[object | None, object | None]:
-    """Stacked Take Photo + Upload Photo controls that stay readable on phones."""
+    """Mobile-first capture: file inputs with capture=environment (no stuck webcam dialog)."""
+    lang = current_lang()
     types = upload_types or ["jpg", "jpeg", "png", "webp"]
+    render_inapp_browser_banner(lang)
     st.markdown('<div class="vm-capture-stack"></div>', unsafe_allow_html=True)
+
+    # Primary: native file picker with rear-camera capture (works when getUserMedia stalls).
     st.markdown(
         (
             '<div class="vm-capture-block">'
             f"<h4>{esc(camera_label)}</h4>"
-            f"<p>{esc(help_text or '')}</p>"
+            f"<p>{esc(help_text or t('scan_capture_help', lang))}</p>"
             "</div>"
         ),
         unsafe_allow_html=True,
     )
-    photo = st.camera_input(camera_label, key=camera_key, label_visibility="collapsed")
+    take_photo = st.file_uploader(
+        camera_label,
+        type=[t for t in types if t != "pdf"],
+        key=f"{upload_key}_take",
+        accept_multiple_files=False,
+        label_visibility="collapsed",
+        help=help_text or t("scan_capture_help", lang),
+    )
+
     st.markdown(
         (
             '<div class="vm-capture-block">'
@@ -2649,7 +2751,16 @@ def render_mobile_capture_inputs(
         label_visibility="collapsed",
     )
     _inject_capture_environment()
-    return photo, uploaded
+
+    # Optional desktop webcam — kept out of the main path so mobile Take Photo never hangs.
+    photo = None
+    with st.expander(t("scan_webcam_optional", lang), expanded=False):
+        photo = st.camera_input(
+            camera_label,
+            key=camera_key,
+            label_visibility="collapsed",
+        )
+    return photo, (take_photo or uploaded)
 
 
 def render_bottom_nav() -> None:
@@ -2847,15 +2958,16 @@ def type_bot_message(key: str, text: str, *, chars_per_tick: int = 4, delay: flo
     st.session_state.typed_keys = typed
 
 
-def type_hero_message(key: str, text: str, *, chars_per_tick: int = 2, delay: float = 0.016) -> None:
-    """Large centered typewriter for Step 1 hero question."""
+def type_hero_message(key: str, text: str, *, chars_per_tick: int = 1, delay: float = 0.028) -> None:
+    """Large Cal-AI-style typewriter for the Step 1 hero question."""
     typed: set = st.session_state.typed_keys
     slot = st.empty()
     if key in typed:
         slot.markdown(hero_html(text), unsafe_allow_html=True)
         return
 
-    for i in range(0, len(text), chars_per_tick):
+    # Type character-by-character for a premium first-screen impact.
+    for i in range(0, len(text), max(1, chars_per_tick)):
         shown = text[: i + chars_per_tick]
         slot.markdown(hero_html(shown, show_cursor=True), unsafe_allow_html=True)
         time.sleep(delay)
@@ -3062,7 +3174,7 @@ def render_choice_grid() -> None:
 
 def render_symptom_step() -> None:
     lang = current_lang()
-    type_hero_message(f"step1_hero_{lang}", t("step1_question", lang))
+    type_hero_message(f"step1_hero_v2_{lang}", t("step1_question", lang))
     st.markdown(
         f'<p class="choice-hint">{esc(t("choice_hint", lang))}</p>',
         unsafe_allow_html=True,
@@ -4722,10 +4834,6 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         st.success(t("checkup_unlocked_badge", lang))
         if consented:
             st.caption(checkup_copy("checkup_capture_hint", lang))
-            st.markdown(
-                f'<div class="vm-inapp-tip">{esc(checkup_copy("checkup_inapp_browser", lang))}</div>',
-                unsafe_allow_html=True,
-            )
             photo, uploaded = render_mobile_capture_inputs(
                 camera_label=t("scan_take_photo", lang),
                 upload_label=t("scan_upload_photo", lang),
@@ -5068,12 +5176,6 @@ def render_scan_mode() -> None:
     )
     st.caption(t("vision_key_status", lang) + key_state)
 
-    from checkup_scan import checkup_copy
-
-    st.markdown(
-        f'<div class="vm-inapp-tip">{esc(checkup_copy("checkup_inapp_browser", lang))}</div>',
-        unsafe_allow_html=True,
-    )
     photo, uploaded = render_mobile_capture_inputs(
         camera_label=t("scan_take_photo", lang),
         upload_label=t("scan_upload_photo", lang),
