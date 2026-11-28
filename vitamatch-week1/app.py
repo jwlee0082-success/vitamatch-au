@@ -66,6 +66,7 @@ from recommend import (
     attach_nearest_store,
     build_image_brand_index,
     build_image_sku_index,
+    coles_cdn_from_product_url,
     load_catalog,
     nearest_from_recommendation,
     recommend_for_selected_nutrients,
@@ -157,56 +158,34 @@ def bottle_placeholder_data_uri(
     *,
     form_label: str | None = None,
 ) -> str:
-    """Minimal 3D-gradient supplement bottle SVG — never shows 'No image'."""
-    body, accent, label_bg, ink = _palette_for(ingredient)
-    brand_t = _svg_text(brand or "VitaMatch", 18)
-    ing_t = _svg_text(ingredient or "Daily Support", 20)
-    form_t = _svg_text(form_label or "Premium formula", 24)
-    # Unique gradient ids per payload avoid collisions when many SVGs render.
-    gid = abs(hash(f"{brand_t}|{ing_t}|{form_t}")) % 10_000_000
+    """Clean soft packshot tile — calm gradient + short label (no crude bottle drawing)."""
+    _ = form_label  # kept for call-site compatibility
+    body, accent, _label_bg, ink = _palette_for(ingredient)
+    brand_t = _svg_text(brand or "VitaMatch", 16)
+    ing_t = _svg_text(ingredient or "Daily Support", 18)
+    initial = (re.sub(r"[^A-Za-z0-9]", "", brand or "V") or "V")[0].upper()
+    gid = abs(hash(f"{brand_t}|{ing_t}|{initial}")) % 10_000_000
     markup = (
         f"<svg xmlns='http://www.w3.org/2000/svg' width='640' height='640' viewBox='0 0 640 640'>"
         f"<defs>"
         f"<linearGradient id='bg{gid}' x1='0' y1='0' x2='1' y2='1'>"
-        f"<stop offset='0%' stop-color='#F7FAF8'/>"
-        f"<stop offset='100%' stop-color='#E8EEEA'/>"
+        f"<stop offset='0%' stop-color='#F8FAFC'/>"
+        f"<stop offset='100%' stop-color='#E2E8F0'/>"
         f"</linearGradient>"
-        f"<linearGradient id='body{gid}' x1='0' y1='0' x2='0' y2='1'>"
+        f"<linearGradient id='tile{gid}' x1='0' y1='0' x2='0' y2='1'>"
         f"<stop offset='0%' stop-color='{body}'/>"
-        f"<stop offset='55%' stop-color='{accent}'/>"
-        f"<stop offset='100%' stop-color='{body}' stop-opacity='0.92'/>"
+        f"<stop offset='100%' stop-color='{accent}'/>"
         f"</linearGradient>"
-        f"<linearGradient id='shine{gid}' x1='0' y1='0' x2='1' y2='0'>"
-        f"<stop offset='0%' stop-color='#FFFFFF' stop-opacity='0.35'/>"
-        f"<stop offset='45%' stop-color='#FFFFFF' stop-opacity='0'/>"
-        f"<stop offset='100%' stop-color='#000000' stop-opacity='0.12'/>"
-        f"</linearGradient>"
-        f"<filter id='soft{gid}' x='-20%' y='-20%' width='140%' height='140%'>"
-        f"<feDropShadow dx='0' dy='18' stdDeviation='16' flood-color='#0F172A' flood-opacity='0.18'/>"
-        f"</filter>"
         f"</defs>"
         f"<rect width='640' height='640' fill='url(%23bg{gid})'/>"
-        f"<ellipse cx='320' cy='545' rx='118' ry='18' fill='#0F172A' opacity='0.08'/>"
-        # Cap
-        f"<rect x='268' y='78' width='104' height='36' rx='10' fill='{accent}' filter='url(%23soft{gid})'/>"
-        f"<rect x='278' y='108' width='84' height='22' rx='6' fill='{body}'/>"
-        # Neck + bottle body
-        f"<path d='M292 130 h56 v34 c0 10 6 18 16 22 v8 H276 v-8 c10-4 16-12 16-22 z' fill='url(%23body{gid})'/>"
-        f"<path d='M236 194 h168 c18 0 32 14 32 32 v250 c0 28-22 50-50 50 H254 c-28 0-50-22-50-50 V226 c0-18 14-32 32-32 z' "
-        f"fill='url(%23body{gid})' filter='url(%23soft{gid})'/>"
-        f"<path d='M248 210 h48 c6 0 10 4 10 10 v246 c0 6-4 10-10 10 h-28 c-12 0-20-8-20-20 V220 c0-6 4-10 10-10 z' "
-        f"fill='url(%23shine{gid})'/>"
-        # Label plate
-        f"<rect x='262' y='268' width='116' height='168' rx='14' fill='{label_bg}' opacity='0.96'/>"
-        f"<rect x='274' y='282' width='92' height='3' rx='1.5' fill='{accent}' opacity='0.55'/>"
-        f"<text x='320' y='318' text-anchor='middle' font-family='Plus Jakarta Sans,Inter,Arial' "
-        f"font-size='15' font-weight='700' letter-spacing='1.5' fill='{ink}'>{brand_t.upper()}</text>"
-        f"<text x='320' y='352' text-anchor='middle' font-family='Plus Jakarta Sans,Inter,Arial' "
-        f"font-size='18' font-weight='700' fill='{ink}'>{ing_t}</text>"
-        f"<text x='320' y='382' text-anchor='middle' font-family='Inter,Arial' "
-        f"font-size='13' fill='{ink}' opacity='0.72'>{form_t}</text>"
-        f"<circle cx='320' cy='412' r='10' fill='none' stroke='{accent}' stroke-width='2' opacity='0.7'/>"
-        f"<circle cx='320' cy='412' r='3.5' fill='{accent}'/>"
+        f"<rect x='96' y='96' width='448' height='448' rx='48' fill='url(%23tile{gid})' opacity='0.92'/>"
+        f"<circle cx='320' cy='250' r='64' fill='#FFFFFF' opacity='0.22'/>"
+        f"<text x='320' y='272' text-anchor='middle' font-family='Plus Jakarta Sans,Arial' "
+        f"font-size='64' font-weight='800' fill='#FFFFFF'>{initial}</text>"
+        f"<text x='320' y='360' text-anchor='middle' font-family='Plus Jakarta Sans,Arial' "
+        f"font-size='28' font-weight='700' fill='{ink}' opacity='0.92'>{brand_t}</text>"
+        f"<text x='320' y='404' text-anchor='middle' font-family='Inter,Arial' "
+        f"font-size='22' font-weight='600' fill='{ink}' opacity='0.75'>{ing_t}</text>"
         f"</svg>"
     )
     return "data:image/svg+xml;charset=utf-8," + quote(markup, safe="")
@@ -222,40 +201,13 @@ def has_real_product_image(url: str | None) -> bool:
         return False
     return cleaned.startswith(("http://", "https://"))
 
-def _icon(paths: str) -> str:
-    return (
-        '<svg class="tile-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" '
-        'xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
-        f"{paths}</svg>"
-    )
-
-
-ICON_ENERGY = _icon(
-    '<path d="M13 2L4 14h7l-1 8 10-14h-7l0-6z" stroke="currentColor" '
-    'stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>'
-)
-ICON_SHIELD = _icon(
-    '<path d="M12 3l8 3v6c0 5-3.4 8.4-8 9.5C7.4 20.4 4 17 4 12V6l8-3z" '
-    'stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>'
-)
-ICON_JOINT = _icon(
-    '<circle cx="8" cy="12" r="3.2" stroke="currentColor" stroke-width="1.6"/>'
-    '<circle cx="16" cy="12" r="3.2" stroke="currentColor" stroke-width="1.6"/>'
-    '<path d="M11.2 12h1.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'
-)
-ICON_MOON = _icon(
-    '<path d="M20 14.5A7.5 7.5 0 0 1 9.5 4 6.2 6.2 0 1 0 20 14.5z" '
-    'stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>'
-)
-ICON_FOCUS = _icon(
-    '<circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.6"/>'
-    '<circle cx="12" cy="12" r="7.5" stroke="currentColor" stroke-width="1.6"/>'
-    '<path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2" '
-    'stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'
-)
-ICON_OTHER = _icon(
-    '<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'
-)
+# Emoji icons — Streamlit button labels escape HTML, so raw <svg> would show as text.
+ICON_ENERGY = "⚡"
+ICON_SHIELD = "🛡️"
+ICON_JOINT = "🦴"
+ICON_MOON = "🌙"
+ICON_FOCUS = "🎯"
+ICON_OTHER = "➕"
 
 # Step 1: five representative symptoms only (+ Other handled separately).
 SYMPTOMS: list[dict[str, Any]] = [
@@ -269,20 +221,20 @@ SYMPTOMS: list[dict[str, Any]] = [
             {
                 "name": "Vitamin B12",
                 "query": "vitamin b12",
-                "impact": "If you lack Vitamin B12, it can lead to fatigue, weakness, and lingering brain fog.",
-                "action": "To help improve your symptoms, getting more **Vitamin B12** can be a great choice.",
+                "impact": "Low B12 → fatigue, weakness, brain fog.",
+                "action": "Prioritise **Vitamin B12**.",
             },
             {
                 "name": "Iron",
                 "query": "iron",
-                "impact": "If you lack Iron, oxygen delivery drops and everyday energy can feel drained.",
-                "action": "To help improve your symptoms, getting more **Iron** (when appropriate) can be a practical next step.",
+                "impact": "Low iron → weaker oxygen delivery and energy.",
+                "action": "Consider **Iron** when appropriate.",
             },
             {
                 "name": "CoQ10",
                 "query": "coq10",
-                "impact": "If you lack CoQ10 support, cellular energy pathways that power stamina may feel less efficient.",
-                "action": "To help improve your symptoms, getting more **CoQ10** can be a great choice.",
+                "impact": "Low CoQ10 → cellular energy can feel flat.",
+                "action": "Try **CoQ10**.",
             },
         ],
     },
@@ -296,20 +248,20 @@ SYMPTOMS: list[dict[str, Any]] = [
             {
                 "name": "Vitamin C",
                 "query": "vitamin c",
-                "impact": "If you lack Vitamin C, immune cell function and recovery can feel slower.",
-                "action": "To help improve your symptoms, getting more **Vitamin C** can be a great choice.",
+                "impact": "Low Vitamin C → slower immune recovery.",
+                "action": "Add **Vitamin C**.",
             },
             {
                 "name": "Vitamin D",
                 "query": "vitamin d",
-                "impact": "If you lack Vitamin D, it can lead to weaker seasonal immune resilience.",
-                "action": "To help improve your symptoms, getting more **Vitamin D** can be a great choice.",
+                "impact": "Low Vitamin D → weaker seasonal immunity.",
+                "action": "Add **Vitamin D**.",
             },
             {
                 "name": "Zinc",
                 "query": "zinc",
-                "impact": "If you lack Zinc, immune signalling and tissue repair may be less supported.",
-                "action": "To help improve your symptoms, getting more **Zinc** can be a great choice.",
+                "impact": "Low zinc → weaker immune / repair support.",
+                "action": "Add **Zinc**.",
             },
         ],
     },
@@ -323,32 +275,32 @@ SYMPTOMS: list[dict[str, Any]] = [
             {
                 "name": "Vitamin D",
                 "query": "vitamin d",
-                "impact": "If you lack Vitamin D, it can lead to low bone density, muscle fatigue, and weaker immunity.",
-                "action": "To help improve your symptoms, getting more **Vitamin D** can be a great choice.",
+                "impact": "Low Vitamin D → bones, muscle, immunity.",
+                "action": "Add **Vitamin D**.",
             },
             {
                 "name": "Calcium",
                 "query": "calcium",
-                "impact": "If you lack Calcium, bone mineralisation and long-term bone strength can be under-supported.",
-                "action": "To help improve your symptoms, getting more **Calcium** can be a great choice.",
+                "impact": "Low calcium → weaker bone support.",
+                "action": "Add **Calcium**.",
             },
             {
                 "name": "Magnesium",
                 "query": "magnesium",
-                "impact": "If you lack Magnesium, muscle tightness and recovery after activity can feel harder.",
-                "action": "To help improve your symptoms, getting more **Magnesium** can be a great choice.",
+                "impact": "Low magnesium → tightness and slower recovery.",
+                "action": "Add **Magnesium**.",
             },
             {
                 "name": "Glucosamine",
                 "query": "glucosamine",
-                "impact": "If joint comfort is a concern, cartilage-supportive nutrients are often discussed.",
-                "action": "To help improve your symptoms, getting more **Glucosamine** can be a great choice.",
+                "impact": "Joint discomfort → cartilage-support nutrients.",
+                "action": "Consider **Glucosamine**.",
             },
             {
                 "name": "Green Lipped Mussel",
                 "query": "green lipped mussel",
-                "impact": "Green lipped mussel is often discussed alongside joint comfort routines.",
-                "action": "To help improve joint comfort, **Green Lipped Mussel** is a common AU option.",
+                "impact": "Joint comfort routines often include green lipped mussel.",
+                "action": "Try **Green Lipped Mussel**.",
             },
         ],
     },
@@ -362,14 +314,14 @@ SYMPTOMS: list[dict[str, Any]] = [
             {
                 "name": "Magnesium",
                 "query": "magnesium",
-                "impact": "If you lack Magnesium, tension and restless sleep can feel more common.",
-                "action": "To help improve your symptoms, getting more **Magnesium** can be a great choice.",
+                "impact": "Low magnesium → tension and restless sleep.",
+                "action": "Add **Magnesium**.",
             },
             {
                 "name": "B-Complex / Multivitamin",
                 "query": "b-complex / multivitamin",
-                "impact": "If B-vitamin intake is low, stress resilience and daily energy balance may feel off.",
-                "action": "To help improve your symptoms, a **B-Complex / Multivitamin** can be a great choice.",
+                "impact": "Low B-vitamins → stress resilience and energy feel off.",
+                "action": "Try a **B-Complex / Multivitamin**.",
             },
         ],
     },
@@ -383,14 +335,14 @@ SYMPTOMS: list[dict[str, Any]] = [
             {
                 "name": "Omega-3 / Fish Oil",
                 "query": "omega-3",
-                "impact": "If you lack Omega-3 (EPA/DHA), normal brain and nerve function may be less supported.",
-                "action": "To help improve your symptoms, getting more **Omega-3 / Fish Oil** can be a great choice.",
+                "impact": "Low Omega-3 → brain and nerve support can dip.",
+                "action": "Add **Omega-3 / Fish Oil**.",
             },
             {
                 "name": "Vitamin B12",
                 "query": "vitamin b12",
-                "impact": "If you lack Vitamin B12, nerve metabolism tied to mental clarity can feel foggy.",
-                "action": "To help improve your symptoms, getting more **Vitamin B12** can be a great choice.",
+                "impact": "Low B12 → mental clarity can feel foggy.",
+                "action": "Prioritise **Vitamin B12**.",
             },
         ],
     },
@@ -407,7 +359,7 @@ OTHER_KEYWORD_NUTRIENTS: list[tuple[tuple[str, ...], list[dict[str, Any]]]] = [
                 "name": "Omega-3 / Fish Oil",
                 "query": "omega-3",
                 "impact": "If eye comfort is low, Omega-3s are sometimes included in routines for tear film support.",
-                "action": "To help improve your symptoms, getting more **Omega-3 / Fish Oil** can be a great choice.",
+                "action": "Add **Omega-3 / Fish Oil**.",
             },
             {
                 "name": "Lutein",
@@ -447,7 +399,7 @@ OTHER_KEYWORD_NUTRIENTS: list[tuple[tuple[str, ...], list[dict[str, Any]]]] = [
                 "name": "B-Complex / Multivitamin",
                 "query": "b-complex / multivitamin",
                 "impact": "If micronutrient intake is uneven, a broad multivitamin can help cover everyday gaps.",
-                "action": "To help improve your symptoms, a **B-Complex / Multivitamin** can be a great choice.",
+                "action": "Try a **B-Complex / Multivitamin**.",
             },
         ],
     ),
@@ -458,13 +410,13 @@ OTHER_KEYWORD_NUTRIENTS: list[tuple[tuple[str, ...], list[dict[str, Any]]]] = [
                 "name": "Omega-3 / Fish Oil",
                 "query": "omega-3",
                 "impact": "If heart-conscious habits are a focus, Omega-3 fatty acids are widely used.",
-                "action": "To help improve your symptoms, getting more **Omega-3 / Fish Oil** can be a great choice.",
+                "action": "Add **Omega-3 / Fish Oil**.",
             },
             {
                 "name": "CoQ10",
                 "query": "coq10",
                 "impact": "If cellular energy in high-demand tissues is a concern, CoQ10 is often discussed.",
-                "action": "To help improve your symptoms, getting more **CoQ10** can be a great choice.",
+                "action": "Try **CoQ10**.",
             },
         ],
     ),
@@ -485,14 +437,14 @@ OTHER_KEYWORD_NUTRIENTS: list[tuple[tuple[str, ...], list[dict[str, Any]]]] = [
             {
                 "name": "Green Lipped Mussel",
                 "query": "green lipped mussel",
-                "impact": "Green lipped mussel is often discussed alongside joint comfort routines.",
-                "action": "To help improve joint comfort, **Green Lipped Mussel** is a common AU option.",
+                "impact": "Joint comfort routines often include green lipped mussel.",
+                "action": "Try **Green Lipped Mussel**.",
             },
             {
                 "name": "Glucosamine",
                 "query": "glucosamine",
-                "impact": "If joint comfort is a concern, cartilage-supportive nutrients are often discussed.",
-                "action": "To help improve your symptoms, getting more **Glucosamine** can be a great choice.",
+                "impact": "Joint discomfort → cartilage-support nutrients.",
+                "action": "Consider **Glucosamine**.",
             },
         ],
     ),
@@ -530,20 +482,20 @@ DEFAULT_OTHER_NUTRIENTS: list[dict[str, Any]] = [
     {
         "name": "Vitamin D",
         "query": "vitamin d",
-        "impact": "If you lack Vitamin D, it can lead to low bone density, muscle fatigue, and weaker immunity.",
-        "action": "To help improve your symptoms, getting more **Vitamin D** can be a great choice.",
+        "impact": "Low Vitamin D → bones, muscle, immunity.",
+        "action": "Add **Vitamin D**.",
     },
     {
         "name": "Magnesium",
         "query": "magnesium",
         "impact": "If you lack Magnesium, muscle tension, sleep quality, and recovery can feel off.",
-        "action": "To help improve your symptoms, getting more **Magnesium** can be a great choice.",
+        "action": "Add **Magnesium**.",
     },
     {
         "name": "B-Complex / Multivitamin",
         "query": "b-complex / multivitamin",
         "impact": "If daily micronutrient intake is uneven, a broad multivitamin can help cover common gaps.",
-        "action": "To help improve your symptoms, a **B-Complex / Multivitamin** can be a great choice.",
+        "action": "Try a **B-Complex / Multivitamin**.",
     },
 ]
 
@@ -718,17 +670,17 @@ st.markdown(
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 0.35rem;
-    margin: 0 0 0.55rem;
-    padding: 0.95rem 1rem 1.05rem;
-    border-radius: 0 0 22px 22px;
+    gap: 0.25rem;
+    margin: 0 0 0.4rem;
+    padding: 0.75rem 0.95rem 0.7rem;
+    border-radius: 0 0 20px 20px;
     overflow: hidden;
     color: var(--hero-ink);
     background:
       radial-gradient(520px 220px at 88% -20%, rgba(45, 212, 191, 0.28) 0%, transparent 60%),
       radial-gradient(420px 180px at 0% 110%, rgba(13, 148, 136, 0.35) 0%, transparent 55%),
       linear-gradient(155deg, #042F2E 0%, #0F766E 48%, #115E59 100%);
-    box-shadow: 0 14px 32px rgba(4, 47, 46, 0.22);
+    box-shadow: 0 10px 24px rgba(4, 47, 46, 0.18);
   }
   .vm-header::before {
     content: "";
@@ -741,14 +693,14 @@ st.markdown(
   }
   .vm-header > * { position: relative; z-index: 1; }
   .vm-header.compact {
-    padding: 0.7rem 0.9rem 0.75rem;
-    margin-bottom: 0.45rem;
-    border-radius: 0 0 18px 18px;
+    padding: 0.55rem 0.85rem 0.55rem;
+    margin-bottom: 0.35rem;
+    border-radius: 0 0 16px 16px;
   }
   .vm-header.home {
     margin-bottom: 0;
     border-radius: 0;
-    padding-bottom: 0.35rem;
+    padding-bottom: 0.2rem;
   }
   .vm-brand-row {
     display: flex;
@@ -757,8 +709,9 @@ st.markdown(
     flex-wrap: nowrap;
     white-space: nowrap;
     flex-shrink: 0;
-    width: max-content;
+    width: 100%;
     max-width: 100%;
+    box-sizing: border-box;
   }
   .vm-logo {
     flex-shrink: 0 !important;
@@ -1692,14 +1645,14 @@ st.markdown(
   .hero-type.in-hero {
     position: relative;
     z-index: 1;
-    margin: 0 0 0.5rem;
-    padding: 0.15rem 1rem 1rem;
-    border-radius: 0 0 22px 22px;
+    margin: 0 0 0.4rem;
+    padding: 0.05rem 0.95rem 0.75rem;
+    border-radius: 0 0 20px 20px;
     overflow: hidden;
     background:
       radial-gradient(520px 220px at 88% -40%, rgba(45, 212, 191, 0.22) 0%, transparent 60%),
       linear-gradient(180deg, #115E59 0%, #0F766E 55%, #0D9488 100%);
-    box-shadow: 0 14px 32px rgba(4, 47, 46, 0.18);
+    box-shadow: 0 10px 24px rgba(4, 47, 46, 0.16);
   }
   .hero-type.in-hero::before {
     content: "";
@@ -2009,10 +1962,15 @@ st.markdown(
   }
   .solution-card p {
     color: #475569;
-    margin: 0.35rem 0;
-    line-height: 1.5;
-    font-size: 0.98rem; /* ~15.7px answer body */
+    margin: 0.25rem 0;
+    line-height: 1.35;
+    font-size: 0.88rem;
     font-weight: 450;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
   }
   .nutrient-pills {
     display: flex;
@@ -2121,19 +2079,30 @@ st.markdown(
     z-index: 1;
   }
   .deal-price-row {
-    display: flex;
+    display: flex !important;
     align-items: baseline;
     flex-wrap: wrap;
-    gap: 0.3rem 0.5rem;
-    margin: 0;
+    gap: 0.35rem 0.55rem !important;
+    margin: 0 0 0.15rem !important;
     row-gap: 0.2rem;
   }
+  .deal-price-row .deal-price,
+  .deal-price-row .deal-was {
+    display: inline-block !important;
+    margin: 0 !important;
+  }
   .deal-badges {
-    display: flex;
+    display: flex !important;
     flex-wrap: wrap;
-    gap: 0.3rem;
+    gap: 0.35rem !important;
     align-items: center;
-    margin: 0;
+    margin: 0 0 0.2rem !important;
+  }
+  .deal-badges .rank,
+  .deal-badges .store,
+  .deal-badges .off {
+    display: inline-flex !important;
+    margin: 0 !important;
   }
   .rank {
     display: inline-flex;
@@ -2189,12 +2158,17 @@ st.markdown(
     font-weight: 750;
     font-size: 0.95rem;
     line-height: 1.35;
-    margin: 0;
+    margin: 0.1rem 0 0.15rem !important;
     min-height: 2.7em;
     letter-spacing: -0.015em;
     overflow-wrap: anywhere;
     word-break: keep-all;
     hyphens: none;
+    color: #0B1220 !important;
+  }
+  .deal-why,
+  .deal-unit {
+    margin: 0.1rem 0 !important;
   }
   .deal-price {
     display: inline-block;
@@ -2702,30 +2676,50 @@ st.markdown(
     .vm-header {
       margin-left: -0.7rem;
       margin-right: -0.7rem;
-      padding: 0.8rem 0.85rem 0.9rem;
+      width: calc(100% + 1.4rem);
+      max-width: calc(100% + 1.4rem);
+      box-sizing: border-box;
+      padding: 0.55rem 0.85rem 0.35rem;
     }
     .vm-header.home {
-      padding-bottom: 0.3rem;
+      padding-bottom: 0.15rem;
     }
-    .vm-header.compact { padding: 0.6rem 0.85rem 0.65rem; }
+    .vm-header.compact { padding: 0.45rem 0.85rem 0.45rem; }
+    .vm-tagline {
+      font-size: 0.72rem !important;
+      max-width: 100%;
+      line-height: 1.3 !important;
+    }
+    .vm-logo {
+      width: 34px !important;
+      height: 34px !important;
+    }
     .hero-type.in-hero {
       margin-left: -0.7rem;
       margin-right: -0.7rem;
-      padding: 0.1rem 0.85rem 0.9rem;
-      margin-bottom: 0.4rem;
+      width: calc(100% + 1.4rem);
+      max-width: calc(100% + 1.4rem);
+      box-sizing: border-box;
+      padding: 0 0.85rem 0.65rem;
+      margin-bottom: 0.3rem;
+      border-radius: 0 0 18px 18px;
     }
     .vm-name,
     h1.vm-name,
     span.vm-name {
-      font-size: clamp(1.55rem, 7.5vw, 1.85rem) !important;
+      font-size: clamp(1.35rem, 6.5vw, 1.7rem) !important;
       white-space: nowrap !important;
       overflow-wrap: normal !important;
       word-break: keep-all !important;
     }
     .hero-type.in-hero h1 {
-      font-size: clamp(1.4rem, 6.8vw, 1.75rem) !important;
-      line-height: 1.12 !important;
-      max-width: 18ch;
+      font-size: clamp(1.25rem, 6.2vw, 1.55rem) !important;
+      line-height: 1.15 !important;
+      max-width: 100%;
+    }
+    .hero-type.in-hero .hero-sub {
+      font-size: 0.8rem !important;
+      max-width: 100%;
     }
     .hero-type h1 {
       font-size: clamp(1.45rem, 7vw, 1.85rem) !important;
@@ -3878,7 +3872,7 @@ def render_choice_grid() -> None:
 def render_symptom_step() -> None:
     lang = current_lang()
     type_hero_message(
-        f"step1_hero_v6_{lang}",
+        f"step1_hero_v7_{lang}",
         t("step1_question", lang),
         accent=t("step1_accent", lang),
         subtitle=t("step1_sub", lang),
@@ -3963,19 +3957,22 @@ def render_solution_step() -> None:
             cols = st.columns(2, gap="medium")
             chunk = nutrients[i : i + 2]
             for col, nutrient in zip(cols, chunk):
-                impact = esc(nutrient["impact"])
-                action = esc(nutrient["action"]).replace("**", "")
-                action = action.replace(
-                    esc(nutrient["name"]),
-                    f"<b>{esc(nutrient['name'])}</b>",
-                )
                 with col:
+                    impact_s = clip_copy(nutrient["impact"], max_chars=78)
+                    action_s = clip_copy(
+                        nutrient["action"].replace("**", ""),
+                        max_chars=56,
+                    )
+                    action_html = esc(action_s).replace(
+                        esc(nutrient["name"]),
+                        f"<b>{esc(nutrient['name'])}</b>",
+                    )
                     st.markdown(
                         (
                             '<div class="solution-card">'
                             f'<p class="sol-kicker">{esc(t("nutrient_kicker", lang))}</p>'
                             f'<h3>{esc(nutrient["name"])}</h3>'
-                            f"<p>{impact}</p><p>{action}</p></div>"
+                            f"<p>{esc(impact_s)}</p><p>{action_html}</p></div>"
                         ),
                         unsafe_allow_html=True,
                     )
@@ -4120,19 +4117,19 @@ def render_deal_card(
     )
     bottle = bottle_uri_for(row)
     real_photo = has_real_product_image(row.image_url)
-    photo = safe_image_url(row.image_url, fallback=bottle) if real_photo else bottle
+    derived = coles_cdn_from_product_url(getattr(row, "product_url", None))
+    if real_photo:
+        photo = safe_image_url(row.image_url, fallback=bottle)
+    elif derived:
+        photo = derived
+    else:
+        photo = bottle
     title = display_title(row)
     pack = pack_size_label(row)
     store = row.best_retailer or "Store"
-    off = (
-        f'<span class="off">{int(round(row.discount_pct))}% OFF</span>'
-        if row.discount_pct is not None and row.discount_pct > 0
-        else ""
-    )
-    was = (
-        f'<span class="deal-was">A${row.regular_price:.2f}</span>'
-        if row.regular_price is not None and row.regular_price > row.sale_price
-        else ""
+    has_off = row.discount_pct is not None and row.discount_pct > 0
+    has_was = (
+        row.regular_price is not None and row.regular_price > row.sale_price
     )
     unit = (
         f"A${row.unit_price:.4f} / unit"
@@ -4166,28 +4163,45 @@ def render_deal_card(
         else f'<span class="deal-cta" style="opacity:.5">{esc(t("link_unavailable", lang))}</span>'
     )
     nearest_block = nearest_store_html(nearest, store)
-    # Fixed-height box + object-fit:contain. Photo is SKU-scrubbed; bottle SVG
-    # is the safe fallback when no matching product image exists.
+    # Fixed-height box + object-fit:contain. Verified/CDN first; clean tile fallback.
+    fb_src = img_src_attr(bottle)
     media = (
         f'<div class="deal-img-wrap">'
-        f'<img src="{img_src_attr(photo)}" alt="{esc(title)}" loading="lazy" />'
+        f'<img src="{img_src_attr(photo)}" alt="{esc(title)}" loading="lazy" '
+        f'onerror="this.onerror=null;this.src=\'{fb_src}\';" />'
         f"</div>"
     )
     brand_label = clean_product_name(row.brand)
+    # Explicit spaces + block tags keep price/store/brand from mashing if a
+    # WebView strips some inline markup.
+    price_bits = (
+        f'<span class="deal-price">A${row.sale_price:.2f}</span>'
+        + (
+            f' <span class="deal-was">A${row.regular_price:.2f}</span>'
+            if has_was
+            else ""
+        )
+    )
+    badge_bits = (
+        f'<span class="{rank_cls}">{esc(rank_label)}</span>'
+        f' <span class="store">{esc(store)}</span>'
+        + (
+            f' <span class="off">{int(round(row.discount_pct))}% OFF</span>'
+            if has_off
+            else ""
+        )
+    )
     return (
         '<article class="deal-card">'
         f"{media}"
         '<div class="deal-body">'
-        f'<div class="deal-price-row">'
-        f'<span class="deal-price">A${row.sale_price:.2f}</span>{was}</div>'
-        f'<div class="deal-badges">'
-        f'<span class="{rank_cls}">{rank_label}</span>'
-        f'<span class="store">{esc(store)}</span>{off}</div>'
-        f'<div class="deal-brand">{esc(brand_label)}</div>'
-        f'<h3 class="deal-title">{esc(title)}</h3>'
-        f'<div class="deal-why">{esc(why)}</div>'
-        f'<div class="deal-unit">{esc(row.main_ingredient or "Supplement")}'
-        f'{(" · " + esc(pack)) if pack else ""} · {esc(unit)}</div>'
+        f'<p class="deal-price-row">{price_bits}</p>'
+        f'<p class="deal-badges">{badge_bits}</p>'
+        f'<p class="deal-brand">{esc(brand_label)}</p>'
+        f'<p class="deal-title">{esc(title)}</p>'
+        f'<p class="deal-why">{esc(clip_copy(why, max_chars=96))}</p>'
+        f'<p class="deal-unit">{esc(row.main_ingredient or "Supplement")}'
+        f'{(" · " + esc(pack)) if pack else ""} · {esc(unit)}</p>'
         f"{cta}"
         f"{nearest_block}"
         "</div></article>"

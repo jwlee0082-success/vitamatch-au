@@ -859,141 +859,76 @@ SYMPTOM_I18N: dict[str, dict[str, dict[str, str]]] = {'tiredness': {'tag': {'zh'
  'focus': {'tag': {'zh': '专注', 'en': 'Focus', 'ko': '집중'},
            'title': {'zh': '脑雾 & 注意力差', 'en': 'Brain Fog & Low Focus', 'ko': '브레인 포그 & 집중력 저하'}}}
 
-NUTRIENT_I18N: dict[str, dict[str, dict[str, str]]] = {'Vitamin B12': {'impact': {'zh': '缺乏维生素 B12 时，容易感到疲劳、无力，并伴有脑雾感。',
-                            'en': 'If you lack Vitamin B12, it can lead to fatigue, weakness, and '
-                                  'lingering brain fog.',
-                            'ko': '비타민 B12가 부족하면 피로·무력감과 브레인 포그가 이어질 수 있습니다.'},
-                 'action': {'zh': '为改善相关不适，适当补充**维生素 B12** 往往是实用选择。',
-                            'en': 'To help improve your symptoms, getting more **Vitamin B12** can '
-                                  'be a great choice.',
-                            'ko': '증상 개선을 위해 **비타민 B12**를 챙기는 것이 실용적인 선택일 수 있습니다.'}},
- 'Iron': {'impact': {'zh': '缺铁时，携氧能力下降，日常容易觉得没劲、头晕。',
-                     'en': 'If you lack Iron, oxygen delivery can feel lower — leaving you drained '
-                           'or light-headed.',
-                     'ko': '철분이 부족하면 산소 운반이 떨어져 쉽게 지치거나 어지러울 수 있습니다.'},
-          'action': {'zh': '在合适情况下补充**铁**，有助于改善相关精力问题。',
-                     'en': 'To help improve your symptoms, getting more **Iron** (when '
-                           'appropriate) can be a practical next step.',
-                     'ko': '적절한 경우 **철분**을 보충하면 에너지 관련 불편에 도움이 될 수 있습니다.'}},
- 'CoQ10': {'impact': {'zh': '辅酶 Q10 不足时，细胞能量代谢可能感觉「跟不上」。',
-                      'en': 'If CoQ10 is low, cellular energy pathways can feel under-supported.',
-                      'ko': '코엔자임 Q10이 부족하면 세포 에너지 대사가 따라가지 못하는 느낌이 날 수 있습니다.'},
-           'action': {'zh': '补充**辅酶 Q10** 可作为提升日常能量感的方向之一。',
-                      'en': 'To help improve your symptoms, getting more **CoQ10** can be a great '
-                            'choice.',
-                      'ko': '**코엔자임 Q10(CoQ10)** 보충은 일상 활력 지원 방향 중 하나입니다.'}},
- 'Vitamin C': {'impact': {'zh': '缺乏维生素 C 时，免疫细胞功能与恢复节奏可能变慢。',
-                          'en': 'If you lack Vitamin C, immune cell function and recovery can feel '
-                                'slower.',
-                          'ko': '비타민 C가 부족하면 면역 세포 기능과 회복 리듬이 더딜 수 있습니다.'},
-               'action': {'zh': '适当增加**维生素 C** 摄入，有助于支持免疫相关需求。',
-                          'en': 'To help improve your symptoms, getting more **Vitamin C** can be '
-                                'a great choice.',
-                          'ko': '**비타민 C**를 충분히 챙기면 면역 관련 요구에 도움이 될 수 있습니다.'}},
- 'Vitamin D': {'impact': {'zh': '缺乏维生素 D 时，骨骼密度、肌肉疲劳与季节性免疫力都可能受影响。',
-                          'en': 'If you lack Vitamin D, it can lead to low bone density, muscle '
-                                'fatigue, and weaker seasonal immune resilience.',
-                          'ko': '비타민 D가 부족하면 골밀도·근육 피로·계절성 면역력이 영향받을 수 있습니다.'},
-               'action': {'zh': '补充**维生素 D** 常被作为骨骼与免疫支持的优先选项。',
-                          'en': 'To help improve your symptoms, getting more **Vitamin D** can be '
-                                'a great choice.',
-                          'ko': '**비타민 D**는 뼈와 면역 지원을 위해 자주 우선 고려됩니다.'}},
- 'Zinc': {'impact': {'zh': '缺锌时，免疫信号与组织修复支持可能不足。',
-                     'en': 'If you lack Zinc, immune signalling and tissue repair may be less '
-                           'supported.',
-                     'ko': '아연이 부족하면 면역 신호와 조직 회복 지원이 약해질 수 있습니다.'},
-          'action': {'zh': '适量补充**锌**，有助于支持免疫相关机能。',
-                     'en': 'To help improve your symptoms, getting more **Zinc** can be a great '
-                           'choice.',
-                     'ko': '**아연**을 적절히 보충하면 면역 관련 기능 지원에 도움이 될 수 있습니다.'}},
- 'Calcium': {'impact': {'zh': '缺钙时，骨骼矿化与长期骨强度支持可能不足。',
-                        'en': 'If you lack Calcium, bone mineralisation and long-term bone '
-                              'strength can be under-supported.',
-                        'ko': '칼슘이 부족하면 뼈 무기질화와 장기 골강도 지원이 부족해질 수 있습니다.'},
-             'action': {'zh': '补充**钙**有助于支持骨骼相关目标。',
-                        'en': 'To help improve your symptoms, getting more **Calcium** can be a '
-                              'great choice.',
-                        'ko': '**칼슘** 보충은 뼈 건강 목표에 도움이 될 수 있습니다.'}},
- 'Magnesium': {'impact': {'zh': '缺镁时，肌肉紧绷、恢复慢与睡眠不安更常见。',
-                          'en': 'If you lack Magnesium, muscle tightness, slower recovery, and '
-                                'restless sleep can feel more common.',
-                          'ko': '마그네슘이 부족하면 근육 긴장·회복 지연·불안한 수면이 더 흔할 수 있습니다.'},
-               'action': {'zh': '补充**镁**常用于放松与睡眠支持。',
-                          'en': 'To help improve your symptoms, getting more **Magnesium** can be '
-                                'a great choice.',
-                          'ko': '**마그네슘**은 이완과 수면 지원에 자주 쓰입니다.'}},
- 'Glucosamine': {'impact': {'zh': '关节舒适度不佳时，人们常关注软骨支持类营养素。',
-                            'en': 'If joint comfort is a concern, cartilage-supportive nutrients '
-                                  'are often discussed.',
-                            'ko': '관절이 불편할 때 연골 지원 영양소를 많이 살펴봅니다.'},
-                 'action': {'zh': '可考虑补充**氨基葡萄糖（Glucosamine）**。',
-                            'en': 'To help improve your symptoms, getting more **Glucosamine** can '
-                                  'be a great choice.',
-                            'ko': '**글루코사민** 보충을 고려해 볼 수 있습니다.'}},
- 'B-Complex / Multivitamin': {'impact': {'zh': 'B 族维生素摄入不足时，抗压与日常能量平衡可能受影响。',
-                                         'en': 'If B-vitamin intake is low, stress resilience and '
-                                               'daily energy balance may feel off.',
-                                         'ko': '비타민 B군이 부족하면 스트레스 대응과 하루 에너지 균형이 흔들릴 수 있습니다.'},
-                              'action': {'zh': '**复合 B 族 / 多种维生素**可帮助覆盖日常缺口。',
-                                         'en': 'To help improve your symptoms, a **B-Complex / '
-                                               'Multivitamin** can be a great choice.',
-                                         'ko': '**B콤플렉스 / 종합비타민**은 일상 결핍을 넓게 보완하는 데 도움이 될 수 '
-                                               '있습니다.'}},
- 'Omega-3 / Fish Oil': {'impact': {'zh': '缺乏 Omega-3（EPA/DHA）时，大脑与神经功能支持可能不足。',
-                                   'en': 'If you lack Omega-3 (EPA/DHA), normal brain and nerve '
-                                         'function may be less supported.',
-                                   'ko': '오메가3(EPA/DHA)가 부족하면 뇌·신경 기능 지원이 약해질 수 있습니다.'},
-                        'action': {'zh': '补充**Omega-3 / 鱼油**是常见的认知与心血管支持选择。',
-                                   'en': 'To help improve your symptoms, getting more **Omega-3 / '
-                                         'Fish Oil** can be a great choice.',
-                                   'ko': '**오메가3 / 피쉬오일**은 인지·혈행 지원에 흔히 선택됩니다.'}},
- 'Vitamin A': {'impact': {'zh': '长时间用眼疲劳时，人们常把维生素 A / 护眼组合与休息习惯一起讨论。',
-                          'en': 'If screen fatigue is high, Vitamin A / eye-support blends are '
-                                'often discussed alongside rest habits.',
-                          'ko': '장시간 화면 피로가 있을 때 비타민 A·눈 건강 조합과 휴식을 함께 이야기합니다.'},
-               'action': {'zh': '可考虑补充**维生素 A**（并结合用眼休息）。',
-                          'en': 'To help improve your symptoms, getting more **Vitamin A** can be '
-                                'a great choice.',
-                          'ko': '**비타민 A**(및 눈 휴식)를 고려해 볼 수 있습니다.'}},
- 'Probiotics': {'impact': {'zh': '肠道菌群失衡时，日常舒适与规律感可能变差。',
-                           'en': 'If gut balance is off, comfort and regularity can feel harder '
-                                 'day to day.',
-                           'ko': '장내 균총이 흔들리면 일상 편안함과 규칙성이 떨어질 수 있습니다.'},
-                'action': {'zh': '补充**益生菌**可作为肠道支持方向。',
-                           'en': 'To help improve your symptoms, getting more **Probiotics** can '
-                                 'be a great choice.',
-                           'ko': '**프로바이오틱스**는 장 건강 지원 방향이 될 수 있습니다.'}},
- 'Collagen': {'impact': {'zh': '头发、皮肤或指甲状态变弱时，常会考虑胶原蛋白相关方案。',
-                         'en': 'If hair, skin, or nails feel weaker, collagen-supportive routines '
-                               'are commonly explored.',
-                         'ko': '모발·피부·손톱 상태가 약해질 때 콜라겐 관련 루틴을 자주 살펴봅니다.'},
-              'action': {'zh': '可考虑补充**胶原蛋白**。',
-                         'en': 'To help improve your symptoms, getting more **Collagen** can be a '
-                               'great choice.',
-                         'ko': '**콜라겐** 보충을 고려해 볼 수 있습니다.'}},
- 'Milk Thistle': {'impact': {'zh': '关注肝脏保养时，人们常会提到奶蓟草（水飞蓟素）。',
-                             'en': 'Milk thistle (silymarin) is often discussed for everyday '
-                                   'liver-care routines.',
-                             'ko': '간 건강을 챙길 때 밀크씨슬(실리마린)을 자주 찾습니다.'},
-                  'action': {'zh': '**奶蓟草（Milk Thistle）**是澳洲药房常见的肝健康选择。',
-                             'en': 'Milk thistle is a popular Chemist Warehouse pick for liver '
-                                   'support.',
-                             'ko': '**밀크씨슬**은 호주 약국에서 간 케어로 많이 고르는 성분입니다.'}},
- 'Lutein': {'impact': {'zh': '用眼疲劳、蓝光暴露多时，常会讨论叶黄素护理。',
-                       'en': 'Lutein is often discussed for eye comfort with screen time and blue '
-                             'light.',
-                       'ko': '눈 피로·블루라이트 노출이 많을 때 루테인 케어를 자주 이야기합니다.'},
-            'action': {'zh': '**叶黄素（Lutein）**是澳洲常见的护眼选择。',
-                       'en': 'Lutein is a popular AU pharmacy choice for eye support.',
-                       'ko': '**루테인**은 눈 건강 지원으로 호주에서 인기 있는 선택입니다.'}},
- 'Green Lipped Mussel': {'impact': {'zh': '关节不适时，人们常把绿唇贻贝与关节舒适支持一起讨论。',
-                                    'en': 'Green lipped mussel is often discussed alongside joint '
-                                          'comfort routines.',
-                                    'ko': '관절 불편이 있을 때 초록입홍합(Green Lipped Mussel)을 함께 살펴봅니다.'},
-                         'action': {'zh': '**绿唇贻贝**是关节支持的常见选项。',
-                                    'en': 'Green lipped mussel is a common AU option for joint '
-                                          'support.',
-                                    'ko': '**초록입홍합**은 관절 편안함 지원으로 자주 추천됩니다.'}}}
+NUTRIENT_I18N: dict[str, dict[str, dict[str, str]]] = {
+ 'Vitamin B12': {
+     'impact': {'zh': '缺乏 B12 时易疲劳、无力、脑雾。', 'en': 'Low B12 → fatigue, weakness, brain fog.', 'ko': 'B12 부족 → 피로·무력·브레인 포그.'},
+     'action': {'zh': '优先考虑补充 **维生素 B12**。', 'en': 'Prioritise **Vitamin B12**.', 'ko': '**비타민 B12**를 우선 챙기세요.'},
+ },
+ 'Iron': {
+     'impact': {'zh': '缺铁时携氧下降，日常易没劲。', 'en': 'Low iron → weaker oxygen delivery and energy.', 'ko': '철분 부족 → 산소 운반·에너지 저하.'},
+     'action': {'zh': '合适时补充 **铁**。', 'en': 'Consider **Iron** when appropriate.', 'ko': '필요할 때 **철분**을 고려하세요.'},
+ },
+ 'CoQ10': {
+     'impact': {'zh': '辅酶 Q10 不足时细胞能量感变弱。', 'en': 'Low CoQ10 → cellular energy can feel flat.', 'ko': 'CoQ10 부족 → 세포 에너지감 저하.'},
+     'action': {'zh': '可补充 **辅酶 Q10**。', 'en': 'Try **CoQ10**.', 'ko': '**CoQ10**을 고려하세요.'},
+ },
+ 'Vitamin C': {
+     'impact': {'zh': '缺乏维生素 C 时免疫与恢复变慢。', 'en': 'Low Vitamin C → slower immune recovery.', 'ko': '비타민 C 부족 → 면역·회복 둔화.'},
+     'action': {'zh': '补充 **维生素 C**。', 'en': 'Add **Vitamin C**.', 'ko': '**비타민 C**를 챙기세요.'},
+ },
+ 'Vitamin D': {
+     'impact': {'zh': '缺 D 影响骨骼、肌肉与季节免疫。', 'en': 'Low Vitamin D → bones, muscle, seasonal immunity.', 'ko': '비타민 D 부족 → 뼈·근육·계절 면역.'},
+     'action': {'zh': '补充 **维生素 D**。', 'en': 'Add **Vitamin D**.', 'ko': '**비타민 D**를 챙기세요.'},
+ },
+ 'Zinc': {
+     'impact': {'zh': '缺锌时免疫与修复支持变弱。', 'en': 'Low zinc → weaker immune / repair support.', 'ko': '아연 부족 → 면역·회복 지원 약화.'},
+     'action': {'zh': '适量补充 **锌**。', 'en': 'Add **Zinc**.', 'ko': '**아연**을 적절히 챙기세요.'},
+ },
+ 'Calcium': {
+     'impact': {'zh': '缺钙时骨强度支持不足。', 'en': 'Low calcium → weaker bone support.', 'ko': '칼슘 부족 → 뼈 강도 지원 약화.'},
+     'action': {'zh': '补充 **钙**。', 'en': 'Add **Calcium**.', 'ko': '**칼슘**을 챙기세요.'},
+ },
+ 'Magnesium': {
+     'impact': {'zh': '缺镁时易紧绷、恢复慢、睡眠不安。', 'en': 'Low magnesium → tightness, slow recovery, restless sleep.', 'ko': '마그네슘 부족 → 긴장·회복 지연·수면 불안.'},
+     'action': {'zh': '补充 **镁**。', 'en': 'Add **Magnesium**.', 'ko': '**마그네슘**을 챙기세요.'},
+ },
+ 'Glucosamine': {
+     'impact': {'zh': '关节不适时常关注软骨支持。', 'en': 'Joint discomfort → cartilage-support nutrients.', 'ko': '관절 불편 → 연골 지원 성분을 봅니다.'},
+     'action': {'zh': '可考虑 **氨基葡萄糖**。', 'en': 'Consider **Glucosamine**.', 'ko': '**글루코사민**을 고려하세요.'},
+ },
+ 'B-Complex / Multivitamin': {
+     'impact': {'zh': 'B 族不足时抗压与能量易失衡。', 'en': 'Low B-vitamins → stress resilience and energy feel off.', 'ko': 'B군 부족 → 스트레스·에너지 균형 흔들림.'},
+     'action': {'zh': '可选 **复合 B / 多种维生素**。', 'en': 'Try a **B-Complex / Multivitamin**.', 'ko': '**B콤플렉스 / 종합비타민**을 고려하세요.'},
+ },
+ 'Omega-3 / Fish Oil': {
+     'impact': {'zh': '缺乏 Omega-3 时脑与神经支持变弱。', 'en': 'Low Omega-3 → brain and nerve support can dip.', 'ko': '오메가3 부족 → 뇌·신경 지원 약화.'},
+     'action': {'zh': '补充 **Omega-3 / 鱼油**。', 'en': 'Add **Omega-3 / Fish Oil**.', 'ko': '**오메가3 / 피쉬오일**을 챙기세요.'},
+ },
+ 'Vitamin A': {
+     'impact': {'zh': '用眼疲劳时关注维生素 A 护眼。', 'en': 'Screen fatigue → Vitamin A / eye-care often discussed.', 'ko': '화면 피로 → 비타민 A·눈 케어를 봅니다.'},
+     'action': {'zh': '可考虑 **维生素 A**。', 'en': 'Consider **Vitamin A**.', 'ko': '**비타민 A**를 고려하세요.'},
+ },
+ 'Probiotics': {
+     'impact': {'zh': '肠道失衡时日常舒适感变差。', 'en': 'Gut imbalance → comfort and regularity feel harder.', 'ko': '장 균형 흔들림 → 편안함·규칙성 저하.'},
+     'action': {'zh': '补充 **益生菌**。', 'en': 'Add **Probiotics**.', 'ko': '**프로바이오틱스**를 챙기세요.'},
+ },
+ 'Collagen': {
+     'impact': {'zh': '发肤甲变弱时常看胶原蛋白。', 'en': 'Weaker hair/skin/nails → collagen often explored.', 'ko': '모발·피부·손톱 약화 → 콜라겐을 봅니다.'},
+     'action': {'zh': '可考虑 **胶原蛋白**。', 'en': 'Consider **Collagen**.', 'ko': '**콜라겐**을 고려하세요.'},
+ },
+ 'Milk Thistle': {
+     'impact': {'zh': '肝脏保养时常提到奶蓟草。', 'en': 'Liver-care routines often include milk thistle.', 'ko': '간 케어에 밀크씨슬을 자주 씁니다.'},
+     'action': {'zh': '可选 **奶蓟草**。', 'en': 'Try **Milk Thistle**.', 'ko': '**밀크씨슬**을 고려하세요.'},
+ },
+ 'Lutein': {
+     'impact': {'zh': '用眼疲劳、蓝光多时看叶黄素。', 'en': 'Screen / blue-light fatigue → lutein often discussed.', 'ko': '눈 피로·블루라이트 → 루테인을 봅니다.'},
+     'action': {'zh': '可选 **叶黄素**。', 'en': 'Try **Lutein**.', 'ko': '**루테인**을 고려하세요.'},
+ },
+ 'Green Lipped Mussel': {
+     'impact': {'zh': '关节不适时常看绿唇贻贝。', 'en': 'Joint comfort routines often include green lipped mussel.', 'ko': '관절 불편 → 초록입홍합을 봅니다.'},
+     'action': {'zh': '可选 **绿唇贻贝**。', 'en': 'Try **Green Lipped Mussel**.', 'ko': '**초록입홍합**을 고려하세요.'},
+ },
+}
 
 
 def t(key: str, lang: str | None = None) -> str:
