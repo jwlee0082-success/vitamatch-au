@@ -343,12 +343,38 @@ def nutrient_badge_html(name: str) -> str:
             '<circle cx="20" cy="20" r="11"/>'
             '<path d="M20 13v14M13 20h14"/>'
         )
+    palette = {
+        "c": ("#FFF7ED", "#C2410C", "#FED7AA"),
+        "d": ("#FFFBEB", "#B45309", "#FDE68A"),
+        "zn": ("#EFF6FF", "#1D4ED8", "#BFDBFE"),
+        "fe": ("#EFF6FF", "#1D4ED8", "#BFDBFE"),
+        "ca": ("#EFF6FF", "#1D4ED8", "#BFDBFE"),
+        "mg": ("#EFF6FF", "#1D4ED8", "#BFDBFE"),
+        "glu": ("#F5F3FF", "#6D28D9", "#DDD6FE"),
+        "glm": ("#F5F3FF", "#6D28D9", "#DDD6FE"),
+        "b12": ("#ECFDF5", "#047857", "#A7F3D0"),
+        "bc": ("#ECFDF5", "#047857", "#A7F3D0"),
+        "q10": ("#ECFDF5", "#047857", "#A7F3D0"),
+        "o3": ("#F0F9FF", "#0369A1", "#BAE6FD"),
+        "a": ("#F0F9FF", "#0369A1", "#BAE6FD"),
+        "lu": ("#F0F9FF", "#0369A1", "#BAE6FD"),
+        "pb": ("#ECFDF5", "#0F766E", "#99F6E4"),
+        "mt": ("#ECFDF5", "#0F766E", "#99F6E4"),
+        "col": ("#ECFDF5", "#0F766E", "#99F6E4"),
+        "gen": ("#F0FDFA", "#0F766E", "#99F6E4"),
+    }
+    bg, fg, bd = palette.get(tone, palette["gen"])
     svg = (
-        '<svg class="sol-badge-svg" viewBox="0 0 40 40" width="28" height="28" '
+        '<svg viewBox="0 0 40 40" width="28" height="28" '
         'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" '
         f'stroke-linejoin="round" aria-hidden="true">{mark}</svg>'
     )
-    return f"<span class='sol-badge sol-badge-{tone}' title='{esc(name)}'>{svg}</span>"
+    return (
+        f"<span title='{esc(name)}' style='flex:0 0 auto;display:inline-flex;"
+        f"align-items:center;justify-content:center;width:3.1rem;height:3.1rem;"
+        f"border-radius:14px;background:{bg};color:{fg};border:1px solid {bd};"
+        f"box-sizing:border-box;'>{svg}</span>"
+    )
 
 
 # Step 1: five representative symptoms only (+ Other handled separately).
@@ -4466,7 +4492,112 @@ def render_symptom_step() -> None:
         st.caption(t("need_selection", lang))
 
 
+def build_solution_panel_html(
+    *,
+    lang: str,
+    labels: list[str],
+    nutrients: list[dict[str, Any]],
+) -> str:
+    """One self-contained Solution panel (scoped CSS) — avoids Streamlit layout collisions."""
+    if nutrients:
+        msg_title = t("sol_msg_title", lang).format(n=len(nutrients))
+        msg_body = t("step2_intro", lang)
+    else:
+        msg_title = t("sol_msg_kicker", lang)
+        msg_body = t("sol_msg_empty", lang)
+
+    chips = "".join(
+        (
+            "<span style='display:inline-flex;align-items:center;flex:0 1 auto;"
+            "max-width:100%;margin:0;padding:0.34rem 0.72rem;border-radius:999px;"
+            "background:#ECFDF5;color:#065F46;border:1px solid #A7F3D0;"
+            "font-size:0.74rem;font-weight:650;white-space:nowrap;'>"
+            f"{esc(x)}</span>"
+        )
+        for x in labels
+    )
+    chips_block = (
+        (
+            "<div style='margin-top:0.15rem;'>"
+            "<p style='margin:0 0 0.35rem;font-size:0.68rem;font-weight:700;"
+            "letter-spacing:0.05em;text-transform:uppercase;color:#94A3B8;'>"
+            f"{esc(t('sol_selected_label', lang))}</p>"
+            "<div style='display:flex;flex-wrap:wrap;align-items:center;"
+            f"gap:0.4rem 0.45rem;'>{chips}</div></div>"
+        )
+        if chips
+        else ""
+    )
+
+    if nutrients:
+        cards: list[str] = []
+        for nutrient in nutrients:
+            impact_s = clip_copy(nutrient["impact"], max_chars=72)
+            action_s = clip_copy(
+                re.sub(r"\*+", "", nutrient["action"] or ""),
+                max_chars=42,
+            )
+            cards.append(
+                "<article style='background:#FFFFFF;border:1px solid rgba(15,23,42,0.08);"
+                "border-radius:14px;padding:0.9rem 0.85rem 0.85rem;box-sizing:border-box;"
+                "display:flex;flex-direction:column;gap:0.5rem;min-height:148px;"
+                "box-shadow:0 6px 18px rgba(15,23,42,0.04);'>"
+                "<div style='display:flex;align-items:flex-start;gap:0.65rem;'>"
+                f"{nutrient_badge_html(str(nutrient['name']))}"
+                "<div style='min-width:0;flex:1 1 auto;'>"
+                "<p style='margin:0 0 0.18rem;font-size:0.64rem;font-weight:750;"
+                "letter-spacing:0.06em;text-transform:uppercase;color:#0F766E;'>"
+                f"{esc(t('nutrient_kicker', lang))}</p>"
+                "<h3 style='margin:0;font-family:Plus Jakarta Sans,Segoe UI,sans-serif;"
+                "font-size:1rem;font-weight:750;letter-spacing:-0.02em;line-height:1.25;"
+                "color:#0B1220;overflow-wrap:break-word;word-break:normal;'>"
+                f"{esc(nutrient['name'])}</h3>"
+                "</div></div>"
+                "<p style='margin:0;color:#475569;font-size:0.84rem;font-weight:500;"
+                "line-height:1.4;overflow-wrap:break-word;word-break:keep-all;'>"
+                f"{esc(impact_s)}</p>"
+                "<p style='margin:auto 0 0;padding-top:0.35rem;border-top:1px solid #F1F5F9;"
+                "color:#0F766E;font-size:0.76rem;font-weight:700;line-height:1.35;'>"
+                f"{esc(action_s)}</p>"
+                "</article>"
+            )
+        grid = (
+            "<div style='display:grid;grid-template-columns:repeat(2,minmax(0,1fr));"
+            f"gap:0.55rem;width:100%;box-sizing:border-box;'>{''.join(cards)}</div>"
+            "<p style='margin:0.65rem 0 0;color:#64748B;font-size:0.82rem;font-weight:500;"
+            f"line-height:1.4;'>{esc(t('sol_action_hint', lang))}</p>"
+        )
+    else:
+        grid = (
+            "<div style='margin-top:0.35rem;padding:0.9rem;border-radius:14px;"
+            "border:1px dashed #CBD5E1;color:#64748B;font-size:0.86rem;'>"
+            f"{esc(t('empty_deals', lang))}</div>"
+        )
+
+    # Flat HTML (no leading indent) — Streamlit markdown otherwise treats blocks as code.
+    return (
+        "<div id='vm-sol-root' style='font-family:Plus Jakarta Sans,Segoe UI,sans-serif;"
+        "width:100%;box-sizing:border-box;margin:0 0 0.35rem;'>"
+        "<div style='background:#FFFFFF;border:1px solid rgba(15,23,42,0.08);"
+        "border-radius:14px;padding:0.95rem 1rem 0.9rem;margin:0 0 0.75rem;"
+        "box-shadow:0 6px 18px rgba(15,23,42,0.04);box-sizing:border-box;'>"
+        "<p style='margin:0 0 0.28rem;font-size:0.66rem;font-weight:750;"
+        "letter-spacing:0.06em;text-transform:uppercase;color:#0F766E;'>"
+        f"{esc(t('sol_msg_kicker', lang))}</p>"
+        "<h2 style='margin:0 0 0.35rem;font-family:Plus Jakarta Sans,Segoe UI,sans-serif;"
+        "font-size:1.15rem;font-weight:750;letter-spacing:-0.025em;line-height:1.25;"
+        f"color:#0B1220;'>{esc(msg_title)}</h2>"
+        "<p style='margin:0 0 0.55rem;color:#64748B;font-size:0.84rem;font-weight:500;"
+        f"line-height:1.4;'>{esc(msg_body)}</p>"
+        f"{chips_block}"
+        "</div>"
+        f"{grid}"
+        "</div>"
+    )
+
+
 def render_solution_step() -> None:
+    """Solution nutrients as one completed HTML panel (no fragmented st.columns cards)."""
     lang = current_lang()
     selected_ids = list(st.session_state.selected_symptoms)
     other_text = st.session_state.other_text
@@ -4474,72 +4605,32 @@ def render_solution_step() -> None:
         localize_nutrient(n, lang) for n in gather_nutrients(selected_ids, other_text)
     ]
     labels = selection_labels(selected_ids, other_text, lang=lang)
-    chips = " ".join(f'<span class="sel-chip">{esc(x)}</span>' for x in labels)
-    if nutrients:
-        msg_title = t("sol_msg_title", lang).format(n=len(nutrients))
-        msg_body = t("step2_intro", lang)
-    else:
-        msg_title = t("sol_msg_kicker", lang)
-        msg_body = t("sol_msg_empty", lang)
-    chips_block = (
-        f'<p class="sol-selected-label">{esc(t("sol_selected_label", lang))}</p>'
-        f'<div class="selected-bar">{chips}</div>'
-        if chips
-        else ""
+    panel = build_solution_panel_html(
+        lang=lang,
+        labels=labels,
+        nutrients=nutrients,
     )
-    st.markdown(
+    # components.html isolates CSS from Streamlit theme collisions.
+    rows = max(1, (len(nutrients) + 1) // 2) if nutrients else 1
+    height = 168 + (0 if not labels else 52) + rows * 168 + (36 if nutrients else 24)
+    components.html(
         (
-            '<div class="sol-msg-box">'
-            f'<p class="sol-msg-kicker">{esc(t("sol_msg_kicker", lang))}</p>'
-            f'<h2 class="sol-msg-title">{esc(msg_title)}</h2>'
-            f'<p class="sol-msg-body">{esc(msg_body)}</p>'
-            f"{chips_block}"
-            "</div>"
+            "<!DOCTYPE html><html><head><meta charset='utf-8'/>"
+            "<style>"
+            "html,body{margin:0;padding:0;background:transparent;}"
+            "#vm-sol-root{max-width:100%;}"
+            "@media (max-width:420px){"
+            "#vm-sol-root h2{font-size:1.05rem !important;}"
+            "#vm-sol-root h3{font-size:0.95rem !important;}"
+            "}"
+            "</style></head><body>"
+            f"{panel}"
+            "</body></html>"
         ),
-        unsafe_allow_html=True,
+        height=min(1200, max(280, height)),
+        scrolling=False,
     )
-
-    if not nutrients:
-        st.markdown(
-            f'<div class="empty">{esc(t("empty_deals", lang))}</div>',
-            unsafe_allow_html=True,
-        )
-        st.session_state.selected_nutrients = []
-    else:
-        for i in range(0, len(nutrients), 2):
-            cols = st.columns(2, gap="small")
-            chunk = nutrients[i : i + 2]
-            for col, nutrient in zip(cols, chunk):
-                with col:
-                    impact_s = clip_copy(nutrient["impact"], max_chars=72)
-                    action_s = clip_copy(
-                        re.sub(r"\*+", "", nutrient["action"] or ""),
-                        max_chars=42,
-                    )
-                    st.markdown(
-                        (
-                            '<div class="solution-card">'
-                            '<div class="sol-head">'
-                            f"{nutrient_badge_html(str(nutrient['name']))}"
-                            '<div class="sol-head-text">'
-                            f'<p class="sol-kicker">{esc(t("nutrient_kicker", lang))}</p>'
-                            f'<h3>{esc(nutrient["name"])}</h3>'
-                            "</div></div>"
-                            f'<p class="sol-impact">{esc(impact_s)}</p>'
-                            f'<p class="sol-action">{esc(action_s)}</p>'
-                            "</div>"
-                        ),
-                        unsafe_allow_html=True,
-                    )
-            if len(chunk) == 1:
-                with cols[1]:
-                    st.markdown('<div aria-hidden="true"></div>', unsafe_allow_html=True)
-
-        st.markdown(
-            f'<p class="sol-intro" style="margin-top:0.55rem;">{esc(t("sol_action_hint", lang))}</p>',
-            unsafe_allow_html=True,
-        )
-        st.session_state.selected_nutrients = [n["name"] for n in nutrients]
+    st.session_state.selected_nutrients = [n["name"] for n in nutrients]
 
     c1, c2 = st.columns(2)
     with c1:
