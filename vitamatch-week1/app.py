@@ -657,8 +657,8 @@ st.markdown(
   .block-container {
     max-width: 960px !important;
     margin: 0 auto !important;
-    padding-top: 1.2rem !important;
-    padding-bottom: 2.5rem !important;
+    padding-top: 0.85rem !important;
+    padding-bottom: 6.5rem !important;
     padding-left: 1rem !important;
     padding-right: 1rem !important;
   }
@@ -675,34 +675,36 @@ st.markdown(
   .vm-header {
     display: flex;
     flex-direction: column;
-    gap: 0.22rem;
-    margin-bottom: 0.55rem;
+    gap: 0;
+    margin: 0;
   }
   .vm-brand-row {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.55rem;
   }
   .vm-logo {
     flex-shrink: 0;
     display: block;
-    filter: drop-shadow(0 8px 18px rgba(13,148,136,0.16));
+    width: 34px !important;
+    height: 34px !important;
+    filter: drop-shadow(0 4px 10px rgba(13,148,136,0.14));
   }
   .vm-title-row {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
-    min-height: 44px;
+    gap: 0.35rem;
+    min-height: 34px;
   }
   .vm-name {
     margin: 0 !important;
     padding: 0 !important;
     font-family: var(--font-display) !important;
-    font-size: clamp(1.35rem, 4vw, 1.55rem);
+    font-size: clamp(1.15rem, 3.6vw, 1.35rem);
     font-weight: 800;
     letter-spacing: -0.02em;
     color: var(--ink);
-    line-height: 1.15 !important;
+    line-height: 1.1 !important;
   }
   .vm-au {
     display: inline-flex;
@@ -712,121 +714,186 @@ st.markdown(
     color: var(--mint-deep);
     border: 1px solid #99F6E4;
     border-radius: 999px;
-    padding: 0.18rem 0.55rem;
+    padding: 0.12rem 0.45rem;
     font-family: var(--font-ui) !important;
-    font-size: 0.7rem;
+    font-size: 0.62rem;
     font-weight: 800;
     letter-spacing: 0.08em;
   }
-  .vm-tagline {
-    margin: 0;
-    padding-left: calc(44px + 0.75rem);
-    color: var(--muted);
-    font-family: var(--font-body) !important;
-    font-size: 0.9rem;
-    font-weight: 500;
-    letter-spacing: 0;
-    line-height: 1.45;
-  }
+  .vm-tagline { display: none; }
 
-  /* ---- Compact lang + mode tabs on one row (2-col) ---- */
-  .vm-top-controls {
+  /* ---- Compact language control (top) ---- */
+  .vm-lang-controls,
+  .vm-bottom-nav,
+  .vm-scan-pick-mark {
     height: 0;
     margin: 0;
     padding: 0;
     overflow: hidden;
     visibility: hidden;
   }
-  div[data-testid="stElementContainer"]:has(.vm-top-controls) {
+  div[data-testid="stElementContainer"]:has(.vm-lang-controls),
+  div[data-testid="stElementContainer"]:has(.vm-bottom-nav),
+  div[data-testid="stElementContainer"]:has(.vm-scan-pick-mark) {
     display: none !important;
     height: 0 !important;
     margin: 0 !important;
     padding: 0 !important;
     min-height: 0 !important;
   }
-  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) {
+  div[data-testid="stHorizontalBlock"]:has(.vm-lang-controls) {
     display: flex !important;
     flex-direction: row !important;
     flex-wrap: nowrap !important;
-    align-items: stretch !important;
+    align-items: center !important;
     justify-content: space-between !important;
-    gap: 0.5rem !important;
-    margin: 0.2rem 0 0.65rem !important;
+    gap: 0.55rem !important;
+    margin: 0 0 0.55rem !important;
   }
-  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) > div[data-testid="stColumn"] {
-    width: auto !important;
-    flex: 1 1 0 !important;
+  div[data-testid="stHorizontalBlock"]:has(.vm-lang-controls) > div[data-testid="stColumn"]:first-child {
+    flex: 1 1 auto !important;
     min-width: 0 !important;
-    max-width: none !important;
   }
-  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"] {
-    width: 100% !important;
-    max-width: 100% !important;
+  div[data-testid="stHorizontalBlock"]:has(.vm-lang-controls) > div[data-testid="stColumn"]:last-child {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    max-width: 52% !important;
   }
-  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"] > div {
-    width: 100% !important;
-    max-width: 100% !important;
+  div[data-testid="stHorizontalBlock"]:has(.vm-lang-controls) [data-testid="stButtonGroup"] > div {
     display: flex !important;
     flex-wrap: nowrap !important;
-    align-items: stretch !important;
-    gap: 0.12rem !important;
-    padding: 0.16rem !important;
-    background: rgba(255,255,255,0.94) !important;
+    gap: 0.1rem !important;
+    padding: 0.12rem !important;
+    background: rgba(255,255,255,0.95) !important;
     border: 1px solid #E2E8F0 !important;
     border-radius: 999px !important;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
   }
-  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"] button {
+  div[data-testid="stHorizontalBlock"]:has(.vm-lang-controls) [data-testid="stButtonGroup"] button {
     flex: 1 1 0 !important;
     min-width: 0 !important;
-    height: 2.15rem !important;
-    min-height: 2.15rem !important;
-    padding: 0 0.4rem !important;
+    height: 1.85rem !important;
+    min-height: 1.85rem !important;
+    padding: 0 0.42rem !important;
     border-radius: 999px !important;
-    border: 1px solid transparent !important;
+    border: none !important;
     box-shadow: none !important;
     font-family: var(--font-ui) !important;
-    font-size: 0.78rem !important;
+    font-size: 0.72rem !important;
     font-weight: 650 !important;
     letter-spacing: 0 !important;
-    line-height: 1.2 !important;
     white-space: nowrap !important;
-    overflow: visible !important;
-    text-overflow: clip !important;
     color: #64748B !important;
     background: transparent !important;
-    transition: background 0.15s ease, color 0.15s ease !important;
   }
-  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls)
+  div[data-testid="stHorizontalBlock"]:has(.vm-lang-controls)
     [data-testid="stButtonGroup"] button[kind="primary"],
-  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls)
+  div[data-testid="stHorizontalBlock"]:has(.vm-lang-controls)
     [data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"],
-  div[data-testid="stHorizontalBlock"]:has(.vm-top-controls)
+  div[data-testid="stHorizontalBlock"]:has(.vm-lang-controls)
     [data-testid="stButtonGroup"] button[aria-checked="true"] {
-    background: linear-gradient(180deg, #0F766E 0%, #0D9488 100%) !important;
+    background: #0F766E !important;
     color: #F0FDFA !important;
-    border-color: transparent !important;
-    box-shadow: 0 3px 8px rgba(13, 148, 136, 0.2) !important;
     font-weight: 750 !important;
   }
-  /* Phone widths: stack language + mode so labels never truncate to "En…" */
-  @media (max-width: 480px) {
-    div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) {
-      flex-direction: column !important;
-      flex-wrap: nowrap !important;
-      gap: 0.4rem !important;
-    }
-    div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) > div[data-testid="stColumn"] {
-      flex: 1 1 auto !important;
-      width: 100% !important;
-      max-width: 100% !important;
-    }
-    div[data-testid="stHorizontalBlock"]:has(.vm-top-controls) [data-testid="stButtonGroup"] button {
-      font-size: 0.8rem !important;
-      padding: 0 0.35rem !important;
-      overflow: visible !important;
-      text-overflow: clip !important;
-    }
+
+  /* ---- Fixed bottom app nav (Symptoms / Scan) ---- */
+  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    z-index: 1000 !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+    gap: 0 !important;
+    margin: 0 !important;
+    padding: 0.45rem 0.85rem calc(0.45rem + env(safe-area-inset-bottom, 0px)) !important;
+    background: rgba(255,255,255,0.96) !important;
+    border-top: 1px solid #E2E8F0 !important;
+    box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.06) !important;
+    backdrop-filter: blur(10px);
+  }
+  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) > div[data-testid="stColumn"] {
+    flex: 1 1 0 !important;
+    max-width: 480px !important;
+  }
+  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) [data-testid="stButtonGroup"] > div {
+    width: 100% !important;
+    display: flex !important;
+    gap: 0.2rem !important;
+    padding: 0.2rem !important;
+    background: #F1F5F4 !important;
+    border-radius: 18px !important;
+    border: 1px solid #E2E8F0 !important;
+  }
+  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) [data-testid="stButtonGroup"] button {
+    flex: 1 1 0 !important;
+    height: 2.7rem !important;
+    min-height: 2.7rem !important;
+    border-radius: 14px !important;
+    border: none !important;
+    box-shadow: none !important;
+    font-family: var(--font-ui) !important;
+    font-size: 0.84rem !important;
+    font-weight: 700 !important;
+    letter-spacing: 0 !important;
+    color: #64748B !important;
+    background: transparent !important;
+  }
+  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav)
+    [data-testid="stButtonGroup"] button[kind="primary"],
+  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav)
+    [data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"],
+  div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav)
+    [data-testid="stButtonGroup"] button[aria-checked="true"] {
+    background: #FFFFFF !important;
+    color: #0F766E !important;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08) !important;
+  }
+
+  /* Scan picker cards */
+  .vm-scan-pick {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+    margin: 0.35rem 0 1rem;
+  }
+  .vm-scan-card {
+    background: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 18px;
+    padding: 1.05rem 1.1rem;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+  }
+  .vm-scan-card h3 {
+    margin: 0 0 0.3rem;
+    font-family: var(--font-display);
+    font-size: 1.05rem;
+    font-weight: 750;
+    color: #0F172A;
+    letter-spacing: 0;
+  }
+  .vm-scan-card p {
+    margin: 0;
+    color: #64748B;
+    font-size: 0.86rem;
+    line-height: 1.45;
+    word-break: keep-all;
+  }
+  .vm-scan-kicker {
+    display: inline-flex;
+    margin-bottom: 0.45rem;
+    padding: 0.18rem 0.55rem;
+    border-radius: 999px;
+    background: #ECFDF5;
+    color: #0F766E;
+    font-size: 0.68rem;
+    font-weight: 750;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
   }
 
   /* Primary Streamlit CTAs — uniform height, one-line labels */
@@ -1236,37 +1303,39 @@ st.markdown(
   .progress {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.45rem;
-    margin: 1.15rem 0 1.35rem;
+    gap: 0.4rem;
+    margin: 0.55rem 0 0.85rem;
     align-items: stretch;
   }
   .step-pill {
-    background: rgba(255,255,255,0.72);
+    background: #FFFFFF;
     border: 1px solid #E2E8F0;
-    border-radius: 999px;
-    padding: 0.4rem 0.45rem;
-    min-height: 2.55rem;
+    border-radius: 14px;
+    padding: 0.38rem 0.4rem;
+    min-height: 2.45rem;
+    height: 2.45rem;
     box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: center;
     text-align: center;
     font-family: var(--font-ui) !important;
-    font-size: 0.72rem;
-    font-weight: 600;
+    font-size: 0.7rem;
+    font-weight: 650;
     letter-spacing: 0;
-    line-height: 1.2;
+    line-height: 1.15;
     color: #94A3B8;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
   }
   .step-pill.active {
     background: linear-gradient(180deg, #0F766E 0%, #0D9488 100%);
     border-color: transparent;
     color: #F0FDFA;
     font-weight: 750;
-    box-shadow: 0 3px 8px rgba(13, 148, 136, 0.2);
+    box-shadow: 0 4px 12px rgba(13, 148, 136, 0.22);
   }
   .step-pill.done {
     background: #F0FDFA;
@@ -1276,23 +1345,23 @@ st.markdown(
   }
 
   .hero-type {
-    min-height: clamp(220px, 36vh, 340px);
+    min-height: 0;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: flex-start;
-    margin: 0.5rem 0 1.5rem;
+    margin: 0.15rem 0 0.65rem;
     animation: chatIn 0.35s ease both;
   }
   .hero-type h1 {
     margin: 0 !important;
     padding: 0 !important;
     font-family: var(--font-display) !important;
-    font-size: clamp(1.55rem, 4.6vw, 2.2rem) !important;
+    font-size: clamp(1.15rem, 4.2vw, 1.55rem) !important;
     font-weight: 750 !important;
     letter-spacing: 0 !important;
     line-height: 1.35 !important;
     color: #111827 !important;
-    max-width: 22ch;
+    max-width: 28ch;
     overflow-wrap: anywhere;
     word-break: keep-all;
   }
@@ -1363,8 +1432,8 @@ st.markdown(
 
   .choice-hint {
     color: var(--muted);
-    font-size: 0.84rem;
-    margin: 0 0 0.95rem;
+    font-size: 0.8rem;
+    margin: 0 0 0.7rem;
     font-weight: 400;
     letter-spacing: 0;
   }
@@ -1372,67 +1441,74 @@ st.markdown(
   .sym-tile {
     background: #FFFFFF;
     border: 1px solid #E5E7EB;
-    border-radius: 16px;
-    padding: 0.9rem 0.85rem 0.95rem;
-    min-height: 8.25rem;
-    height: 100%;
+    border-radius: 18px;
+    padding: 0.75rem 0.8rem 0.7rem;
+    min-height: 132px;
+    height: 132px;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
+    justify-content: space-between;
     transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
     pointer-events: none;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    overflow: hidden;
   }
   .sym-tile.on {
-    background: #ECFDF5;
-    border-color: #059669;
-    box-shadow: inset 0 0 0 1px #059669;
+    background: linear-gradient(180deg, #ECFDF5 0%, #FFFFFF 100%);
+    border-color: #0D9488;
+    box-shadow: 0 0 0 1px #0D9488, 0 6px 16px rgba(13, 148, 136, 0.12);
   }
   .sym-tile-top {
     display: flex;
     align-items: center;
-    gap: 0.55rem;
-    margin-bottom: 0.7rem;
+    gap: 0.4rem;
+    margin-bottom: 0;
+    min-height: 1.2rem;
   }
   .tile-icon {
-    color: #064E3B;
+    color: #0F766E;
     flex-shrink: 0;
   }
   .choice-tag {
-    font-size: 0.68rem;
+    font-size: 0.62rem;
     font-weight: 700;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
-    color: #6B7280;
+    color: #94A3B8;
     white-space: nowrap;
   }
-  .sym-tile.on .choice-tag { color: #059669; }
+  .sym-tile.on .choice-tag { color: #0F766E; }
   .sym-tile-title {
     margin: 0;
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
     font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-size: clamp(0.82rem, 2.8vw, 0.98rem);
+    font-size: clamp(0.8rem, 2.6vw, 0.92rem);
     font-weight: 700;
     letter-spacing: 0;
-    line-height: 1.35;
-    color: #111827;
-    overflow-wrap: break-word;
-    word-break: normal;
+    line-height: 1.3;
+    color: #0F172A;
+    overflow-wrap: anywhere;
+    word-break: keep-all;
   }
-  .sym-tile.on .sym-tile-title { color: #064E3B; }
+  .sym-tile.on .sym-tile-title { color: #065F46; }
   .sym-tile-check {
     display: block;
     visibility: hidden;
-    margin-top: auto;
-    padding-top: 0.55rem;
-    min-height: 1.05rem;
-    font-size: 0.68rem;
-    font-weight: 700;
+    margin-top: 0;
+    min-height: 1rem;
+    height: 1rem;
+    font-size: 0.62rem;
+    font-weight: 750;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: #059669;
+    color: #0F766E;
   }
   .sym-tile.on .sym-tile-check { visibility: visible; }
 
-  /* Symptom tiles stay 2-up on phones; deal/solution go 1-up below. */
+  /* Symptom tiles stay equal 2-up grid on phones and desktop. */
   div[data-testid="stHorizontalBlock"]:has(.sym-tile) {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -1445,6 +1521,7 @@ st.markdown(
     min-width: 0 !important;
     max-width: none !important;
     flex: none !important;
+    height: 132px !important;
   }
   @media (min-width: 769px) {
     div[data-testid="stHorizontalBlock"]:has(.solution-card),
@@ -1517,25 +1594,45 @@ st.markdown(
     cursor: pointer !important;
     padding: 0 !important;
   }
+  .selected-bar-wrap {
+    margin: 0.85rem 0 0.35rem;
+  }
+  .selected-bar-label {
+    margin: 0 0 0.4rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #94A3B8;
+  }
   .selected-bar {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 0.4rem;
-    margin: 1rem 0 0.45rem;
-    min-height: 1.5rem;
+    margin: 0;
+    min-height: 2rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 0.15rem;
   }
+  .selected-bar::-webkit-scrollbar { display: none; }
   .sel-chip {
     display: inline-flex;
     align-items: center;
+    flex: 0 0 auto;
     gap: 0.3rem;
     background: #ECFDF5;
-    color: #064E3B;
+    color: #065F46;
     border: 1px solid #A7F3D0;
     border-radius: 999px;
-    padding: 0.28rem 0.7rem;
+    padding: 0.32rem 0.75rem;
     font-size: 0.76rem;
-    font-weight: 600;
+    font-weight: 650;
     letter-spacing: 0;
+    white-space: nowrap;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
   }
 
   .solution-card {
@@ -2145,25 +2242,36 @@ st.markdown(
     .block-container {
       padding-left: 0.75rem !important;
       padding-right: 0.75rem !important;
+      padding-bottom: 6.8rem !important;
     }
-    h1 { font-size: 1.55rem !important; line-height: 1.2 !important; }
-    h2 { font-size: 1.25rem !important; line-height: 1.3 !important; }
-    h3 { font-size: 1.05rem !important; line-height: 1.35 !important; }
-    .progress { gap: 0.35rem; margin: 0.9rem 0 1.1rem; }
+    h1 { font-size: 1.35rem !important; line-height: 1.2 !important; }
+    h2 { font-size: 1.15rem !important; line-height: 1.3 !important; }
+    h3 { font-size: 1.02rem !important; line-height: 1.35 !important; }
+    .progress { gap: 0.3rem; margin: 0.45rem 0 0.75rem; }
     .step-pill {
-      font-size: 0.66rem !important;
-      padding: 0.35rem 0.28rem !important;
-      min-height: 2.45rem !important;
+      font-size: 0.64rem !important;
+      padding: 0.3rem 0.22rem !important;
+      min-height: 2.35rem !important;
+      height: 2.35rem !important;
+      border-radius: 12px !important;
     }
     .sym-tile {
-      min-height: 8.6rem;
-      padding: 0.8rem 0.7rem 0.85rem;
+      min-height: 132px;
+      height: 132px;
+      padding: 0.7rem 0.7rem 0.65rem;
+      border-radius: 16px;
     }
     .sym-tile-title {
-      font-size: 0.82rem !important;
-      line-height: 1.35 !important;
+      font-size: 0.8rem !important;
+      line-height: 1.3 !important;
       word-break: keep-all !important;
       overflow-wrap: anywhere !important;
+    }
+    .deal-card,
+    .solution-card,
+    .smart-save-card {
+      border-radius: 18px !important;
+      box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05) !important;
     }
     .deal-title,
     .solution-card h3,
@@ -2180,19 +2288,20 @@ st.markdown(
     }
     .stButton > button,
     div.stButton > button {
-      font-size: 0.8rem !important;
-      padding: 0.4rem 0.45rem !important;
-      min-height: 44px !important;
+      font-size: 0.82rem !important;
+      padding: 0.45rem 0.55rem !important;
+      min-height: 46px !important;
       white-space: normal !important;
+      border-radius: 14px !important;
     }
-    /* Deal / nutrient / misc 2-col rows → wide 1-col; keep symptom 2-col + nav + CTA row */
-    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(2):last-child):not(:has(.vm-top-controls)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)),
-    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child(2):last-child):not(:has(.vm-top-controls)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)) {
+    /* Deal / nutrient / misc 2-col rows → wide 1-col; keep symptom 2-col + lang + CTA */
+    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(2):last-child):not(:has(.vm-lang-controls)):not(:has(.vm-bottom-nav)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)),
+    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child(2):last-child):not(:has(.vm-lang-controls)):not(:has(.vm-bottom-nav)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)) {
       flex-direction: column !important;
       gap: 0.85rem !important;
     }
-    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(2):last-child):not(:has(.vm-top-controls)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)) > div[data-testid="stColumn"],
-    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child(2):last-child):not(:has(.vm-top-controls)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)) > div[data-testid="column"] {
+    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(2):last-child):not(:has(.vm-lang-controls)):not(:has(.vm-bottom-nav)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)) > div[data-testid="stColumn"],
+    div[data-testid="stHorizontalBlock"]:has(> div[data-testid="column"]:nth-child(2):last-child):not(:has(.vm-lang-controls)):not(:has(.vm-bottom-nav)):not(:has(.vm-deal-cta-row)):not(:has(.sym-tile)) > div[data-testid="column"] {
       width: 100% !important;
       flex: 1 1 100% !important;
       min-width: 100% !important;
@@ -2274,6 +2383,8 @@ def init_state() -> None:
         "pass_interest": False,
         "lang": DEFAULT_LANG,
         "app_mode": "guide",  # guide | scan | checkup
+        "nav_root": "symptoms",  # symptoms | scan (bottom app bar)
+        "scan_kind": None,  # None | bottle | checkup — pick sheet when Scan is open
         "scan_result": None,
         "scan_query": "",
         "scan_inline_result": False,
@@ -2459,32 +2570,25 @@ def db_ready() -> bool:
 
 
 def render_brand_header() -> None:
+    """Compact top bar: brand + language only (modes live in the bottom nav)."""
     lang = current_lang()
-    header = (
-        '<div class="vm-header">'
-        '<div class="vm-brand-row">'
-        f"{CAPSULE_LOGO_SVG}"
-        '<div class="vm-title-row">'
-        '<h1 class="vm-name">VitaMatch</h1>'
-        '<span class="vm-au">AU</span>'
-        "</div></div>"
-        f'<p class="vm-tagline">{esc(t("tagline", lang))}</p>'
-        "</div>"
-    )
-    st.markdown(header, unsafe_allow_html=True)
-
-    # Language + mode on one compact row — Symptoms Guide / Scan Bottle only.
-    # Checkup stays in codebase but is intentionally hidden from top nav.
-    if st.session_state.get("app_mode") == "checkup":
-        st.session_state.app_mode = "guide"
-    if st.session_state.get("mode_seg") == "checkup":
-        st.session_state.mode_seg = "guide"
-
-    lang_col, mode_col = st.columns([1.2, 1], gap="small")
+    brand_col, lang_col = st.columns([1.35, 1], gap="small")
+    with brand_col:
+        st.markdown(
+            (
+                '<div class="vm-header">'
+                '<div class="vm-brand-row">'
+                f"{CAPSULE_LOGO_SVG}"
+                '<div class="vm-title-row">'
+                '<h1 class="vm-name">VitaMatch</h1>'
+                '<span class="vm-au">AU</span>'
+                "</div></div></div>"
+            ),
+            unsafe_allow_html=True,
+        )
     with lang_col:
         # Marker must live inside the columns block so CSS :has() can target the row.
-        st.markdown('<div class="vm-top-controls"></div>', unsafe_allow_html=True)
-        # Compact labels so 360px phones never show "En…" / "Sympt…" ellipsis.
+        st.markdown('<div class="vm-lang-controls"></div>', unsafe_allow_html=True)
         lang_labels = {
             LANG_EN: t("lang_en_short", lang),
             LANG_ZH: t("lang_zh_short", lang),
@@ -2505,28 +2609,127 @@ def render_brand_header() -> None:
         if picked_lang and picked_lang != lang:
             set_lang(picked_lang)
             st.rerun()
-    with mode_col:
-        mode = st.session_state.app_mode
-        mode_options = ["guide", "scan"]
-        mode_labels = {
-            "guide": t("mode_guide_tab", lang),
-            "scan": t("mode_scan_tab", lang),
+
+
+def _sync_nav_from_mode() -> None:
+    """Keep bottom-nav root + scan_kind aligned with app_mode."""
+    mode = st.session_state.get("app_mode") or "guide"
+    if mode == "guide":
+        st.session_state.nav_root = "symptoms"
+    elif mode in ("scan", "checkup"):
+        st.session_state.nav_root = "scan"
+        if not st.session_state.get("scan_kind"):
+            st.session_state.scan_kind = "bottle" if mode == "scan" else "checkup"
+
+
+def render_bottom_nav() -> None:
+    """Mobile-app style bottom bar: Symptoms | Scan."""
+    lang = current_lang()
+    _sync_nav_from_mode()
+    root = st.session_state.get("nav_root") or "symptoms"
+    if root not in ("symptoms", "scan"):
+        root = "symptoms"
+        st.session_state.nav_root = root
+
+    nav_col, = st.columns(1)
+    with nav_col:
+        st.markdown('<div class="vm-bottom-nav"></div>', unsafe_allow_html=True)
+        labels = {
+            "symptoms": t("nav_symptoms", lang),
+            "scan": t("nav_scan", lang),
         }
-        if "mode_seg" not in st.session_state or st.session_state.mode_seg not in mode_options:
-            st.session_state.mode_seg = mode if mode in mode_options else "guide"
-        picked_mode = st.segmented_control(
-            "Mode",
-            options=mode_options,
-            format_func=lambda code: mode_labels.get(code, code),
-            key="mode_seg",
+        if "nav_root_seg" not in st.session_state or st.session_state.nav_root_seg not in labels:
+            st.session_state.nav_root_seg = root
+        picked = st.segmented_control(
+            "Navigate",
+            options=["symptoms", "scan"],
+            format_func=lambda code: labels.get(code, code),
+            key="nav_root_seg",
             label_visibility="collapsed",
             width="stretch",
             wrap=False,
             required=True,
         )
-        if picked_mode and picked_mode != mode:
-            st.session_state.app_mode = picked_mode
+        if picked and picked != root:
+            st.session_state.nav_root = picked
+            if picked == "symptoms":
+                st.session_state.app_mode = "guide"
+                st.session_state.scan_kind = None
+            else:
+                # Open Scan hub — show Bottle / Checkup picker until chosen.
+                st.session_state.scan_kind = None
+                st.session_state.app_mode = "scan"
             st.rerun()
+
+
+def render_scan_picker() -> None:
+    """Choose Bottle vs Checkup after tapping Scan in the bottom nav."""
+    lang = current_lang()
+    st.markdown(
+        (
+            f'<div class="vm-scan-pick-mark"></div>'
+            f'<p class="choice-hint" style="margin-top:0.35rem;">{esc(t("scan_pick_title", lang))}</p>'
+            f'<p class="choice-hint">{esc(t("scan_pick_blurb", lang))}</p>'
+        ),
+        unsafe_allow_html=True,
+    )
+    bottle_col, checkup_col = st.columns(2, gap="small")
+    with bottle_col:
+        st.markdown(
+            (
+                '<div class="vm-scan-card">'
+                f'<span class="vm-scan-kicker">{esc(t("mode_scan_tab", lang))}</span>'
+                f'<h3>{esc(t("scan_pick_bottle_title", lang))}</h3>'
+                f'<p>{esc(t("scan_pick_bottle_blurb", lang))}</p>'
+                "</div>"
+            ),
+            unsafe_allow_html=True,
+        )
+        if st.button(
+            t("scan_pick_bottle_title", lang),
+            key="scan_pick_bottle",
+            type="primary",
+            use_container_width=True,
+        ):
+            st.session_state.nav_root = "scan"
+            st.session_state.scan_kind = "bottle"
+            st.session_state.app_mode = "scan"
+            st.rerun()
+    with checkup_col:
+        st.markdown(
+            (
+                '<div class="vm-scan-card">'
+                f'<span class="vm-scan-kicker">{esc(t("mode_checkup_tab", lang))}</span>'
+                f'<h3>{esc(t("scan_pick_checkup_title", lang))}</h3>'
+                f'<p>{esc(t("scan_pick_checkup_blurb", lang))}</p>'
+                "</div>"
+            ),
+            unsafe_allow_html=True,
+        )
+        if st.button(
+            t("scan_pick_checkup_title", lang),
+            key="scan_pick_checkup",
+            type="secondary",
+            use_container_width=True,
+        ):
+            st.session_state.nav_root = "scan"
+            st.session_state.scan_kind = "checkup"
+            st.session_state.app_mode = "checkup"
+            st.rerun()
+
+
+def render_scan_change_link() -> None:
+    """Allow switching Bottle ↔ Checkup without leaving the Scan tab."""
+    lang = current_lang()
+    if st.button(
+        t("scan_pick_change", lang),
+        key="scan_pick_change_btn",
+        type="secondary",
+        use_container_width=True,
+    ):
+        st.session_state.scan_kind = None
+        st.session_state.app_mode = "scan"
+        st.rerun()
 
 
 def render_progress(step: int) -> None:
@@ -2817,11 +3020,17 @@ def render_symptom_step() -> None:
         st.session_state.other_text,
         lang=lang,
     )
-    chips = "".join(f'<span class="sel-chip">{esc(label)}</span>' for label in labels)
-    st.markdown(
-        f'<div class="selected-bar">{chips if chips else "&nbsp;"}</div>',
-        unsafe_allow_html=True,
-    )
+    if labels:
+        chips = "".join(f'<span class="sel-chip">{esc(label)}</span>' for label in labels)
+        st.markdown(
+            (
+                '<div class="selected-bar-wrap">'
+                f'<p class="selected-bar-label">{esc(t("selected_chips_label", lang))}</p>'
+                f'<div class="selected-bar">{chips}</div>'
+                "</div>"
+            ),
+            unsafe_allow_html=True,
+        )
 
     can_continue = False
     if st.session_state.selected_symptoms:
@@ -4965,16 +5174,29 @@ def main() -> None:
     _apply_pending_other_text_clear()
     # First visit: request browser location once while user_location is empty.
     maybe_auto_geolocate()
+    _sync_nav_from_mode()
     render_brand_header()
     render_funnel_strip()
 
+    nav_root = st.session_state.get("nav_root") or "symptoms"
     mode = st.session_state.app_mode
-    if mode == "scan":
-        render_scan_mode()
+    scan_kind = st.session_state.get("scan_kind")
+
+    if nav_root == "scan":
+        if not scan_kind:
+            render_scan_picker()
+        elif scan_kind == "checkup" or mode == "checkup":
+            st.session_state.app_mode = "checkup"
+            st.session_state.scan_kind = "checkup"
+            render_scan_change_link()
+            render_checkup_mode()
+        else:
+            st.session_state.app_mode = "scan"
+            st.session_state.scan_kind = "bottle"
+            render_scan_change_link()
+            render_scan_mode()
     else:
-        # Checkup is not exposed in top nav; fall through to Symptoms Guide.
-        if mode == "checkup":
-            st.session_state.app_mode = "guide"
+        st.session_state.app_mode = "guide"
         step = int(st.session_state.flow_step)
         render_progress(step)
         if step <= 1:
@@ -4985,6 +5207,7 @@ def main() -> None:
             render_recommend_step()
 
     render_privacy_footer()
+    render_bottom_nav()
 
 
 if __name__ == "__main__":
