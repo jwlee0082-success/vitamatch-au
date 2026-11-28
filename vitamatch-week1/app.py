@@ -606,6 +606,25 @@ st.markdown(
   input, textarea, select, button, label, p, h1, h2, h3, h4, h5, h6, span, div {
     font-family: var(--font-body) !important;
   }
+  /* Do NOT override Streamlit Material icon glyph fonts — otherwise
+     labels like keyboard_arrow_right / _arrow_right leak as plain text. */
+  [data-testid="stIconMaterial"],
+  span[data-testid="stIconMaterial"],
+  .material-icons,
+  .material-symbols-rounded,
+  .material-symbols-outlined {
+    font-family: "Material Symbols Rounded", "Material Symbols Outlined",
+      "Material Icons", sans-serif !important;
+    font-style: normal !important;
+    font-weight: 400 !important;
+    letter-spacing: normal !important;
+    line-height: 1 !important;
+    white-space: nowrap !important;
+    speak: never;
+    -webkit-font-feature-settings: "liga";
+    font-feature-settings: "liga";
+    -webkit-font-smoothing: antialiased;
+  }
   html, body, [class*="css"] {
     color: var(--ink);
     /* Keep tracking neutral — negative letter-spacing overlaps CJK glyphs. */
@@ -1202,26 +1221,30 @@ st.markdown(
     margin: 1.15rem 0 1.35rem;
   }
   .step-pill {
-    background: transparent;
-    border: 1px solid var(--line);
+    background: rgba(255,255,255,0.72);
+    border: 1px solid #E2E8F0;
     border-radius: 999px;
     padding: 0.48rem 0.65rem;
     text-align: center;
-    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    font-family: var(--font-ui) !important;
     font-size: 0.72rem;
     font-weight: 600;
     letter-spacing: 0;
-    color: var(--muted);
+    line-height: 1.3;
+    color: #94A3B8;
   }
   .step-pill.active {
-    background: #111827;
-    border-color: #111827;
-    color: #fff;
+    background: linear-gradient(180deg, #0F766E 0%, #0D9488 100%);
+    border-color: transparent;
+    color: #F0FDFA;
+    font-weight: 750;
+    box-shadow: 0 3px 8px rgba(13, 148, 136, 0.2);
   }
   .step-pill.done {
-    background: #ECFDF5;
-    border-color: #A7F3D0;
-    color: #064E3B;
+    background: #F0FDFA;
+    border-color: #99F6E4;
+    color: #0F766E;
+    font-weight: 700;
   }
 
   .hero-type {
@@ -1870,6 +1893,56 @@ st.markdown(
   }
   div[data-testid="stVerticalBlock"]:has(.privacy-bar) [data-testid="stExpander"] details {
     border: none !important;
+  }
+  /* Expander chevron + label: keep icon glyph and title on one clean row */
+  [data-testid="stExpander"] summary {
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.45rem !important;
+    line-height: 1.35 !important;
+    white-space: normal !important;
+  }
+  [data-testid="stExpander"] summary [data-testid="stIconMaterial"] {
+    flex: 0 0 auto !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 1.15rem !important;
+    height: 1.15rem !important;
+    font-size: 1.15rem !important;
+    line-height: 1 !important;
+    overflow: hidden !important;
+    position: relative !important;
+  }
+  [data-testid="stExpander"] summary [data-testid="stMarkdownContainer"],
+  [data-testid="stExpander"] summary [data-testid="stMarkdownContainer"] p {
+    margin: 0 !important;
+    line-height: 1.35 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    word-break: keep-all;
+  }
+  [data-testid="stExpander"] summary [data-testid="stIconMaterial"] {
+    color: #64748B !important;
+  }
+  /* Fallback chevron when Material font glyphs fail (avoids keyboard_arrow_right leak) */
+  [data-testid="stExpander"] summary [data-testid="stIconMaterial"] {
+    font-size: 0 !important;
+    width: 0.95rem !important;
+    height: 0.95rem !important;
+  }
+  [data-testid="stExpander"] summary [data-testid="stIconMaterial"]::before {
+    content: "›";
+    font-family: var(--font-ui) !important;
+    font-size: 1.15rem !important;
+    font-weight: 700 !important;
+    line-height: 1 !important;
+    color: #64748B !important;
+    display: inline-block;
+  }
+  [data-testid="stExpander"] details[open] > summary [data-testid="stIconMaterial"]::before {
+    content: "‹";
+    transform: rotate(-90deg);
   }
   .privacy-detail-block {
     margin: 0 0 0.75rem;
