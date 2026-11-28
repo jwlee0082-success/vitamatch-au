@@ -1220,36 +1220,97 @@ st.markdown(
     border: none !important;
     color: #fff !important;
   }
+  /* Shared summary panel — same tone as deal / solution cards. */
+  .vm-panel {
+    background: #FFFFFF;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 14px;
+    padding: 0.95rem 1rem 0.9rem;
+    margin: 0.55rem 0 0.75rem;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+    box-sizing: border-box;
+    width: 100%;
+  }
+  .vm-kicker {
+    margin: 0 0 0.28rem;
+    font-family: var(--font-ui) !important;
+    font-size: 0.66rem;
+    font-weight: 750;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #0F766E;
+    display: block;
+  }
+  .vm-panel-title {
+    margin: 0 0 0.35rem;
+    font-family: var(--font-display) !important;
+    font-size: 1.12rem;
+    font-weight: 750;
+    letter-spacing: -0.025em;
+    line-height: 1.25;
+    color: #0B1220;
+    overflow-wrap: break-word;
+    word-break: keep-all;
+  }
+  .vm-panel-sub {
+    margin: 0;
+    color: #64748B;
+    font-size: 0.84rem;
+    font-weight: 500;
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+  }
+  .vm-chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.45rem;
+    margin: 0.55rem 0 0;
+  }
+  .vm-chip {
+    display: inline-flex;
+    align-items: center;
+    margin: 0;
+    padding: 0.28rem 0.65rem;
+    border-radius: 999px;
+    background: #ECFDF5;
+    color: #065F46;
+    border: 1px solid #A7F3D0;
+    font-size: 0.72rem;
+    font-weight: 650;
+    white-space: nowrap;
+    line-height: 1.2;
+  }
   .guide-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.55rem;
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
     margin: 0.65rem 0 0.85rem;
-  }
-  @media (max-width: 640px) {
-    .guide-grid { grid-template-columns: 1fr; }
   }
   .guide-card {
     background: #FFFFFF;
-    border: 1px solid rgba(15, 23, 42, 0.07);
+    border: 1px solid rgba(15, 23, 42, 0.08);
     border-radius: 14px;
-    padding: 0.75rem 0.85rem;
-    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    padding: 0.85rem 0.9rem;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
   }
   .guide-card h4 {
     margin: 0 0 0.3rem;
     font-family: var(--font-ui) !important;
-    font-size: 0.72rem;
+    font-size: 0.66rem;
     font-weight: 750;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: #0F766E;
   }
   .guide-card p {
     margin: 0;
     color: #334155;
-    font-size: 0.84rem;
-    line-height: 1.35;
+    font-size: 0.86rem;
+    line-height: 1.4;
     font-weight: 500;
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -1262,32 +1323,33 @@ st.markdown(
     grid-template-columns: 112px minmax(0, 1fr);
     gap: 0.85rem;
     align-items: stretch;
-    background: linear-gradient(160deg, #042F2E 0%, #0F766E 42%, #FFFFFF 42%);
-    border: 1px solid rgba(15, 118, 110, 0.18);
-    border-radius: 20px;
-    padding: 0.85rem;
+    background: #FFFFFF;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 18px;
+    padding: 0.85rem 0.9rem;
     margin: 0.55rem 0 0.75rem;
     overflow: hidden;
-    box-shadow: 0 12px 28px rgba(4, 47, 46, 0.12);
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
   }
   .scan-info-media {
-    background: rgba(240, 253, 250, 0.92);
+    background: #F3FAF6;
     border-radius: 14px;
     display: grid;
     place-items: center;
-    padding: 0.45rem;
+    padding: 0.55rem;
     min-height: 112px;
   }
   .scan-info-media img {
     width: 100%;
     height: 100px;
     object-fit: contain;
+    object-position: center;
   }
   .scan-info-body h3 {
-    margin: 0 0 0.35rem;
+    margin: 0 0 0.4rem;
     font-family: var(--font-display) !important;
     font-size: 1.05rem;
-    font-weight: 800;
+    font-weight: 750;
     letter-spacing: -0.025em;
     color: #0B1220;
     line-height: 1.25;
@@ -1295,57 +1357,62 @@ st.markdown(
   .scan-info-pills {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.3rem;
+    gap: 0.35rem 0.4rem;
     margin: 0 0 0.45rem;
   }
   .scan-pill {
     display: inline-flex;
     align-items: center;
-    border-radius: 8px;
-    padding: 0.2rem 0.48rem;
+    border-radius: 7px;
+    padding: 0.18rem 0.5rem;
     font-size: 0.7rem;
     font-weight: 750;
-    background: #F0FDFA;
-    color: #0F766E;
-    border: 1px solid #99F6E4;
+    background: #F1F5F9;
+    color: #0B1220;
+    border: none;
+    white-space: nowrap;
   }
   .scan-info-dose {
-    margin: 0;
+    margin: 0.15rem 0 0;
     font-size: 0.82rem;
     line-height: 1.4;
-    color: #475569;
-    font-weight: 550;
+    color: #64748B;
+    font-weight: 500;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
   }
   @media (max-width: 420px) {
     .scan-info-card {
       grid-template-columns: 1fr;
-      background: linear-gradient(180deg, #0F766E 0%, #0F766E 28%, #FFFFFF 28%);
     }
   }
   .ai-report {
-    background: linear-gradient(160deg, #ECFDF5 0%, #FFFFFF 38%, #EEF2FF 100%);
-    border: 1.5px solid #6EE7B7;
+    background: #FFFFFF;
+    border: 1px solid rgba(15, 23, 42, 0.08);
     border-radius: 18px;
     padding: 0.95rem 1rem 1rem;
     margin: 0.65rem 0 0.85rem;
-    box-shadow: 0 8px 22px rgba(15, 118, 110, 0.07);
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
   }
   .ai-report h3 {
-    margin: 0 0 0.4rem;
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 1.05rem;
-    font-weight: 800;
-    letter-spacing: 0;
-    color: #065F46;
+    margin: 0 0 0.35rem;
+    font-family: var(--font-display) !important;
+    font-size: 1.08rem;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    color: #0B1220;
   }
   .ai-verdict {
-    margin: 0 0 0.65rem;
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 0.95rem;
-    font-weight: 750;
+    margin: 0 0 0.55rem;
+    font-family: var(--font-body) !important;
+    font-size: 0.86rem;
+    font-weight: 500;
     line-height: 1.4;
     letter-spacing: 0;
-    color: #064E3B;
+    color: #64748B;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -1355,66 +1422,67 @@ st.markdown(
   .ai-badge-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
+    gap: 0.4rem 0.45rem;
     margin: 0;
   }
   .ai-badge {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    padding: 0.5rem 0.85rem;
-    border-radius: 12px;
-    font-size: 0.82rem;
-    font-weight: 800;
+    gap: 0.3rem;
+    padding: 0.22rem 0.55rem;
+    border-radius: 7px;
+    font-size: 0.72rem;
+    font-weight: 750;
     letter-spacing: 0;
-    border: 1.5px solid transparent;
-    line-height: 1.25;
+    border: none;
+    line-height: 1.2;
+    white-space: nowrap;
   }
   .ai-badge.value {
-    background: #059669;
+    background: #064E3B;
     color: #ECFDF5;
-    border-color: #047857;
   }
   .ai-badge.absorb-premium,
   .ai-badge.absorb-good {
-    background: #312E81;
-    color: #EEF2FF;
-    border-color: #1E1B4B;
+    background: #F1F5F9;
+    color: #0B1220;
   }
   .ai-badge.absorb-budget,
   .ai-badge.absorb-standard {
-    background: #1D4ED8;
-    color: #EFF6FF;
-    border-color: #1E40AF;
+    background: #F1F5F9;
+    color: #0B1220;
   }
   .ai-badge.customs-safe {
-    background: #0F766E;
-    color: #CCFBF1;
-    border-color: #115E59;
+    background: #ECFDF5;
+    color: #0F766E;
   }
   .ai-badge.customs-caution {
-    background: #B45309;
-    color: #FFFBEB;
-    border-color: #92400E;
+    background: #FFF7ED;
+    color: #9A3412;
   }
   .ai-section {
     margin: 0.75rem 0 0;
-    padding: 0.75rem 0 0;
-    border-top: 1px solid #E5E7EB;
+    padding: 0.9rem 0.95rem 0.95rem;
+    background: #FFFFFF;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 14px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+    box-sizing: border-box;
   }
   .ai-section h4 {
-    margin: 0 0 0.35rem;
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 0.92rem;
-    font-weight: 800;
-    color: #111827;
+    margin: 0 0 0.28rem;
+    font-family: var(--font-display) !important;
+    font-size: 1rem;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    color: #0B1220;
   }
   .ai-section p, .ai-section .ai-muted {
-    margin: 0 0 0.4rem;
+    margin: 0 0 0.45rem;
     color: #64748B;
-    font-size: 0.78rem;
+    font-size: 0.82rem;
     line-height: 1.4;
-    font-weight: 450;
+    font-weight: 500;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -1423,99 +1491,96 @@ st.markdown(
   }
   .smart-save-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.85rem;
+    grid-template-columns: 1fr;
+    gap: 0.7rem;
     margin: 0.35rem 0 0.15rem;
   }
-  @media (max-width: 720px) {
-    .smart-save-grid { grid-template-columns: 1fr; }
-  }
   .smart-save-card {
-    background: #FFF7ED;
-    border: 1.5px solid #FB923C;
-    border-radius: 16px;
-    padding: 0.9rem 0.95rem 0.85rem;
+    background: #FFFFFF;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 14px;
+    padding: 0.85rem 0.9rem 0.8rem;
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: 0.45rem;
     min-height: 100%;
     margin-bottom: 0.35rem;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
   }
   .smart-save-card .smart-save-name {
-    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-family: var(--font-display) !important;
     font-size: 0.95rem;
-    font-weight: 800;
-    color: #9A3412;
+    font-weight: 750;
+    color: #0B1220;
     line-height: 1.35;
   }
   .smart-save-card .save-pill {
     display: inline-flex;
     align-self: flex-start;
-    padding: 0.32rem 0.65rem;
-    border-radius: 999px;
-    background: #EA580C;
-    color: #FFF7ED;
-    font-size: 0.78rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 7px;
+    background: #FFF1F2;
+    color: #E11D48;
+    font-size: 0.72rem;
     font-weight: 800;
-    letter-spacing: 0;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
   }
   .smart-save-prices {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0.45rem 0.7rem;
+    gap: 0.35rem 0.65rem;
   }
   .smart-save-prices .price-was {
-    color: #9CA3AF;
-    font-size: 0.9rem;
+    color: #94A3B8;
+    font-size: 0.8rem;
     text-decoration: line-through;
-    text-decoration-thickness: 2px;
+    white-space: nowrap;
   }
   .smart-save-prices .price-now {
-    color: #9A3412;
-    font-size: 1.15rem;
+    color: #0B1220;
+    font-size: 1.2rem;
     font-weight: 800;
-    letter-spacing: 0;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
   }
   .smart-save-prices .price-tag {
-    font-size: 0.72rem;
+    font-size: 0.68rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: #C2410C;
+    color: #64748B;
   }
   .dose-scan {
     display: grid;
-    gap: 0.55rem;
-    margin-top: 0.35rem;
+    gap: 0.5rem;
+    margin-top: 0.45rem;
   }
   .dose-row {
     display: grid;
-    grid-template-columns: 7.5rem minmax(0, 1fr);
-    gap: 0.55rem;
+    grid-template-columns: 1fr;
+    gap: 0.2rem;
     align-items: start;
-    background: #FFFFFF;
-    border: 1px solid #D1D5DB;
-    border-left: 4px solid #0F766E;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
     border-radius: 12px;
-    padding: 0.55rem 0.7rem;
-  }
-  @media (max-width: 560px) {
-    .dose-row { grid-template-columns: 1fr; gap: 0.25rem; }
+    padding: 0.65rem 0.75rem;
   }
   .dose-row .dose-label {
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 0.78rem;
-    font-weight: 800;
-    letter-spacing: 0.03em;
+    font-family: var(--font-ui) !important;
+    font-size: 0.66rem;
+    font-weight: 750;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: #0F766E;
+    display: block;
   }
   .dose-row.watch .dose-label { color: #B45309; }
-  .dose-row.watch { border-left-color: #F59E0B; background: #FFFBEB; }
+  .dose-row.watch { background: #FFFBEB; border-color: #FDE68A; }
   .dose-row .dose-body {
     margin: 0;
-    color: #1F2937;
+    color: #0B1220;
     font-size: 0.86rem;
     line-height: 1.4;
     font-weight: 500;
@@ -1604,16 +1669,39 @@ st.markdown(
     padding-bottom: 0.35rem !important;
   }
   .share-card-box {
-    background: #FFFFFF;
-    border: 1.5px solid #5EEAD4;
-    border-radius: 14px;
-    padding: 0.9rem 1rem;
-    font-size: 0.94rem; /* answer body */
-    line-height: 1.5;
-    font-weight: 450;
-    color: #134E4A;
-    white-space: pre-wrap;
-    box-shadow: 0 8px 20px rgba(15, 118, 110, 0.06);
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    padding: 0.15rem 0;
+    font-size: 0.86rem;
+    line-height: 1.4;
+    font-weight: 500;
+    color: #0B1220;
+    box-shadow: none;
+    margin-top: 0.45rem;
+  }
+  .share-card-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+    padding: 0.55rem 0.75rem;
+    border-bottom: 1px solid #E2E8F0;
+  }
+  .share-card-row:last-child { border-bottom: 0; }
+  .share-card-row .sk {
+    font-size: 0.66rem;
+    font-weight: 750;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #0F766E;
+  }
+  .share-card-row .sv {
+    color: #0B1220;
+    font-size: 0.86rem;
+    font-weight: 500;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    word-break: keep-all;
   }
   .funnel-strip {
     display: flex;
@@ -1657,35 +1745,48 @@ st.markdown(
   .duty-item:last-child { border-bottom: 0; }
   .pass-card {
     margin: 0.85rem 0 0.35rem;
-    padding: 1.05rem 1.1rem 1.15rem;
-    border-radius: 18px;
-    background: linear-gradient(145deg, #0F766E 0%, #115E59 55%, #1E3A8A 100%);
-    color: #ECFDF5;
-    border: 1px solid #134E4A;
-    box-shadow: 0 14px 32px rgba(15, 118, 110, 0.22);
+    padding: 0.95rem 1rem 0.95rem;
+    border-radius: 14px;
+    background: #FFFFFF;
+    color: #0B1220;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
   }
   .pass-card h4 {
     margin: 0 0 0.35rem;
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 1.08rem;
-    font-weight: 800;
-    letter-spacing: 0;
-    color: #FFFFFF;
+    font-family: var(--font-display) !important;
+    font-size: 1.12rem;
+    font-weight: 750;
+    letter-spacing: -0.025em;
+    color: #0B1220;
+    line-height: 1.25;
   }
   .pass-card p {
     margin: 0 0 0.55rem;
-    font-size: 0.88rem;
-    line-height: 1.5;
-    color: #CCFBF1;
+    font-size: 0.84rem;
+    line-height: 1.4;
+    color: #64748B;
+    font-weight: 500;
   }
   .pass-card ul {
-    margin: 0 0 0.35rem;
-    padding-left: 1.1rem;
-    font-size: 0.86rem;
-    line-height: 1.5;
-    color: #F0FDFA;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.45rem;
   }
-  .pass-card li { margin: 0.15rem 0; }
+  .pass-card li {
+    margin: 0;
+    padding: 0.28rem 0.65rem;
+    border-radius: 999px;
+    background: #ECFDF5;
+    color: #065F46;
+    border: 1px solid #A7F3D0;
+    font-size: 0.72rem;
+    font-weight: 650;
+    line-height: 1.25;
+  }
   .share-actions-hint {
     margin: 0.55rem 0 0.35rem;
     font-size: 0.78rem; /* ~12.5px label */
@@ -2378,7 +2479,13 @@ st.markdown(
     letter-spacing: 0;
   }
   .nutrient-section {
-    margin: 0.85rem 0 0.35rem;
+    margin: 0.75rem 0 0.55rem;
+    padding: 0.9rem 0.95rem 0.85rem;
+    background: #FFFFFF;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 14px;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+    box-sizing: border-box;
   }
   .nutrient-chip {
     display: inline-flex;
@@ -2386,41 +2493,42 @@ st.markdown(
     margin: 0 0 0.45rem;
     padding: 0.28rem 0.65rem;
     border-radius: 999px;
-    background: #111827;
-    color: #F9FAFB;
-    font-family: 'Plus Jakarta Sans', sans-serif;
+    background: #ECFDF5;
+    color: #065F46;
+    border: 1px solid #A7F3D0;
+    font-family: var(--font-ui) !important;
     font-size: 0.72rem;
-    font-weight: 800;
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
+    font-weight: 700;
+    letter-spacing: 0.02em;
   }
   .nutrient-section h3 {
-    margin: 0 0 0.25rem;
-    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-size: 1.02rem;
-    font-weight: 800;
-    letter-spacing: 0;
-    color: #111827;
+    margin: 0 0 0.28rem;
+    font-family: var(--font-display) !important;
+    font-size: 1.05rem;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    color: #0B1220;
+    line-height: 1.25;
   }
   .nutrient-section p {
-    margin: 0 0 0.65rem;
-    color: #6B7280;
+    margin: 0;
+    color: #64748B;
     font-size: 0.84rem;
-    line-height: 1.5;
+    line-height: 1.4;
+    font-weight: 500;
   }
   .nutrient-deal-tag {
     display: inline-flex;
     align-items: center;
-    margin: 0 0 0.4rem;
-    background: #111827;
-    color: #FFFFFF;
-    border-radius: 999px;
-    padding: 0.22rem 0.65rem;
-    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
-    font-size: 0.68rem;
-    font-weight: 700;
+    margin: 0 0 0.45rem;
+    background: #F1F5F9;
+    color: #0B1220;
+    border-radius: 7px;
+    padding: 0.2rem 0.55rem;
+    font-family: var(--font-ui) !important;
+    font-size: 0.7rem;
+    font-weight: 750;
     letter-spacing: 0.02em;
-    text-transform: uppercase;
   }
 
   .deal-card {
@@ -2808,25 +2916,28 @@ st.markdown(
     line-height: 1.55;
   }
   .checkup-hero {
-    background: linear-gradient(145deg, #ECFDF5 0%, #F8FAFC 55%, #FFF7ED 100%);
-    border: 1px solid #D1FAE5;
-    border-radius: 18px;
+    background: #FFFFFF;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 14px;
     padding: 0.95rem 1rem 0.9rem;
-    margin: 0.35rem 0 0.7rem;
+    margin: 0.55rem 0 0.75rem;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
   }
   .checkup-hero h2 {
-    margin: 0 0 0.3rem;
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 1.15rem;
-    font-weight: 800;
-    color: #065F46;
-    letter-spacing: 0;
+    margin: 0 0 0.35rem;
+    font-family: var(--font-display) !important;
+    font-size: 1.12rem;
+    font-weight: 750;
+    color: #0B1220;
+    letter-spacing: -0.025em;
+    line-height: 1.25;
   }
   .checkup-hero p {
     margin: 0;
-    color: #475569;
+    color: #64748B;
     font-size: 0.84rem;
     line-height: 1.4;
+    font-weight: 500;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -2835,53 +2946,46 @@ st.markdown(
   }
   .zero-badge-row {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.4rem;
-    margin: 0.7rem 0 0.15rem;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.45rem;
+    margin: 0.55rem 0 0;
   }
   .zero-badge {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     margin: 0;
-    padding: 6px 14px;
+    padding: 0.28rem 0.65rem;
     border-radius: 999px;
     background: #0F766E;
     color: #ECFDF5;
     font-family: var(--font-ui) !important;
     font-size: 0.72rem;
-    font-weight: 800;
+    font-weight: 750;
     letter-spacing: 0.02em;
     line-height: 1.2;
     white-space: nowrap;
   }
   .zero-badge-note {
     margin: 0;
-    max-width: 36ch;
     color: #64748B;
     font-family: var(--font-body) !important;
-    font-size: 0.76rem;
-    font-weight: 450;
+    font-size: 0.78rem;
+    font-weight: 500;
     line-height: 1.35;
     word-break: keep-all;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
   }
   .checkup-redflag {
     background: #FEF2F2;
-    border: 1.5px solid #F87171;
-    border-left: 4px solid #DC2626;
+    border: 1px solid #FECACA;
     border-radius: 12px;
-    padding: 0.65rem 0.8rem;
-    margin: 0.4rem 0;
+    padding: 0.7rem 0.8rem;
+    margin: 0.45rem 0;
     color: #7F1D1D;
     font-size: 0.82rem;
     font-weight: 650;
-    line-height: 1.35;
+    line-height: 1.4;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -2890,35 +2994,37 @@ st.markdown(
   }
   .checkup-finding {
     background: #FFFFFF;
-    border: 1px solid #E5E7EB;
-    border-left: 4px solid #0F766E;
+    border: 1px solid rgba(15, 23, 42, 0.08);
     border-radius: 12px;
-    padding: 0.6rem 0.75rem;
-    margin: 0.35rem 0;
+    padding: 0.7rem 0.8rem;
+    margin: 0.4rem 0;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.03);
   }
   .checkup-finding .mk {
-    font-size: 0.72rem;
-    font-weight: 800;
-    letter-spacing: 0.04em;
+    font-size: 0.66rem;
+    font-weight: 750;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
     color: #0F766E;
   }
   .checkup-finding .st {
-    display: inline-block;
-    margin-left: 0.35rem;
-    padding: 0.12rem 0.45rem;
-    border-radius: 999px;
+    display: inline-flex;
+    margin-left: 0.4rem;
+    padding: 0.14rem 0.45rem;
+    border-radius: 7px;
     background: #ECFDF5;
     color: #065F46;
     font-size: 0.7rem;
-    font-weight: 800;
+    font-weight: 750;
+    white-space: nowrap;
   }
   .checkup-finding .st.low, .checkup-finding .st.high { background: #FFF7ED; color: #9A3412; }
   .checkup-finding p {
-    margin: 0.25rem 0 0;
+    margin: 0.35rem 0 0;
     color: #475569;
-    font-size: 0.82rem;
-    line-height: 1.35;
+    font-size: 0.84rem;
+    line-height: 1.4;
+    font-weight: 500;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -3354,6 +3460,94 @@ def clip_copy(text: str | None, *, max_chars: int = 96) -> str:
     if " " in cut[24:]:
         cut = cut.rsplit(" ", 1)[0]
     return cut.rstrip(".,;:·-–— ") + "…"
+
+
+def vm_summary_panel(
+    *,
+    kicker: str,
+    title: str,
+    body: str = "",
+    chips: list[str] | None = None,
+    extra_html: str = "",
+    css_class: str = "vm-panel",
+) -> str:
+    """White round summary box matching deal / solution card hierarchy."""
+    chip_html = ""
+    if chips:
+        bits = "".join(
+            f'<span class="vm-chip">{esc(clip_copy(c, max_chars=36))}</span>'
+            for c in chips
+            if (c or "").strip()
+        )
+        if bits:
+            chip_html = f'<div class="vm-chip-row">{bits}</div>'
+    body_html = (
+        f'<p class="vm-panel-sub">{esc(clip_copy(body, max_chars=96))}</p>'
+        if (body or "").strip()
+        else ""
+    )
+    return (
+        f'<div class="{esc(css_class)}">'
+        f'<p class="vm-kicker">{esc(kicker)}</p>'
+        f'<h2 class="vm-panel-title">{esc(title)}</h2>'
+        f"{body_html}"
+        f"{chip_html}"
+        f"{extra_html}"
+        "</div>"
+    )
+
+
+def family_dosage_preview_html(
+    *,
+    brand: str,
+    product_name: str,
+    ingredient: str,
+    dose: str,
+    caution: str,
+    duration: str,
+    benefit: str,
+    lang: str,
+) -> str:
+    """Structured family-dosage preview (share text stays plain for copy/share)."""
+    if lang == LANG_ZH:
+        rows = [
+            ("产品", f"{brand} · {product_name}"),
+            ("成分", ingredient),
+            ("功效", benefit),
+            ("服用", dose),
+            ("一瓶", duration),
+            ("注意", caution),
+        ]
+    elif lang == LANG_KO:
+        rows = [
+            ("제품", f"{brand} · {product_name}"),
+            ("성분", ingredient),
+            ("효능", benefit),
+            ("복용", dose),
+            ("기간", duration),
+            ("주의", caution),
+        ]
+    else:
+        rows = [
+            ("Product", f"{brand} · {product_name}"),
+            ("Ingredient", ingredient),
+            ("Benefit", benefit),
+            ("Dose", dose),
+            ("Bottle", duration),
+            ("Caution", caution),
+        ]
+    blocks: list[str] = []
+    for label, value in rows:
+        val = clip_copy(value, max_chars=88)
+        if not val:
+            continue
+        blocks.append(
+            '<div class="share-card-row">'
+            f'<span class="sk">{esc(label)}</span>'
+            f'<span class="sv">{esc(val)}</span>'
+            "</div>"
+        )
+    return f'<div class="share-card-box">{"".join(blocks)}</div>'
 
 
 def ensure_anon_session_id() -> str:
@@ -5468,8 +5662,9 @@ def render_recommend_step() -> None:
         if selected_names:
             st.markdown(
                 f'<div class="nutrient-section">'
+                f'<p class="vm-kicker">{esc(t("nutrient_tag", lang))}</p>'
                 f"<h3>{esc(t('best_per_nutrient', lang))}</h3>"
-                f"<p>{esc(t('best_per_nutrient_blurb', lang))}</p>"
+                f"<p>{esc(clip_copy(t('best_per_nutrient_blurb', lang), max_chars=88))}</p>"
                 f"</div>",
                 unsafe_allow_html=True,
             )
@@ -5487,8 +5682,9 @@ def render_recommend_step() -> None:
             # No nutrient picks — still surface the top deal before the AI report.
             st.markdown(
                 f'<div class="nutrient-section">'
+                f'<p class="vm-kicker">{esc(t("nutrient_tag", lang))}</p>'
                 f"<h3>{esc(t('best_per_nutrient', lang))}</h3>"
-                f"<p>{esc(t('best_per_nutrient_blurb', lang))}</p>"
+                f"<p>{esc(clip_copy(t('best_per_nutrient_blurb', lang), max_chars=88))}</p>"
                 f"</div>",
                 unsafe_allow_html=True,
             )
@@ -5523,8 +5719,12 @@ def render_recommend_step() -> None:
                 catalog=catalog,
             )
 
+        deals_kicker = (
+            "全部优惠" if lang == LANG_ZH else ("전체 딜" if lang == LANG_KO else "All deals")
+        )
         st.markdown(
             f'<div class="nutrient-section">'
+            f'<p class="vm-kicker">{esc(deals_kicker)}</p>'
             f"<h3>{esc(t('all_deals_title', lang))}</h3>"
             f"</div>",
             unsafe_allow_html=True,
@@ -5816,15 +6016,19 @@ def render_return_gift_pass(
     basket = _duty_free_basket()
     used, _left = duty_free_totals(basket)
     st.session_state.pass_cta_seen = True
+    pass_kicker = (
+        "回国礼物" if lang == LANG_ZH else ("귀국 선물" if lang == LANG_KO else "Return gift")
+    )
     st.markdown(
         f'<div class="pass-card">'
+        f'<p class="vm-kicker">{esc(pass_kicker)}</p>'
         f"<h4>{esc(t('pass_title', lang))}</h4>"
-        f"<p>{esc(t('pass_blurb', lang))}</p>"
+        f"<p>{esc(clip_copy(t('pass_blurb', lang), max_chars=92))}</p>"
         f"<ul>"
-        f"<li>{esc(t('pass_benefit_1', lang))}</li>"
-        f"<li>{esc(t('pass_benefit_2', lang))}</li>"
-        f"<li>{esc(t('pass_benefit_3', lang))}</li>"
-        f"<li>{esc(t('pass_benefit_4', lang))}</li>"
+        f"<li>{esc(clip_copy(t('pass_benefit_1', lang), max_chars=42))}</li>"
+        f"<li>{esc(clip_copy(t('pass_benefit_2', lang), max_chars=42))}</li>"
+        f"<li>{esc(clip_copy(t('pass_benefit_3', lang), max_chars=42))}</li>"
+        f"<li>{esc(clip_copy(t('pass_benefit_4', lang), max_chars=48))}</li>"
         f"</ul></div>",
         unsafe_allow_html=True,
     )
@@ -5861,14 +6065,13 @@ def render_return_gift_pass(
     if include_checkup and not st.session_state.get("_checkup_panel_rendered"):
         st.session_state["_checkup_panel_rendered"] = True
         st.markdown(
-            f'<div class="checkup-hero" style="margin-top:0.85rem;">'
-            f"<h2>{esc(t('pass_checkup_heading', lang))}</h2>"
-            f"<p>{esc(t('checkup_blurb', lang))}</p>"
-            f'<div class="zero-badge-row">'
-            f'<span class="zero-badge">{esc(t("checkup_zero_badge", lang))}</span>'
-            f'<p class="zero-badge-note">{esc(t("checkup_zero_note", lang))}</p>'
-            f"</div>"
-            f"</div>",
+            vm_summary_panel(
+                kicker=t("mode_checkup", lang),
+                title=t("pass_checkup_heading", lang),
+                body=t("checkup_blurb", lang),
+                chips=[t("checkup_zero_badge", lang), t("checkup_zero_note", lang)],
+                css_class="checkup-hero",
+            ),
             unsafe_allow_html=True,
         )
         render_scan_checkup_panel(key_prefix=f"{key_prefix}_sc")
@@ -6107,8 +6310,12 @@ def render_ai_purchase_report(
     )
     absorb_cls = f"absorb-{badges.absorption_code}"
     verdict = clip_copy(build_verdict(badges, lang), max_chars=88)
+    report_kicker = (
+        "购买报告" if lang == LANG_ZH else ("구매 리포트" if lang == LANG_KO else "Purchase report")
+    )
     st.markdown(
         f'<div class="ai-report">'
+        f'<p class="vm-kicker">{esc(report_kicker)}</p>'
         f"<h3>{esc(t('report_title', lang))}</h3>"
         f'<p class="ai-verdict">{esc(verdict)}</p>'
         f'<div class="ai-badge-row">'
@@ -6121,8 +6328,12 @@ def render_ai_purchase_report(
 
     # --- Smart Save ---
     saves = find_smart_saves(baseline, cat, limit=2)
+    smart_kicker = (
+        "更省" if lang == LANG_ZH else ("더 아끼기" if lang == LANG_KO else "Smart save")
+    )
     st.markdown(
         f'<div class="ai-section">'
+        f'<p class="vm-kicker">{esc(smart_kicker)}</p>'
         f"<h4>{esc(t('report_smart_title', lang))}</h4>"
         f'<p class="ai-muted">{esc(clip_copy(t("report_smart_blurb", lang), max_chars=72))}</p>'
         f"</div>",
@@ -6132,8 +6343,7 @@ def render_ai_purchase_report(
         st.caption(t("report_smart_empty", lang))
     else:
         unit_suffix = t("report_smart_per_serve", lang)
-        cols = st.columns(len(saves), gap="medium")
-        for i, (col, save) in enumerate(zip(cols, saves)):
+        for i, save in enumerate(saves):
             pct = (
                 (save.save_per_serve / save.baseline_unit) * 100
                 if save.baseline_unit > 0
@@ -6143,27 +6353,26 @@ def render_ai_purchase_report(
                 save=save.save_per_bottle,
                 pct=pct,
             )
-            with col:
-                st.markdown(
-                    '<article class="smart-save-card">'
-                    f'<div class="smart-save-name">{esc(save.alt.brand)} · '
-                    f"{esc(save.alt.product_name)}</div>"
-                    f'<span class="save-pill">{esc(pill)}</span>'
-                    f'<div class="smart-save-prices">'
-                    f'<span class="price-tag">{esc(t("report_smart_was", lang))}</span>'
-                    f'<span class="price-was">{_aud(save.baseline_unit)}{esc(unit_suffix)}</span>'
-                    f'<span class="price-tag">{esc(t("report_smart_now", lang))}</span>'
-                    f'<span class="price-now">{_aud(save.alt_unit)}{esc(unit_suffix)}</span>'
-                    f"</div></article>",
-                    unsafe_allow_html=True,
-                )
-                render_tracked_deal_button(
-                    save.alt,
-                    flow_type="smart_save",
-                    key=f"{key_prefix}_smart_{i}_{save.alt.product_id}",
-                    label=t("report_smart_cta", lang),
-                    button_type="secondary",
-                )
+            st.markdown(
+                '<article class="smart-save-card">'
+                f'<div class="smart-save-name">{esc(save.alt.brand)} · '
+                f"{esc(save.alt.product_name)}</div>"
+                f'<span class="save-pill">{esc(pill)}</span>'
+                f'<div class="smart-save-prices">'
+                f'<span class="price-tag">{esc(t("report_smart_was", lang))}</span>'
+                f'<span class="price-was">{_aud(save.baseline_unit)}{esc(unit_suffix)}</span>'
+                f'<span class="price-tag">{esc(t("report_smart_now", lang))}</span>'
+                f'<span class="price-now">{_aud(save.alt_unit)}{esc(unit_suffix)}</span>'
+                f"</div></article>",
+                unsafe_allow_html=True,
+            )
+            render_tracked_deal_button(
+                save.alt,
+                flow_type="smart_save",
+                key=f"{key_prefix}_smart_{i}_{save.alt.product_id}",
+                label=t("report_smart_cta", lang),
+                button_type="secondary",
+            )
 
     # --- Dose + cautions (compact 1–2 line rows) ---
     dose_body = clip_copy((guide or {}).get("dose") or "", max_chars=90)
@@ -6194,8 +6403,12 @@ def render_ai_purchase_report(
         f'<span class="dose-label">{esc(t("report_caution_title", lang))}</span>'
         f'<p class="dose-body">{esc(caution)}</p></div>'
     )
+    dose_kicker = (
+        "服用要点" if lang == LANG_ZH else ("복용 요약" if lang == LANG_KO else "Dosage")
+    )
     st.markdown(
         f'<div class="ai-section">'
+        f'<p class="vm-kicker">{esc(dose_kicker)}</p>'
         f"<h4>{esc(t('report_dose_title', lang))}</h4>"
         f'<div class="dose-scan">{"".join(dose_rows)}</div>'
         f"</div>",
@@ -6272,10 +6485,25 @@ def render_ai_purchase_report(
             lang=lang,
             channel="view",
         )
+    preview = family_dosage_preview_html(
+        brand=baseline.brand,
+        product_name=baseline.product_name,
+        ingredient=baseline.main_ingredient or "",
+        dose=dose_body or caution,
+        caution=caution,
+        duration=duration_body or "",
+        benefit=who_body,
+        lang=lang,
+    )
+    family_kicker = (
+        "家人服用卡" if lang == LANG_ZH else ("복약 안내" if lang == LANG_KO else "Family dose")
+    )
     st.markdown(
         f'<div class="ai-section">'
+        f'<p class="vm-kicker">{esc(family_kicker)}</p>'
         f"<h4>{esc(t('report_share_title', lang))}</h4>"
-        f'<div class="share-card-box">{esc(share)}</div>'
+        f'<p class="ai-muted">{esc(clip_copy(t("report_share_blurb", lang), max_chars=88))}</p>'
+        f"{preview}"
         f'<p class="share-actions-hint">{esc(t("share_actions_label", lang))}</p>'
         f"</div>",
         unsafe_allow_html=True,
@@ -6350,8 +6578,9 @@ def render_checkup_nutrient_deals(selected_names: list[str], *, key_prefix: str 
 
     st.markdown(
         f'<div class="nutrient-section">'
+        f'<p class="vm-kicker">{esc(t("nutrient_tag", lang))}</p>'
         f"<h3>{esc(t('best_per_nutrient', lang))}</h3>"
-        f"<p>{esc(t('best_per_nutrient_blurb', lang))}</p>"
+        f"<p>{esc(clip_copy(t('best_per_nutrient_blurb', lang), max_chars=88))}</p>"
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -6426,12 +6655,13 @@ def checkup_is_unlocked() -> bool:
 def render_checkup_unlock_gate(lang: str) -> None:
     """A$7.99 unlock card when real uploads are locked — samples stay free."""
     st.markdown(
-        f'<div class="pass-card">'
-        f"<h4>{esc(t('checkup_unlock_title', lang))}</h4>"
-        f"<p>{esc(t('checkup_unlock_blurb', lang))}</p>"
-        f"<p style='margin:0.35rem 0 0;opacity:0.9;font-size:0.88rem;'>"
-        f"{esc(t('checkup_unlock_hint', lang))}</p>"
-        f"</div>",
+        vm_summary_panel(
+            kicker=t("mode_checkup", lang),
+            title=t("checkup_unlock_title", lang),
+            body=t("checkup_unlock_blurb", lang),
+            chips=[clip_copy(t("checkup_unlock_hint", lang), max_chars=48)],
+            css_class="pass-card",
+        ),
         unsafe_allow_html=True,
     )
     if st.button(
@@ -6503,8 +6733,17 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
     )
 
     # --- Free samples (API cost $0, no Unlock) — always 2 previews ---
-    st.markdown(f"#### {t('checkup_samples_free', lang)}")
-    st.caption(t("checkup_samples", lang))
+    sample_kicker = (
+        "免费样例" if lang == LANG_ZH else ("무료 샘플" if lang == LANG_KO else "Free samples")
+    )
+    st.markdown(
+        vm_summary_panel(
+            kicker=sample_kicker,
+            title=t("checkup_samples_free", lang),
+            body=t("checkup_samples", lang),
+        ),
+        unsafe_allow_html=True,
+    )
     s1, s2 = st.columns(2)
     for col, sample in zip((s1, s2), SAMPLE_CHECKUPS[:2]):
         with col:
@@ -6648,9 +6887,16 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                 unsafe_allow_html=True,
             )
 
-    st.markdown(f"### {esc(result.title(lang))}", unsafe_allow_html=True)
-    st.caption(f"{t('checkup_status_label', lang)} · {t('checkup_zero_badge', lang)}")
-    st.markdown(f"#### {t('checkup_findings', lang)}")
+    st.markdown(
+        vm_summary_panel(
+            kicker=t("checkup_status_label", lang),
+            title=result.title(lang),
+            body=f"{t('checkup_zero_badge', lang)} · {t('checkup_zero_note', lang)}",
+            chips=[t("checkup_findings", lang)],
+            css_class="checkup-hero",
+        ),
+        unsafe_allow_html=True,
+    )
     for finding in result.findings:
         blurb = clip_copy(finding.blurb(lang), max_chars=86)
         st.markdown(
@@ -6665,7 +6911,18 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
     options = list(result.suggested_nutrients) or [
         f.nutrient for f in result.findings if f.nutrient
     ]
-    st.markdown(f"#### {t('checkup_pick_nutrients', lang)}")
+    pick_kicker = (
+        "营养匹配" if lang == LANG_ZH else ("성분 매칭" if lang == LANG_KO else "Nutrient match")
+    )
+    st.markdown(
+        vm_summary_panel(
+            kicker=pick_kicker,
+            title=t("checkup_pick_nutrients", lang),
+            body=t("checkup_show_deals", lang),
+            css_class="vm-panel",
+        ),
+        unsafe_allow_html=True,
+    )
     default_sel = [
         n
         for n in (st.session_state.get("checkup_selected_nutrients") or options)
@@ -6737,6 +6994,9 @@ def render_scan_result(scan) -> None:
         max_chars=88,
     )
     caution_line = clip_copy(caution_text(scan.main_ingredient, lang), max_chars=88)
+    scan_kicker = (
+        "瓶身识别" if lang == LANG_ZH else ("라벨 스캔" if lang == LANG_KO else "Bottle scan")
+    )
     st.markdown(
         (
             '<div class="scan-info-card">'
@@ -6744,6 +7004,7 @@ def render_scan_result(scan) -> None:
             f'<img src="{img_src_attr(bottle)}" alt="{esc(scan.product_name)}" />'
             "</div>"
             '<div class="scan-info-body">'
+            f'<p class="vm-kicker">{esc(scan_kicker)}</p>'
             f"<h3>{esc(scan.brand)} · {esc(scan.product_name)}</h3>"
             '<div class="scan-info-pills">'
             f'<span class="scan-pill">{esc(scan.main_ingredient)}</span>'
