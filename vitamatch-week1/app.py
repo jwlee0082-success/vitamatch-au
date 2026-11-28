@@ -232,82 +232,123 @@ ICON_OTHER = _line_icon('<path d="M12 6.5v11M6.5 12h11"/>')
 
 
 def nutrient_badge_html(name: str) -> str:
-    """Compact SVG badge that hints at the nutrient family (line-icon style)."""
+    """Pictorial SVG badge (no letter glyphs) that evokes the nutrient."""
     key = re.sub(r"[^a-z0-9]+", " ", (name or "").lower()).strip()
+    # viewBox 40×40 — clearer citrus / sun / joint pictograms on mobile.
     if "b12" in key:
-        tone, mark, glyph = "b12", '<polyline points="4 14 8 14 10.5 8 13.5 16 16 11 20 11"/>', "B12"
+        tone, mark = "b12", (
+            '<path d="M8 22h24"/>'
+            '<path d="M12 22V14l4-6 4 10 4-7 4 3"/>'
+            '<circle cx="20" cy="8" r="2.2"/>'
+        )
     elif "vitamin c" in key:
-        tone, mark, glyph = "c", '<circle cx="12" cy="12" r="6.5"/><path d="M14.2 9.2a3.6 3.6 0 1 0 0 5.6"/>', "C"
+        tone, mark = "c", (
+            '<circle cx="20" cy="22" r="11"/>'
+            '<path d="M20 11v22"/>'
+            '<path d="M11 16.5c3 1.6 5 2.4 9 2.4s6-.8 9-2.4"/>'
+            '<path d="M11 27.5c3-1.6 5-2.4 9-2.4s6 .8 9 2.4"/>'
+            '<path d="M20 7.5c-1.2-2.4.2-4.8 2.8-5.2 1.4 2.2.6 4.4-1.2 5.6"/>'
+        )
     elif "vitamin d" in key:
-        tone, mark, glyph = "d", (
-            '<circle cx="12" cy="12" r="3.2"/>'
-            '<path d="M12 4.2v1.6M12 18.2v1.6M4.2 12h1.6M18.2 12h1.6'
-            'M6.4 6.4l1.1 1.1M16.5 16.5l1.1 1.1M6.4 17.6l1.1-1.1M16.5 7.5l1.1-1.1"/>'
-        ), "D"
+        tone, mark = "d", (
+            '<circle cx="20" cy="20" r="7"/>'
+            '<path d="M20 5v3.2M20 31.8V35M5 20h3.2M31.8 20H35'
+            'M9.4 9.4l2.3 2.3M28.3 28.3l2.3 2.3M9.4 30.6l2.3-2.3M28.3 11.7l2.3-2.3"/>'
+        )
     elif "vitamin a" in key:
-        tone, mark, glyph = "a", (
-            '<circle cx="12" cy="12" r="3"/>'
-            '<path d="M3.8 12s3.2-5.2 8.2-5.2S20.2 12 20.2 12s-3.2 5.2-8.2 5.2S3.8 12 3.8 12z"/>'
-        ), "A"
+        tone, mark = "a", (
+            '<path d="M6 20s5.5-9 14-9 14 9 14 9-5.5 9-14 9S6 20 6 20z"/>'
+            '<circle cx="20" cy="20" r="4.2"/>'
+        )
     elif "zinc" in key:
-        tone, mark, glyph = "zn", '<path d="M7.5 5.5h9l-9 13h9"/>', "Zn"
+        tone, mark = "zn", (
+            '<path d="M20 6l10 6v12l-10 6-10-6V12z"/>'
+            '<path d="M20 14l5 3v6l-5 3-5-3v-6z"/>'
+        )
     elif "calcium" in key:
-        tone, mark, glyph = "ca", '<path d="M8 19V9.5a4 4 0 0 1 8 0V19M6.5 19h11"/>', "Ca"
+        tone, mark = "ca", (
+            '<path d="M13 32V16.5a7 7 0 0 1 14 0V32"/>'
+            '<path d="M10.5 32h19"/>'
+            '<path d="M16 20.5h8M16 25h8"/>'
+        )
     elif "magnesium" in key:
-        tone, mark, glyph = "mg", '<path d="M4.5 14.5c2.2-4 4.4-6 7.5-6s5.3 2 7.5 6"/>', "Mg"
+        tone, mark = "mg", (
+            '<path d="M8 24c3.5-7 7-10.5 12-10.5S28.5 17 32 24"/>'
+            '<path d="M10 28c2.8-4.5 5.5-6.5 10-6.5s7.2 2 10 6.5"/>'
+            '<circle cx="20" cy="12" r="2"/>'
+        )
     elif "glucosamine" in key:
-        tone, mark, glyph = "glu", (
-            '<circle cx="8.2" cy="12" r="3"/><circle cx="15.8" cy="12" r="3"/>'
-            '<path d="M11.1 12h1.8"/>'
-        ), "Gl"
+        tone, mark = "glu", (
+            '<circle cx="13" cy="20" r="6"/>'
+            '<circle cx="27" cy="20" r="6"/>'
+            '<path d="M19 20h2"/>'
+            '<path d="M13 14v-3M27 14v-3M13 26v3M27 26v3"/>'
+        )
     elif "iron" in key:
-        tone, mark, glyph = "fe", '<path d="M12 4.5v9.2"/><circle cx="12" cy="17.2" r="2.3"/>', "Fe"
+        tone, mark = "fe", (
+            '<path d="M20 7c4.5 5.2 8 9.4 8 14a8 8 0 1 1-16 0c0-4.6 3.5-8.8 8-14z"/>'
+            '<path d="M20 18v6M17.5 21.5H22.5"/>'
+        )
     elif "coq10" in key or "co q10" in key:
-        tone, mark, glyph = "q10", (
-            '<path d="M12 3.5l6.2 3.5v7.5L12 18 5.8 14.5V7z"/>'
-            '<circle cx="12" cy="11.5" r="2"/>'
-        ), "Q10"
+        tone, mark = "q10", (
+            '<path d="M20 6l11 6.5v13L20 32 9 25.5v-13z"/>'
+            '<circle cx="20" cy="19.5" r="4.5"/>'
+            '<circle cx="20" cy="19.5" r="1.6"/>'
+        )
     elif "omega" in key or "fish" in key:
-        tone, mark, glyph = "o3", (
-            '<path d="M4 12c3.5-4.5 7-4.5 10.5 0S21.5 16.5 20 12c-1.5-4.5-5-4.5-8.5 0"/>'
-        ), "O3"
+        tone, mark = "o3", (
+            '<path d="M7 20c5-8 11-8 17 0 3.5 4.5 7 5.5 9 4-2.2-1-4.2-4-5.2-7'
+            ' 1 3 3 6 5.2 7-2 1.2-5.5.2-9-4-6-8-12-8-17 0z"/>'
+            '<circle cx="14.5" cy="17.5" r="1.3"/>'
+        )
     elif "probiotic" in key:
-        tone, mark, glyph = "pb", (
-            '<circle cx="9" cy="10" r="2.2"/><circle cx="15" cy="10" r="2.2"/>'
-            '<circle cx="12" cy="15.2" r="2.2"/>'
-        ), "Pb"
+        tone, mark = "pb", (
+            '<circle cx="14" cy="15" r="4"/>'
+            '<circle cx="26" cy="15" r="4"/>'
+            '<circle cx="20" cy="26" r="4"/>'
+            '<path d="M17.2 17.2l2.8 4.2 2.8-4.2"/>'
+        )
     elif "collagen" in key:
-        tone, mark, glyph = "col", '<path d="M7 17c2-6 3.5-9 5-9s3 3 5 9M9.5 12.5h5"/>', "Co"
+        tone, mark = "col", (
+            '<path d="M12 30c3.5-10 6-16 8-16s4.5 6 8 16"/>'
+            '<path d="M14 22h12"/>'
+            '<path d="M15.5 26h9"/>'
+        )
     elif "lutein" in key:
-        tone, mark, glyph = "lu", (
-            '<circle cx="12" cy="12" r="3"/>'
-            '<path d="M3.8 12s3.2-5.2 8.2-5.2S20.2 12 20.2 12s-3.2 5.2-8.2 5.2S3.8 12 3.8 12z"/>'
-        ), "Lu"
+        tone, mark = "lu", (
+            '<path d="M6 20s5.5-9 14-9 14 9 14 9-5.5 9-14 9S6 20 6 20z"/>'
+            '<circle cx="20" cy="20" r="4"/>'
+            '<path d="M20 12.5v-3M20 30.5v-3"/>'
+        )
     elif "milk thistle" in key:
-        tone, mark, glyph = "mt", (
-            '<path d="M12 19V9"/>'
-            '<path d="M12 9c-3-1.5-5-4-5-6 3 .5 5 2.5 5 6 0-3.5 2-5.5 5-6 0 2-2 4.5-5 6z"/>'
-        ), "Mt"
+        tone, mark = "mt", (
+            '<path d="M20 33V16"/>'
+            '<path d="M20 16c-5-2.5-8.5-7-8.5-11 5 .8 8.5 4.2 8.5 11'
+            ' 0-6.8 3.5-10.2 8.5-11 0 4-3.5 8.5-8.5 11z"/>'
+            '<path d="M14 22c2-.8 4-.8 6 0M20 22c2-.8 4-.8 6 0"/>'
+        )
     elif "mussel" in key or "green lipped" in key:
-        tone, mark, glyph = "glm", (
-            '<path d="M5.5 13.5c0-4 2.9-7.5 6.5-7.5s6.5 3.5 6.5 7.5c0 2.2-6.5 5.5-6.5 5.5S5.5 15.7 5.5 13.5z"/>'
-        ), "JM"
+        tone, mark = "glm", (
+            '<path d="M9 22c0-7 4.8-13 11-13s11 6 11 13c0 4-11 9.5-11 9.5S9 26 9 22z"/>'
+            '<path d="M14 21.5c2.5 1.2 5 1.8 6 1.8s3.5-.6 6-1.8"/>'
+        )
     elif "b-complex" in key or "multivitamin" in key or "b complex" in key:
-        tone, mark, glyph = "bc", (
-            '<rect x="5.5" y="6.5" width="13" height="11" rx="2.5"/>'
-            '<path d="M9 10.5h6M9 13.5h4"/>'
-        ), "B+"
+        tone, mark = "bc", (
+            '<rect x="9" y="10" width="22" height="20" rx="5"/>'
+            '<path d="M14 17h12M14 23h8"/>'
+            '<circle cx="20" cy="7" r="2"/>'
+        )
     else:
-        tone, mark, glyph = "gen", '<circle cx="12" cy="12" r="6.5"/><path d="M12 8.5v7M8.5 12h7"/>', "N"
+        tone, mark = "gen", (
+            '<circle cx="20" cy="20" r="11"/>'
+            '<path d="M20 13v14M13 20h14"/>'
+        )
     svg = (
-        '<svg class="sol-badge-svg" viewBox="0 0 24 24" width="22" height="22" '
-        'fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" '
+        '<svg class="sol-badge-svg" viewBox="0 0 40 40" width="28" height="28" '
+        'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" '
         f'stroke-linejoin="round" aria-hidden="true">{mark}</svg>'
     )
-    return (
-        f"<span class='sol-badge sol-badge-{tone}' title='{esc(name)}'>"
-        f"{svg}<span class='sol-badge-glyph'>{esc(glyph)}</span></span>"
-    )
+    return f"<span class='sol-badge sol-badge-{tone}' title='{esc(name)}'>{svg}</span>"
 
 
 # Step 1: five representative symptoms only (+ Other handled separately).
@@ -2162,6 +2203,42 @@ st.markdown(
     font-weight: 500;
     line-height: 1.4;
   }
+  .sol-msg-box {
+    background: #FFFFFF;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 16px;
+    padding: 0.95rem 1rem 0.9rem;
+    margin: 0.1rem 0 0.75rem;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+    box-sizing: border-box;
+  }
+  .sol-msg-kicker {
+    margin: 0 0 0.28rem;
+    font-size: 0.66rem;
+    font-weight: 750;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #0F766E;
+  }
+  .sol-msg-title {
+    margin: 0 0 0.35rem !important;
+    font-family: var(--font-display) !important;
+    font-size: clamp(1.05rem, 3.4vw, 1.22rem) !important;
+    font-weight: 750 !important;
+    letter-spacing: -0.025em !important;
+    line-height: 1.25 !important;
+    color: #0B1220 !important;
+  }
+  .sol-msg-body {
+    margin: 0 0 0.55rem;
+    color: #64748B;
+    font-size: 0.84rem;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+  .sol-msg-box .selected-bar {
+    margin: 0;
+  }
   .sol-selected-label {
     margin: 0 0 0.35rem;
     font-size: 0.68rem;
@@ -2193,26 +2270,16 @@ st.markdown(
   .sol-badge {
     flex: 0 0 auto;
     display: inline-flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.12rem;
-    width: 3rem;
-    height: 3rem;
-    border-radius: 12px;
+    width: 3.15rem;
+    height: 3.15rem;
+    border-radius: 14px;
     background: #F0FDFA;
     color: #0F766E;
     border: 1px solid #99F6E4;
   }
-  .sol-badge-svg { display: block; width: 1.15rem; height: 1.15rem; }
-  .sol-badge-glyph {
-    font-family: var(--font-ui) !important;
-    font-size: 0.52rem;
-    font-weight: 800;
-    letter-spacing: 0.02em;
-    line-height: 1;
-    color: inherit;
-  }
+  .sol-badge-svg { display: block; width: 1.55rem; height: 1.55rem; }
   .sol-badge-c { background: #FFF7ED; color: #C2410C; border-color: #FED7AA; }
   .sol-badge-d { background: #FFFBEB; color: #B45309; border-color: #FDE68A; }
   .sol-badge-zn, .sol-badge-fe, .sol-badge-ca, .sol-badge-mg {
@@ -2221,6 +2288,7 @@ st.markdown(
   .sol-badge-glu, .sol-badge-glm { background: #F5F3FF; color: #6D28D9; border-color: #DDD6FE; }
   .sol-badge-b12, .sol-badge-bc, .sol-badge-q10 { background: #ECFDF5; color: #047857; border-color: #A7F3D0; }
   .sol-badge-o3, .sol-badge-a, .sol-badge-lu { background: #F0F9FF; color: #0369A1; border-color: #BAE6FD; }
+  .sol-badge-pb, .sol-badge-mt, .sol-badge-col { background: #ECFDF5; color: #0F766E; border-color: #99F6E4; }
   .sol-head-text { min-width: 0; flex: 1 1 auto; }
   .solution-card .sol-kicker {
     font-size: 0.64rem;
@@ -3065,10 +3133,14 @@ st.markdown(
       font-size: clamp(1.45rem, 7vw, 1.85rem) !important;
       line-height: 1.12 !important;
     }
+    .sol-msg-box { padding: 0.85rem 0.85rem 0.8rem; border-radius: 14px; }
+    .sol-msg-title { font-size: 1.05rem !important; }
+    .sol-msg-body { font-size: 0.8rem !important; }
     .solution-card .sol-impact { font-size: 0.82rem !important; }
     .solution-card .sol-action { font-size: 0.74rem !important; }
     .solution-card h3 { font-size: 0.95rem !important; line-height: 1.25 !important; }
-    .sol-badge { width: 2.75rem; height: 2.75rem; border-radius: 11px; }
+    .sol-badge { width: 2.9rem; height: 2.9rem; border-radius: 12px; }
+    .sol-badge-svg { width: 1.45rem !important; height: 1.45rem !important; }
     .guide-card p,
     .share-card-box,
     .chat-bubble p {
@@ -4396,26 +4468,36 @@ def render_symptom_step() -> None:
 
 def render_solution_step() -> None:
     lang = current_lang()
-    st.markdown(
-        f'<p class="sol-intro">{esc(t("step2_intro", lang))}</p>',
-        unsafe_allow_html=True,
-    )
-
     selected_ids = list(st.session_state.selected_symptoms)
     other_text = st.session_state.other_text
     nutrients = [
         localize_nutrient(n, lang) for n in gather_nutrients(selected_ids, other_text)
     ]
-
     labels = selection_labels(selected_ids, other_text, lang=lang)
-    if labels:
-        # Explicit separator spaces keep chips from gluing if flex gap is dropped.
-        chips = " ".join(f'<span class="sel-chip">{esc(x)}</span>' for x in labels)
-        st.markdown(
-            f'<p class="sol-selected-label">{esc(t("sol_selected_label", lang))}</p>'
-            f'<div class="selected-bar">{chips}</div>',
-            unsafe_allow_html=True,
-        )
+    chips = " ".join(f'<span class="sel-chip">{esc(x)}</span>' for x in labels)
+    if nutrients:
+        msg_title = t("sol_msg_title", lang).format(n=len(nutrients))
+        msg_body = t("step2_intro", lang)
+    else:
+        msg_title = t("sol_msg_kicker", lang)
+        msg_body = t("sol_msg_empty", lang)
+    chips_block = (
+        f'<p class="sol-selected-label">{esc(t("sol_selected_label", lang))}</p>'
+        f'<div class="selected-bar">{chips}</div>'
+        if chips
+        else ""
+    )
+    st.markdown(
+        (
+            '<div class="sol-msg-box">'
+            f'<p class="sol-msg-kicker">{esc(t("sol_msg_kicker", lang))}</p>'
+            f'<h2 class="sol-msg-title">{esc(msg_title)}</h2>'
+            f'<p class="sol-msg-body">{esc(msg_body)}</p>'
+            f"{chips_block}"
+            "</div>"
+        ),
+        unsafe_allow_html=True,
+    )
 
     if not nutrients:
         st.markdown(
@@ -4449,13 +4531,12 @@ def render_solution_step() -> None:
                         ),
                         unsafe_allow_html=True,
                     )
-            # Lone last card: fill empty column so grid stays balanced.
             if len(chunk) == 1:
                 with cols[1]:
                     st.markdown('<div aria-hidden="true"></div>', unsafe_allow_html=True)
 
         st.markdown(
-            f'<p class="sol-intro" style="margin-top:0.65rem;">{esc(t("sol_action_hint", lang))}</p>',
+            f'<p class="sol-intro" style="margin-top:0.55rem;">{esc(t("sol_action_hint", lang))}</p>',
             unsafe_allow_html=True,
         )
         st.session_state.selected_nutrients = [n["name"] for n in nutrients]

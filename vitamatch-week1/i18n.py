@@ -251,6 +251,17 @@ UI: dict[str, dict[str, str]] = {
  },
  'nutrient_kicker': {'zh': '营养素', 'en': 'Nutrient', 'ko': '영양소'},
  'sol_selected_label': {'zh': '已选症状', 'en': 'Selected concerns', 'ko': '선택한 증상'},
+ 'sol_msg_kicker': {'zh': '营养方案', 'en': 'Nutrient plan', 'ko': '영양 플랜'},
+ 'sol_msg_title': {
+     'zh': '为你匹配了 {n} 种优先营养素',
+     'en': '{n} priority nutrients for you',
+     'ko': '우선 영양소 {n}가지를 정리했습니다',
+ },
+ 'sol_msg_empty': {
+     'zh': '请返回选择症状，以便生成营养建议。',
+     'en': 'Go back and select concerns to build your nutrient plan.',
+     'ko': '증상으로 돌아가 선택하면 영양 플랜을 만들 수 있습니다.',
+ },
  'sol_action_hint': {'zh': '下一步可查看最低价', 'en': 'Next: compare lowest AU prices', 'ko': '다음: 호주 최저가 비교'},
  'back': {'zh': '← 返回', 'en': '← Back', 'ko': '← 뒤로'},
  'show_deals': {'zh': '查看最低价', 'en': 'Show lowest deals', 'ko': '최저가 보기'},
