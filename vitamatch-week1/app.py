@@ -872,12 +872,68 @@ st.markdown(
     text-rendering: optimizeLegibility;
   }
   h1, h2, h3, h4, .ai-report h3, .ai-section h4, .checkup-hero h2,
-  .pass-card h4, .nutrient-section h3, .location-panel h3 {
+  .pass-card h4, .nutrient-section h3, .location-panel h3,
+  .vm-panel-title, .ai-section h4, .smart-save-name, .finding-body,
+  .checkup-finding .mk, .ai-info-text, .vip-step-title, .vip-step-sub {
     font-family: var(--font-display) !important;
     letter-spacing: 0;
-    line-height: 1.3;
+    line-height: 1.45;
+    min-width: 0;
     overflow-wrap: anywhere;
-    word-break: keep-all;
+    word-break: break-word;
+    white-space: normal;
+    overflow: visible;
+  }
+  /* Responsive type scale for 360–430px phones and font zoom */
+  .nutrient-section h3,
+  .nutrient-section.best-per h3,
+  .ai-report h3,
+  .ai-section h4,
+  .location-panel h3,
+  .pass-card h4,
+  .vm-panel-title:not(.checkup-hero .vm-panel-title) {
+    font-size: clamp(18px, 5vw, 22px) !important;
+    font-weight: 800 !important;
+    line-height: 1.45 !important;
+  }
+  .checkup-hero h2,
+  .checkup-hero .vm-panel-title,
+  .ai-info-row .ai-info-text,
+  .checkup-finding .mk {
+    font-size: clamp(14px, 3.8vw, 16px) !important;
+    font-weight: 700 !important;
+    line-height: 1.45 !important;
+  }
+  .nutrient-section p,
+  .vm-panel-sub,
+  .checkup-hero .vm-panel-sub,
+  .checkup-finding .finding-body,
+  .location-panel p,
+  .pass-card p,
+  .tip-highlight,
+  .vip-compare-row,
+  .medical-disclaimer {
+    font-size: clamp(13px, 3.5vw, 14px) !important;
+    line-height: 1.45 !important;
+  }
+  .vm-panel,
+  .ai-report,
+  .ai-section,
+  .checkup-hero,
+  .checkup-finding,
+  .smart-save-card,
+  .sample-panel,
+  .pass-card,
+  .unlock-card,
+  .location-panel,
+  .nutrient-section,
+  .deal-card,
+  .solution-card,
+  .vip-stack,
+  .medical-disclaimer {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
   }
   /* Brand wordmark must never wrap or break into a vertical column. */
   .vm-name {
@@ -1476,15 +1532,19 @@ st.markdown(
     }
   }
   .ai-report {
-    margin: 0.65rem 0 0.85rem;
+    margin: 0.65rem 0 16px !important;
   }
   .ai-report h3 {
     margin: 0 0 0.55rem;
     font-family: var(--font-display) !important;
-    font-size: 1.08rem;
+    font-size: clamp(18px, 5vw, 22px) !important;
     font-weight: 750;
     letter-spacing: -0.02em;
     color: #0B1220;
+    line-height: 1.45 !important;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
   .ai-verdict { display: none !important; }
   .ai-info-stack {
@@ -1495,14 +1555,16 @@ st.markdown(
   }
   .ai-info-row {
     display: grid;
-    grid-template-columns: 22px 84px 1fr;
-    align-items: center;
+    grid-template-columns: 22px minmax(70px, 86px) minmax(0, 1fr);
+    align-items: start;
     gap: 8px;
     margin: 0;
     padding: 10px 12px;
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 12px;
+    min-width: 0;
+    box-sizing: border-box;
   }
   .ai-info-row .ai-check {
     display: inline-flex;
@@ -1531,9 +1593,9 @@ st.markdown(
     min-width: 0;
     margin: 0;
     color: #334155;
-    font-size: 0.82rem;
+    font-size: clamp(14px, 3.8vw, 16px) !important;
     font-weight: 600;
-    line-height: 1.35;
+    line-height: 1.45 !important;
     white-space: normal !important;
     overflow: visible !important;
     text-overflow: clip !important;
@@ -1622,14 +1684,19 @@ st.markdown(
     flex-direction: column;
     gap: 0.55rem;
     min-height: 100%;
-    margin-bottom: 0.45rem;
+    margin-bottom: 14px !important;
+    min-width: 0;
   }
   .smart-save-card .smart-save-name {
     font-family: var(--font-display) !important;
-    font-size: 0.98rem;
+    font-size: clamp(14px, 3.8vw, 16px) !important;
     font-weight: 750;
     color: #0B1220;
-    line-height: 1.35;
+    line-height: 1.45 !important;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    white-space: normal;
   }
   .smart-save-card .save-pill {
     display: inline-flex;
@@ -1924,9 +1991,10 @@ st.markdown(
   .vip-stack {
     display: flex !important;
     flex-direction: column !important;
-    gap: 12px !important;
-    margin: 0.85rem 0 0.5rem !important;
+    gap: 14px !important;
+    margin: 0.85rem 0 16px !important;
     width: 100%;
+    min-width: 0;
     box-sizing: border-box;
   }
   div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .vip-stack),
@@ -1971,9 +2039,12 @@ st.markdown(
   .unlock-card .vip-header .vm-panel-title {
     margin: 0 0 0.2rem;
     color: #f0fdfa !important;
-    font-size: 1.15rem !important;
+    font-size: clamp(18px, 5vw, 22px) !important;
     font-weight: 750 !important;
-    line-height: 1.25 !important;
+    line-height: 1.45 !important;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
   .unlock-card .vip-price {
     margin: 0.35rem 0 0;
@@ -1999,6 +2070,8 @@ st.markdown(
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
     margin: 0 0 12px;
+    min-width: 0;
+    width: 100%;
   }
   .vip-step {
     display: flex;
@@ -2006,11 +2079,13 @@ st.markdown(
     align-items: flex-start;
     gap: 0.25rem;
     min-width: 0;
+    max-width: 100%;
     padding: 10px 10px 11px;
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 12px;
     box-sizing: border-box;
+    overflow: hidden;
   }
   .vip-step .vip-ico {
     display: inline-flex;
@@ -2028,19 +2103,27 @@ st.markdown(
   .vip-step .vip-step-title {
     margin: 0;
     color: #0f172a;
-    font-size: 0.72rem;
+    font-size: 12px;
     font-weight: 750;
-    line-height: 1.2;
+    line-height: 1.25;
     letter-spacing: -0.01em;
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    white-space: normal;
   }
   .vip-step .vip-step-sub {
     margin: 0;
     color: #64748B;
-    font-size: 0.66rem;
+    font-size: 11px;
     font-weight: 500;
     line-height: 1.3;
+    min-width: 0;
+    max-width: 100%;
     overflow-wrap: anywhere;
-    word-break: keep-all;
+    word-break: break-word;
+    white-space: normal;
   }
   .vip-compare {
     display: grid;
@@ -2144,9 +2227,23 @@ st.markdown(
   }
   @media (max-width: 420px) {
     .vip-steps { gap: 6px; }
-    .vip-step { padding: 8px 8px 9px; }
-    .vip-step .vip-step-title { font-size: 0.68rem; }
-    .vip-step .vip-step-sub { font-size: 0.62rem; }
+    .vip-step { padding: 8px 7px 9px; }
+    .vip-step .vip-step-title { font-size: 12px; line-height: 1.25; }
+    .vip-step .vip-step-sub { font-size: 11px; line-height: 1.3; }
+  }
+  @media (max-width: 380px) {
+    .vip-steps { gap: 6px; }
+    .vip-step { padding: 7px 6px 8px; }
+    .vip-step .vip-ico { width: 1.3rem; height: 1.3rem; font-size: 0.65rem; }
+    .vip-step .vip-step-title { font-size: 11px !important; }
+    .vip-step .vip-step-sub { font-size: 11px !important; }
+    .ai-info-row {
+      grid-template-columns: 20px minmax(64px, 78px) minmax(0, 1fr);
+      gap: 6px;
+      padding: 8px 10px;
+    }
+    .ai-info-row .ai-label { font-size: 0.62rem; }
+    .unlock-card .vip-body { padding: 12px; }
   }
   .pass-card p {
     margin: 0 0 0.55rem;
@@ -2853,11 +2950,22 @@ st.markdown(
     font-weight: 650;
     letter-spacing: 0;
   }
-  .nutrient-section {
-    margin: 0.75rem 0 16px;
-  }
-  .nutrient-section.best-per {
+  .nutrient-section,
+  .nutrient-section.best-per,
+  .location-panel,
+  .ai-report,
+  .ai-section,
+  .smart-save-card,
+  .sample-panel,
+  .vip-stack,
+  .unlock-card.vip-card,
+  .pass-card,
+  .checkup-hero,
+  .sol-msg-box {
     margin-bottom: 16px !important;
+  }
+  .nutrient-section {
+    margin-top: 0.75rem;
   }
   .nutrient-chip {
     display: inline-flex;
@@ -2891,23 +2999,26 @@ st.markdown(
   .nutrient-section.best-per h3 {
     margin: 0 0 0.28rem;
     font-family: var(--font-display) !important;
-    font-size: 22px !important;
+    font-size: clamp(18px, 5vw, 22px) !important;
     font-weight: 800 !important;
     letter-spacing: -0.02em !important;
     color: #0f172a !important;
-    line-height: 1.2;
+    line-height: 1.45 !important;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
   .nutrient-section p {
     margin: 0;
     color: #64748B;
-    font-size: 0.84rem;
-    line-height: 1.4;
+    font-size: clamp(13px, 3.5vw, 14px) !important;
+    line-height: 1.45 !important;
     font-weight: 500;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 1;
-    line-clamp: 1;
-    overflow: hidden;
+    white-space: normal !important;
+    overflow: visible !important;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
   .nutrient-deal-tag {
     display: inline-block !important;
@@ -3007,6 +3118,8 @@ st.markdown(
     display: flex;
     flex-direction: column;
     padding: 0 !important;
+    margin-bottom: 14px !important;
+    min-width: 0;
   }
   .deal-img-wrap {
     flex: 0 0 168px;
@@ -3353,21 +3466,30 @@ st.markdown(
   }
   .location-panel {
     margin: 0.35rem 0 16px !important;
+    min-width: 0;
   }
   .location-panel h3 {
     margin: 0 0 0.2rem;
     font-family: var(--font-display) !important;
-    font-size: 1.02rem;
+    font-size: clamp(18px, 5vw, 22px) !important;
     font-weight: 750;
     letter-spacing: -0.02em;
     color: #0B1220;
+    line-height: 1.45 !important;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
   .location-panel p {
     margin: 0 0 0.55rem;
     color: #64748B;
-    font-size: 0.82rem;
-    line-height: 1.4;
+    font-size: clamp(13px, 3.5vw, 14px) !important;
+    line-height: 1.45 !important;
     font-weight: 500;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    white-space: normal;
   }
   .loc-status {
     display: flex;
@@ -3440,24 +3562,29 @@ st.markdown(
   .checkup-hero .vm-panel-title {
     margin: 0 0 0.35rem !important;
     font-family: var(--font-display) !important;
-    font-size: 16px !important;
+    font-size: clamp(14px, 3.8vw, 16px) !important;
     font-weight: 700 !important;
     color: #0B1220 !important;
     letter-spacing: -0.01em !important;
     line-height: 1.45 !important;
-    overflow-wrap: break-word !important;
-    word-break: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
     white-space: normal !important;
+    overflow: visible !important;
+    min-width: 0 !important;
   }
   .checkup-hero p,
   .checkup-hero .vm-panel-sub {
     margin: 0 !important;
     color: #64748B !important;
-    font-size: 0.84rem !important;
+    font-size: clamp(13px, 3.5vw, 14px) !important;
     line-height: 1.45 !important;
     font-weight: 500 !important;
     white-space: normal !important;
     overflow: visible !important;
+    min-width: 0 !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
     display: block !important;
     -webkit-line-clamp: unset !important;
     line-clamp: unset !important;
@@ -3533,14 +3660,16 @@ st.markdown(
     display: inline;
     margin: 0;
     padding: 0;
-    font-size: 0.9rem;
+    font-size: clamp(14px, 3.8vw, 16px) !important;
     font-weight: 750;
     letter-spacing: -0.01em;
     text-transform: none;
     color: #0f172a;
-    line-height: 1.35;
-    overflow-wrap: break-word;
-    word-break: keep-all;
+    line-height: 1.45 !important;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    min-width: 0;
+    white-space: normal;
   }
   .checkup-finding .finding-sep {
     color: #94a3b8;
@@ -3570,7 +3699,7 @@ st.markdown(
   .checkup-finding p {
     margin: 0 !important;
     color: #475569 !important;
-    font-size: 0.84rem !important;
+    font-size: clamp(13px, 3.5vw, 14px) !important;
     line-height: 1.45 !important;
     font-weight: 500 !important;
     white-space: normal !important;
@@ -3579,6 +3708,7 @@ st.markdown(
     word-break: break-word !important;
     overflow-wrap: anywhere;
     display: block !important;
+    min-width: 0 !important;
     -webkit-line-clamp: unset !important;
     line-clamp: unset !important;
   }
@@ -3599,23 +3729,28 @@ st.markdown(
   div[data-testid="stMultiSelect"] span[data-baseweb="tag"] {
     margin: 0 6px 6px 0 !important;
   }
-  .medical-disclaimer {
+  .medical-disclaimer,
+  .medical-disclaimer.vm-footer-disclaimer {
     display: block !important;
     clear: both !important;
     position: relative !important;
     z-index: 1 !important;
-    margin: 0 0 18px !important;
+    margin: 16px 0 14px !important;
     background: #f8fafc !important;
     border: 1px solid #e2e8f0 !important;
     border-radius: 12px !important;
     padding: 12px 14px !important;
     box-shadow: none !important;
     color: #475569 !important;
-    font-size: 12px !important;
+    font-size: clamp(12px, 3.2vw, 13px) !important;
     line-height: 1.45 !important;
     font-weight: 500;
     max-width: 100%;
     box-sizing: border-box;
+    white-space: normal !important;
+    overflow: visible !important;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
   .medical-disclaimer strong {
     display: inline;
@@ -7234,17 +7369,16 @@ def render_ai_purchase_report(
             key_prefix=f"{key_prefix}_pass",
             include_checkup=True,
         )
-    render_medical_disclaimer()
 
 
 def render_medical_disclaimer() -> None:
-    """Render the compact medical disclaimer at most once per script run."""
+    """Render the compact medical disclaimer once in the app footer area."""
     if st.session_state.get("_medical_disclaimer_rendered"):
         return
     st.session_state["_medical_disclaimer_rendered"] = True
     lang = current_lang()
     st.markdown(
-        f'<div class="medical-disclaimer">{esc(t("medical_disclaimer", lang))}</div>',
+        f'<div class="medical-disclaimer vm-footer-disclaimer">{esc(t("medical_disclaimer", lang))}</div>',
         unsafe_allow_html=True,
     )
 
@@ -7347,8 +7481,6 @@ def render_checkup_nutrient_deals(selected_names: list[str], *, key_prefix: str 
             catalog=catalog,
             include_pass_checkup=False,
         )
-    else:
-        render_medical_disclaimer()
 
 
 def checkup_is_unlocked() -> bool:
@@ -7633,8 +7765,6 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                     st.rerun()
         else:
             st.caption(t("checkup_consent_need", lang))
-
-    render_medical_disclaimer()
 
     pick_key = f"{key_prefix}_nutrient_pick"
     result = CheckupResult.from_session_dict(st.session_state.get("checkup_result"))
@@ -8277,6 +8407,7 @@ def main() -> None:
         else:
             render_recommend_step()
 
+    render_medical_disclaimer()
     render_privacy_footer()
     render_bottom_nav()
 
