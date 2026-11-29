@@ -3432,28 +3432,35 @@ st.markdown(
     line-height: 1.55;
   }
   .checkup-hero {
-    margin: 0.55rem 0 0.75rem;
+    margin: 0.55rem 0 14px !important;
+    padding: 14px 16px !important;
+    border-radius: 14px !important;
   }
-  .checkup-hero h2 {
-    margin: 0 0 0.35rem;
+  .checkup-hero h2,
+  .checkup-hero .vm-panel-title {
+    margin: 0 0 0.35rem !important;
     font-family: var(--font-display) !important;
-    font-size: 1.12rem;
-    font-weight: 750;
-    color: #0B1220;
-    letter-spacing: -0.025em;
-    line-height: 1.25;
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    color: #0B1220 !important;
+    letter-spacing: -0.01em !important;
+    line-height: 1.45 !important;
+    overflow-wrap: break-word !important;
+    word-break: normal !important;
+    white-space: normal !important;
   }
-  .checkup-hero p {
-    margin: 0;
-    color: #64748B;
-    font-size: 0.84rem;
-    line-height: 1.4;
-    font-weight: 500;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
+  .checkup-hero p,
+  .checkup-hero .vm-panel-sub {
+    margin: 0 !important;
+    color: #64748B !important;
+    font-size: 0.84rem !important;
+    line-height: 1.45 !important;
+    font-weight: 500 !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    display: block !important;
+    -webkit-line-clamp: unset !important;
+    line-clamp: unset !important;
   }
   .zero-badge-row {
     display: flex;
@@ -3504,39 +3511,93 @@ st.markdown(
     overflow: hidden;
   }
   .checkup-finding {
-    padding: var(--card-pad) !important;
-    margin: 0.4rem 0;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 8px !important;
+    padding: 14px 16px !important;
+    margin: 0 0 14px !important;
+    border-radius: 14px !important;
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    box-sizing: border-box;
+  }
+  .checkup-finding .finding-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    min-width: 0;
   }
   .checkup-finding .mk {
-    font-size: 0.66rem;
+    display: inline;
+    margin: 0;
+    padding: 0;
+    font-size: 0.9rem;
     font-weight: 750;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: #0F766E;
+    letter-spacing: -0.01em;
+    text-transform: none;
+    color: #0f172a;
+    line-height: 1.35;
+    overflow-wrap: break-word;
+    word-break: keep-all;
+  }
+  .checkup-finding .finding-sep {
+    color: #94a3b8;
+    font-size: 0.85rem;
+    font-weight: 700;
+    line-height: 1;
   }
   .checkup-finding .st {
     display: inline-flex;
-    margin-left: 0.4rem;
-    padding: 0.18rem 0.55rem;
-    border-radius: var(--pill-radius);
+    margin: 0;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
     background: #ECFDF5;
     color: #065F46;
     font-size: 0.7rem;
     font-weight: 750;
+    letter-spacing: 0.02em;
+    text-transform: lowercase;
     white-space: nowrap;
+    line-height: 1.2;
   }
-  .checkup-finding .st.low, .checkup-finding .st.high { background: #FFF7ED; color: #9A3412; }
+  .checkup-finding .st.low,
+  .checkup-finding .st.high { background: #FFF7ED; color: #9A3412; }
+  .checkup-finding .st.borderline { background: #FFFBEB; color: #B45309; }
+  .checkup-finding .st.noted { background: #F1F5F9; color: #475569; }
+  .checkup-finding .finding-body,
   .checkup-finding p {
-    margin: 0.35rem 0 0;
-    color: #475569;
-    font-size: 0.84rem;
-    line-height: 1.4;
-    font-weight: 500;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
+    margin: 0 !important;
+    color: #475569 !important;
+    font-size: 0.84rem !important;
+    line-height: 1.45 !important;
+    font-weight: 500 !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    word-break: break-word !important;
+    overflow-wrap: anywhere;
+    display: block !important;
+    -webkit-line-clamp: unset !important;
+    line-clamp: unset !important;
+  }
+  /* Nutrient match pick tags — keep clear of neighboring cards/buttons */
+  div[data-testid="stElementContainer"]:has(.checkup-pick-mark),
+  .checkup-pick-wrap {
+    margin: 0 0 14px !important;
+    padding: 14px 16px !important;
+    border-radius: 14px !important;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    box-sizing: border-box;
+  }
+  div[data-testid="stMultiSelect"] {
+    margin-bottom: 14px !important;
+  }
+  div[data-testid="stMultiSelect"] [data-baseweb="tag"],
+  div[data-testid="stMultiSelect"] span[data-baseweb="tag"] {
+    margin: 0 6px 6px 0 !important;
   }
   .medical-disclaimer {
     display: block !important;
@@ -7600,22 +7661,35 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                 unsafe_allow_html=True,
             )
 
+    status_title = clip_copy(result.title(lang), max_chars=78)
     st.markdown(
         vm_summary_panel(
             kicker=t("checkup_status_label", lang),
-            title=result.title(lang),
+            title=status_title,
             body=t("checkup_findings", lang),
             css_class="checkup-hero",
         ),
         unsafe_allow_html=True,
     )
     for finding in result.findings:
-        blurb = clip_copy(finding.blurb(lang), max_chars=86)
+        marker = re.sub(r"\s+", " ", (finding.marker or "").strip())
+        status = re.sub(r"\s+", " ", (finding.status or "noted").strip().lower())
+        nutrient = re.sub(r"\s+", " ", (finding.nutrient or "").strip())
+        # Point title: nutrient if present, else marker — never glue to status.
+        point_title = nutrient or marker or "Marker"
+        blurb = clip_copy(finding.blurb(lang), max_chars=72)
+        if marker and nutrient and marker.lower() != nutrient.lower():
+            detail = f"{marker} · {blurb}" if blurb else marker
+        else:
+            detail = blurb
         st.markdown(
             '<div class="checkup-finding">'
-            f'<span class="mk">{esc(finding.marker)}</span>'
-            f'<span class="st {esc(finding.status)}">{esc(finding.status)}</span>'
-            f"<p><b>{esc(finding.nutrient)}</b> — {esc(blurb)}</p>"
+            '<div class="finding-head">'
+            f'<span class="mk">{esc(point_title)}</span>'
+            f'<span class="finding-sep" aria-hidden="true"> · </span>'
+            f'<span class="st {esc(status)}">{esc(status)}</span>'
+            "</div>"
+            f'<p class="finding-body">{esc(detail)}</p>'
             "</div>",
             unsafe_allow_html=True,
         )
@@ -7631,8 +7705,13 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
             kicker=pick_kicker,
             title=t("checkup_pick_nutrients", lang),
             body=t("checkup_show_deals", lang),
-            css_class="vm-panel",
+            css_class="vm-panel checkup-pick-wrap",
         ),
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        '<div class="checkup-pick-mark" aria-hidden="true" '
+        'style="height:0;margin:0;padding:0;overflow:hidden;"></div>',
         unsafe_allow_html=True,
     )
     default_sel = [
