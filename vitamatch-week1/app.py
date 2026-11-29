@@ -1533,10 +1533,12 @@ st.markdown(
     color: #334155;
     font-size: 0.82rem;
     font-weight: 600;
-    line-height: 1.3;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.35;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    word-break: break-word !important;
+    overflow-wrap: anywhere;
   }
   .ai-info-row .ai-info-text strong { display: none; }
   .ai-badge-row {
@@ -2852,7 +2854,10 @@ st.markdown(
     letter-spacing: 0;
   }
   .nutrient-section {
-    margin: 0.75rem 0 0.55rem;
+    margin: 0.75rem 0 16px;
+  }
+  .nutrient-section.best-per {
+    margin-bottom: 16px !important;
   }
   .nutrient-chip {
     display: inline-flex;
@@ -3347,7 +3352,7 @@ st.markdown(
     line-height: 1.35;
   }
   .location-panel {
-    margin: 0.35rem 0 0.75rem;
+    margin: 0.35rem 0 16px !important;
   }
   .location-panel h3 {
     margin: 0 0 0.2rem;
@@ -3534,16 +3539,22 @@ st.markdown(
     overflow: hidden;
   }
   .medical-disclaimer {
-    margin: 0 0 16px !important;
+    display: block !important;
+    clear: both !important;
+    position: relative !important;
+    z-index: 1 !important;
+    margin: 0 0 18px !important;
     background: #f8fafc !important;
     border: 1px solid #e2e8f0 !important;
     border-radius: 12px !important;
-    padding: 10px 12px !important;
+    padding: 12px 14px !important;
     box-shadow: none !important;
     color: #475569 !important;
     font-size: 12px !important;
-    line-height: 1.45;
+    line-height: 1.45 !important;
     font-weight: 500;
+    max-width: 100%;
+    box-sizing: border-box;
   }
   .medical-disclaimer strong {
     display: inline;
@@ -7166,16 +7177,13 @@ def render_ai_purchase_report(
 
 
 def render_medical_disclaimer() -> None:
-    """Render the medical disclaimer at most once per script run."""
+    """Render the compact medical disclaimer at most once per script run."""
     if st.session_state.get("_medical_disclaimer_rendered"):
         return
     st.session_state["_medical_disclaimer_rendered"] = True
     lang = current_lang()
-    line = (
-        f"{t('medical_disclaimer_title', lang)} · {t('medical_disclaimer', lang)}"
-    )
     st.markdown(
-        f'<div class="medical-disclaimer">{esc(line)}</div>',
+        f'<div class="medical-disclaimer">{esc(t("medical_disclaimer", lang))}</div>',
         unsafe_allow_html=True,
     )
 
