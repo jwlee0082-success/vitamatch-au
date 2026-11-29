@@ -1550,28 +1550,29 @@ st.markdown(
   .ai-info-stack {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 0;
     margin: 0;
   }
   .ai-info-row {
     display: grid;
-    grid-template-columns: 22px minmax(70px, 86px) minmax(0, 1fr);
-    align-items: start;
-    gap: 8px;
-    margin: 0;
-    padding: 10px 12px;
+    grid-template-columns: 24px 104px minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 10px;
+    padding: 12px;
     background: #f8fafc;
     border: 1px solid #e2e8f0;
-    border-radius: 12px;
+    border-radius: 14px;
     min-width: 0;
     box-sizing: border-box;
   }
+  .ai-info-row:last-child { margin-bottom: 0; }
   .ai-info-row .ai-check {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
     border-radius: 999px;
     background: #ecfdf5;
     color: #0f766e;
@@ -1580,20 +1581,40 @@ st.markdown(
     line-height: 1;
   }
   .ai-info-row .ai-label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     margin: 0;
-    color: #0f766e;
-    font-size: 0.72rem;
-    font-weight: 800;
+    width: 104px;
+    max-width: 104px;
+    box-sizing: border-box;
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     line-height: 1.2;
     white-space: nowrap;
+    text-align: center;
+  }
+  .ai-info-row .ai-label.price {
+    background: #d1fae5;
+    color: #065f46;
+  }
+  .ai-info-row .ai-label.form {
+    background: #dbeafe;
+    color: #1e40af;
+  }
+  .ai-info-row .ai-label.verdict {
+    background: #fef3c7;
+    color: #92400e;
   }
   .ai-info-row .ai-info-text {
     min-width: 0;
     margin: 0;
     color: #334155;
-    font-size: clamp(14px, 3.8vw, 16px) !important;
+    font-size: clamp(13px, 3.5vw, 14px) !important;
     font-weight: 600;
     line-height: 1.45 !important;
     white-space: normal !important;
@@ -1967,7 +1988,49 @@ st.markdown(
     border: 1.5px solid #99F6E4;
     border-radius: 16px;
     padding: 0.9rem 1rem 1rem;
-    margin: 0.55rem 0 0.35rem;
+    margin: 0.55rem 0 18px !important;
+    position: relative;
+    z-index: 1;
+    box-sizing: border-box;
+  }
+  .duty-dest-block {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent;
+    border: none;
+    box-sizing: border-box;
+  }
+  .duty-dest-block .duty-caption {
+    margin: 0 !important;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  /* Destination label + KR/CN/AU chips as one spaced column under the basket */
+  div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .duty-dest-marker) {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 10px !important;
+    margin: 0 0 16px !important;
+    padding: 14px 16px !important;
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 16px !important;
+    box-sizing: border-box !important;
+    position: relative;
+    z-index: 1;
+  }
+  div[data-testid="stElementContainer"]:has(.duty-dest-marker) {
+    margin: 0 !important;
+  }
+  div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .duty-dest-marker)
+  > div[data-testid="stElementContainer"] {
+    margin: 0 !important;
   }
   .duty-item {
     display: flex;
@@ -2238,11 +2301,16 @@ st.markdown(
     .vip-step .vip-step-title { font-size: 11px !important; }
     .vip-step .vip-step-sub { font-size: 11px !important; }
     .ai-info-row {
-      grid-template-columns: 20px minmax(64px, 78px) minmax(0, 1fr);
-      gap: 6px;
-      padding: 8px 10px;
+      grid-template-columns: 24px 96px minmax(0, 1fr);
+      gap: 8px;
+      padding: 10px;
     }
-    .ai-info-row .ai-label { font-size: 0.62rem; }
+    .ai-info-row .ai-label {
+      width: 96px;
+      max-width: 96px;
+      font-size: 11px;
+      padding: 5px 10px;
+    }
     .unlock-card .vip-body { padding: 12px; }
   }
   .pass-card p {
@@ -3637,16 +3705,89 @@ st.markdown(
     line-clamp: 2;
     overflow: hidden;
   }
+  .finding-overview {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 12px 0 0;
+    min-width: 0;
+  }
+  .finding-overview .fo-item {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    min-width: 0;
+    padding: 10px 10px 11px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    box-sizing: border-box;
+  }
+  .finding-overview .fo-name {
+    margin: 0;
+    color: #0f172a;
+    font-size: 12px;
+    font-weight: 750;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .finding-overview .fo-bar {
+    display: block;
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    overflow: hidden;
+  }
+  .finding-overview .fo-bar.low {
+    background: linear-gradient(90deg, #f97316 0 28%, #e2e8f0 28% 100%);
+  }
+  .finding-overview .fo-bar.high {
+    background: linear-gradient(90deg, #f97316 0 86%, #e2e8f0 86% 100%);
+  }
+  .finding-overview .fo-bar.borderline {
+    background: linear-gradient(90deg, #f59e0b 0 48%, #e2e8f0 48% 100%);
+  }
+  .finding-overview .fo-bar.noted {
+    background: linear-gradient(90deg, #94a3b8 0 62%, #e2e8f0 62% 100%);
+  }
+  .finding-overview .fo-st {
+    margin: 0;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: 0.02em;
+    text-transform: lowercase;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .finding-overview .fo-st.low,
+  .finding-overview .fo-st.high { background: #FFF7ED; color: #9A3412; }
+  .finding-overview .fo-st.borderline { background: #FFFBEB; color: #B45309; }
+  .finding-overview .fo-st.noted { background: #F1F5F9; color: #475569; }
+  @media (max-width: 380px) {
+    .finding-overview { gap: 6px; }
+    .finding-overview .fo-item { padding: 8px 7px 9px; }
+    .finding-overview .fo-name { font-size: 11px; }
+  }
   .checkup-finding {
     display: flex !important;
     flex-direction: column !important;
     gap: 8px !important;
     padding: 14px 16px !important;
     margin: 0 0 14px !important;
-    border-radius: 14px !important;
+    border-radius: 16px !important;
     background: #ffffff !important;
     border: 1px solid #e2e8f0 !important;
     box-sizing: border-box;
+    position: relative;
+    z-index: 1;
+    clear: both;
+    min-width: 0;
+    max-width: 100%;
   }
   .checkup-finding .finding-head {
     display: flex;
@@ -3671,16 +3812,11 @@ st.markdown(
     min-width: 0;
     white-space: normal;
   }
-  .checkup-finding .finding-sep {
-    color: #94a3b8;
-    font-size: 0.85rem;
-    font-weight: 700;
-    line-height: 1;
-  }
+  .checkup-finding .finding-sep { display: none !important; }
   .checkup-finding .st {
     display: inline-flex;
     margin: 0;
-    padding: 0.2rem 0.6rem;
+    padding: 0.2rem 0.65rem;
     border-radius: 999px;
     background: #ECFDF5;
     color: #065F46;
@@ -6625,30 +6761,34 @@ def render_funnel_strip() -> None:
 
 
 def _render_destination_switcher(*, key_prefix: str) -> None:
+    """Separate Destination block — never nested inside the basket card."""
     lang = current_lang()
     dest = current_destination()
-    st.markdown(
-        f'<div class="duty-dest-marker"></div>'
-        f'<p class="duty-caption" style="margin-bottom:0.25rem;">{esc(t("report_duty_dest_label", lang))}</p>',
-        unsafe_allow_html=True,
-    )
-    c1, c2, c3 = st.columns(3, gap="small")
-    options = (
-        (DEST_KR, "report_duty_dest_kr", c1),
-        (DEST_CN, "report_duty_dest_cn", c2),
-        (DEST_AU, "report_duty_dest_au", c3),
-    )
-    for code, label_key, col in options:
-        with col:
-            if st.button(
-                t(label_key, lang),
-                key=f"{key_prefix}_dest_{code}",
-                type="primary" if dest == code else "secondary",
-                use_container_width=True,
-            ):
-                set_destination(code, manual=True)
-                log_funnel_event("customs_destination_set", destination=code)
-                st.rerun()
+    with st.container():
+        st.markdown(
+            f'<div class="duty-dest-block">'
+            f'<div class="duty-dest-marker" aria-hidden="true"></div>'
+            f'<p class="duty-caption">{esc(t("report_duty_dest_label", lang))}</p>'
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+        c1, c2, c3 = st.columns(3, gap="small")
+        options = (
+            (DEST_KR, "report_duty_dest_kr", c1),
+            (DEST_CN, "report_duty_dest_cn", c2),
+            (DEST_AU, "report_duty_dest_au", c3),
+        )
+        for code, label_key, col in options:
+            with col:
+                if st.button(
+                    t(label_key, lang),
+                    key=f"{key_prefix}_dest_{code}",
+                    type="primary" if dest == code else "secondary",
+                    use_container_width=True,
+                ):
+                    set_destination(code, manual=True)
+                    log_funnel_event("customs_destination_set", destination=code)
+                    st.rerun()
 
 
 def render_duty_free_basket_panel(*, key_prefix: str = "duty") -> None:
@@ -6661,16 +6801,6 @@ def render_duty_free_basket_panel(*, key_prefix: str = "duty") -> None:
         DEST_CN: "report_duty_title_cn",
         DEST_AU: "report_duty_title_au",
     }.get(dest, "report_duty_title")
-
-    st.markdown(
-        f'<div class="duty-panel">'
-        f"<h4 style='margin:0 0 0.25rem;font-family:var(--font-display),Plus Jakarta Sans,sans-serif;"
-        f"font-size:0.98rem;font-weight:800;color:#0F766E;'>"
-        f"{esc(t(title_key, lang))}</h4>"
-        f"</div>",
-        unsafe_allow_html=True,
-    )
-    _render_destination_switcher(key_prefix=key_prefix)
 
     meter_html = ""
     over = False
@@ -6726,7 +6856,17 @@ def render_duty_free_basket_panel(*, key_prefix: str = "duty") -> None:
         )
         over_msg = t("report_duty_over", lang)
 
-    st.markdown(meter_html, unsafe_allow_html=True)
+    # Basket card first (title + meter) — Destination stays in a separate block below.
+    st.markdown(
+        f'<div class="duty-panel">'
+        f"<h4 style='margin:0 0 0.45rem;font-family:var(--font-display),Plus Jakarta Sans,sans-serif;"
+        f"font-size:0.98rem;font-weight:800;color:#0F766E;'>"
+        f"{esc(t(title_key, lang))}</h4>"
+        f"{meter_html}"
+        f"</div>",
+        unsafe_allow_html=True,
+    )
+    _render_destination_switcher(key_prefix=key_prefix)
     if over and over_msg:
         st.warning(over_msg)
     if not basket:
@@ -7085,7 +7225,7 @@ def render_ai_purchase_report(
     report_kicker = (
         "购买报告" if lang == LANG_ZH else ("구매 리포트" if lang == LANG_KO else "Purchase report")
     )
-    # One-line rows: ✓ | label | short detail
+    # One-line rows: ✓ | color badge | short detail
     st.markdown(
         f'<div class="ai-report">'
         f'<p class="vm-kicker">{esc(report_kicker)}</p>'
@@ -7093,17 +7233,17 @@ def render_ai_purchase_report(
         f'<div class="ai-info-stack">'
         f'<div class="ai-info-row">'
         f'<span class="ai-check" aria-hidden="true">✓</span>'
-        f'<span class="ai-label">{esc(t("report_row_label_price", lang))}</span>'
+        f'<span class="ai-label price">{esc(t("report_row_label_price", lang))}</span>'
         f'<p class="ai-info-text">{esc(price_detail)}</p>'
         f"</div>"
         f'<div class="ai-info-row">'
         f'<span class="ai-check" aria-hidden="true">✓</span>'
-        f'<span class="ai-label">{esc(t("report_row_label_form", lang))}</span>'
+        f'<span class="ai-label form">{esc(t("report_row_label_form", lang))}</span>'
         f'<p class="ai-info-text">{esc(form_detail)}</p>'
         f"</div>"
         f'<div class="ai-info-row">'
         f'<span class="ai-check" aria-hidden="true">✓</span>'
-        f'<span class="ai-label">{esc(t("report_row_label_verdict", lang))}</span>'
+        f'<span class="ai-label verdict">{esc(t("report_row_label_verdict", lang))}</span>'
         f'<p class="ai-info-text">{esc(verdict_detail)}</p>'
         f"</div>"
         f"</div></div>",
@@ -7792,31 +7932,48 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
             )
 
     status_title = clip_copy(result.title(lang), max_chars=78)
+    overview_bits: list[str] = []
+    for finding in result.findings[:3]:
+        status = re.sub(r"\s+", " ", (finding.status or "noted").strip().lower())
+        if status not in {"low", "borderline", "high", "noted"}:
+            status = "noted"
+        nutrient = re.sub(r"\s+", " ", (finding.nutrient or finding.marker or "Marker").strip())
+        short_name = clip_copy(nutrient, max_chars=18)
+        overview_bits.append(
+            '<div class="fo-item">'
+            f'<span class="fo-name">{esc(short_name)}</span>'
+            f'<span class="fo-bar {esc(status)}" aria-hidden="true"></span>'
+            f'<span class="fo-st {esc(status)}">{esc(status)}</span>'
+            "</div>"
+        )
+    overview_html = (
+        f'<div class="finding-overview">{"".join(overview_bits)}</div>'
+        if overview_bits
+        else ""
+    )
     st.markdown(
         vm_summary_panel(
             kicker=t("checkup_status_label", lang),
             title=status_title,
             body=t("checkup_findings", lang),
             css_class="checkup-hero",
+            extra_html=overview_html,
         ),
         unsafe_allow_html=True,
     )
     for finding in result.findings:
         marker = re.sub(r"\s+", " ", (finding.marker or "").strip())
         status = re.sub(r"\s+", " ", (finding.status or "noted").strip().lower())
+        if status not in {"low", "borderline", "high", "noted"}:
+            status = "noted"
         nutrient = re.sub(r"\s+", " ", (finding.nutrient or "").strip())
         # Point title: nutrient if present, else marker — never glue to status.
         point_title = nutrient or marker or "Marker"
-        blurb = clip_copy(finding.blurb(lang), max_chars=72)
-        if marker and nutrient and marker.lower() != nutrient.lower():
-            detail = f"{marker} · {blurb}" if blurb else marker
-        else:
-            detail = blurb
+        detail = clip_copy(finding.blurb(lang), max_chars=64)
         st.markdown(
             '<div class="checkup-finding">'
             '<div class="finding-head">'
             f'<span class="mk">{esc(point_title)}</span>'
-            f'<span class="finding-sep" aria-hidden="true"> · </span>'
             f'<span class="st {esc(status)}">{esc(status)}</span>'
             "</div>"
             f'<p class="finding-body">{esc(detail)}</p>'
