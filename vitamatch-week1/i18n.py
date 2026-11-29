@@ -517,12 +517,48 @@ UI: dict[str, dict[str, str]] = {
                           'ko': 'Vision이 사용 가능한 결과를 반환하지 않아 데모 병을 표시합니다'},
  # --- AI purchase decision report ---
  'report_title': {'zh': 'AI 购买决策报告', 'en': 'AI purchase decision report', 'ko': 'AI 구매 결정 리포트'},
- 'report_badge_value': {'zh': '性价比 {score}/100',
-                        'en': 'Value {score}/100',
-                        'ko': '가성비 {score}/100'},
+ 'report_badge_value': {'zh': '{score}/100 · 性价比合理',
+                        'en': '{score}/100 · fair price band',
+                        'ko': '{score}/100 · 합리적 가격대'},
+ 'report_badge_value_high': {'zh': '{score}/100 · 高性价比',
+                             'en': '{score}/100 · strong value',
+                             'ko': '{score}/100 · 뛰어난 가성비'},
+ 'report_badge_value_ok': {'zh': '{score}/100 · 可比较后再买',
+                           'en': '{score}/100 · compare before buying',
+                           'ko': '{score}/100 · 비교 후 선택'},
  'report_badge_absorb': {'zh': '吸收·原料 {label}',
                          'en': 'Form · {label}',
                          'ko': '원료 · {label}'},
+ 'report_info_form': {
+     'zh': '标准剂型 · 请按标签核对成分',
+     'en': 'Standard form · confirm ingredients on the label',
+     'ko': '표준 제형 · 라벨 기준 성분 확인',
+ },
+ 'report_info_form_premium': {
+     'zh': '高吸收剂型 · 请按标签核对成分',
+     'en': 'High-absorption form · confirm ingredients on the label',
+     'ko': '고흡수 제형 · 라벨 기준 성분 확인',
+ },
+ 'report_info_form_good': {
+     'zh': '扎实剂型 · 请按标签核对成分',
+     'en': 'Solid form · confirm ingredients on the label',
+     'ko': '탄탄한 제형 · 라벨 기준 성분 확인',
+ },
+ 'report_info_conclude': {
+     'zh': '若符合营养目标，是实惠之选',
+     'en': 'A practical pick if it matches your nutrition goals',
+     'ko': '영양 목표에 맞으면 실속 있는 선택',
+ },
+ 'report_info_conclude_caution': {
+     'zh': '先核对接法规，再决定是否下单',
+     'en': 'Check import rules before you decide to buy',
+     'ko': '통관·반입 규정 확인 후 구매하세요',
+ },
+ 'report_info_conclude_compare': {
+     'zh': '先看下方更省的同成分替代再决定',
+     'en': 'Compare cheaper same-ingredient picks below first',
+     'ko': '아래 더 싼 동일 성분 대안을 먼저 비교하세요',
+ },
  # customs_status() already returns a full label (e.g. "Clearance-friendly ✓").
  'report_badge_customs': {'zh': '{label}',
                           'en': '{label}',
@@ -866,14 +902,14 @@ UI: dict[str, dict[str, str]] = {
      'ko': '내 결과지 분석 잠금 해제 · A$7.99',
  },
  'checkup_unlock_blurb': {
-     'zh': '实际上传需 Return Gift Pass。可先用上方免费样例预览。',
-     'en': 'Your own upload needs the Return Gift Pass. Try a free sample above first.',
-     'ko': '실제 업로드는 Return Gift Pass가 필요합니다. 위 무료 샘플로 먼저 미리보세요.',
+     'zh': '先用免费样例预览，再解锁上传自己的报告。',
+     'en': 'Preview a free sample first, then unlock to upload your own report.',
+     'ko': '무료 샘플로 미리본 뒤, Unlock으로 내 결과지를 업로드하세요.',
  },
  'checkup_unlock_cta': {
-     'zh': 'A$7.99 Unlock · 启用实际上传',
-     'en': 'A$7.99 Unlock · enable my upload',
-     'ko': 'A$7.99 Unlock · 내 업로드 활성화',
+     'zh': 'A$7.99 Unlock',
+     'en': 'A$7.99 Unlock',
+     'ko': 'A$7.99 Unlock',
  },
  'checkup_unlock_hint': {
      'zh': '请先用样例确认结果样式，再决定是否 Unlock。',
@@ -911,9 +947,9 @@ UI: dict[str, dict[str, str]] = {
      'ko': '의료 면책',
  },
  'medical_disclaimer': {
-     'zh': '本应用仅提供营养与价格参考，不构成诊断或治疗。不适、异常检验或服药中请先咨询医生。价格与标注以门店/官网为准。',
-     'en': 'Nutrition and price reference only — not a diagnosis or treatment. If unwell, on meds, or labs look off, ask a GP first. Check retailer/TGA labels for final details.',
-     'ko': '영양·가격 참고만 제공하며 진단·치료가 아닙니다. 이상 수치·복약 중이면 먼저 GP와 상담하세요. 최종 정보는 매장·TGA 표기를 확인하세요.',
+     'zh': '仅供营养与价格参考，不构成诊断或治疗。请核对标签并咨询医生。',
+     'en': 'Nutrition and price reference only — not a diagnosis or treatment. Check labels and consult a GP.',
+     'ko': '영양·가격 참고만 제공하며 진단·치료가 아닙니다. 라벨을 확인하고 GP와 상담하세요.',
  },
 }
 

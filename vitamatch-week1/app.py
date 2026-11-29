@@ -51,7 +51,6 @@ from purchase_report import (
     build_dosage_card_png,
     build_score_badges,
     build_share_card_text,
-    build_verdict,
     caution_text,
     cn_customs_gauge,
     default_destination_for_lang,
@@ -759,14 +758,13 @@ st.markdown(
     --btn-radius: 14px;
     --btn-weight: 700;
     --pill-radius: 999px;
-    --emphasis-grad: linear-gradient(135deg, #f0fdf4 0%, #ffffff 100%);
-    --mark-hi: linear-gradient(transparent 58%, #99f6e4 58%);
+    --emphasis-grad: linear-gradient(135deg, #f0fdfa 0%, #ffffff 100%);
     --font-display: 'Figtree', 'Noto Sans KR', 'Noto Sans SC', system-ui, sans-serif;
     --font-body: 'Manrope', 'Noto Sans KR', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
     --font-ui: 'Figtree', 'Manrope', 'Noto Sans KR', 'Noto Sans SC', system-ui, sans-serif;
   }
 
-  /* Shared card surface — one design system for every screen. */
+  /* Shared card surface — tidy white cards, no paint-on highlights. */
   .vm-panel,
   .guide-card,
   .scan-info-card,
@@ -782,15 +780,15 @@ st.markdown(
   .pass-card,
   .location-panel,
   .vm-capture-block,
-  .medical-disclaimer,
   .round-msg,
   .empty,
   .nutrient-section,
-  .share-card-box {
-    background: var(--card-bg) !important;
-    border: var(--card-border) !important;
-    border-radius: var(--card-radius) !important;
-    box-shadow: var(--card-shadow) !important;
+  .share-card-box,
+  .unlock-card {
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 16px !important;
+    box-shadow: none !important;
     box-sizing: border-box;
   }
   .vm-panel,
@@ -803,27 +801,39 @@ st.markdown(
   .pass-card,
   .location-panel,
   .vm-capture-block,
-  .medical-disclaimer,
   .round-msg,
-  .nutrient-section {
-    padding: var(--card-pad) !important;
+  .nutrient-section,
+  .unlock-card {
+    padding: 16px !important;
   }
-  /* Emphasis sections only: soft mint gradient. */
-  .smart-save-card,
-  .pass-card,
-  .ai-report,
-  .checkup-hero.emphasis,
-  .vm-emphasis {
+  /* Soft gradient only on top headers / banners — not every sentence. */
+  .vm-banner,
+  .hero-type.in-hero,
+  .scan-hero-banner {
     background: var(--emphasis-grad) !important;
-    border: 1px solid #99f6e4 !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 16px !important;
   }
   .vm-mark,
   .tip-highlight .vm-mark,
-  mark.vm-mark {
-    background: var(--mark-hi) !important;
+  mark.vm-mark,
+  .tip-highlight strong,
+  .ai-verdict strong,
+  .pass-card p strong,
+  .checkup-hero p strong {
+    background: none !important;
     font-weight: 700 !important;
     color: inherit;
-    padding: 0 0.05em;
+    padding: 0;
+  }
+  .tip-highlight {
+    background: transparent !important;
+    border: none !important;
+    border-left: none !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+    color: #64748B !important;
+    font-weight: 500 !important;
   }
 
   html, body, [class*="css"], .stApp, .stMarkdown, .stText,
@@ -1469,59 +1479,81 @@ st.markdown(
     margin: 0.65rem 0 0.85rem;
   }
   .ai-report h3 {
-    margin: 0 0 0.35rem;
+    margin: 0 0 0.55rem;
     font-family: var(--font-display) !important;
     font-size: 1.08rem;
     font-weight: 750;
     letter-spacing: -0.02em;
     color: #0B1220;
   }
-  .ai-verdict {
-    margin: 0 0 0.55rem;
-    font-family: var(--font-body) !important;
-    font-size: 0.86rem;
-    font-weight: 500;
-    line-height: 1.4;
-    letter-spacing: 0;
-    color: #64748B;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
+  .ai-verdict { display: none !important; }
+  .ai-info-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+  }
+  .ai-info-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    padding: 10px 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+  }
+  .ai-info-row .ai-badge {
+    flex: 0 0 auto;
+  }
+  .ai-info-row .ai-info-text {
+    flex: 1 1 140px;
+    min-width: 0;
+    margin: 0;
+    color: #334155;
+    font-size: 0.84rem;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    word-break: keep-all;
   }
   .ai-badge-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem 0.45rem;
+    gap: 8px;
     margin: 0;
   }
   .ai-badge {
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
-    padding: 0.22rem 0.55rem;
+    padding: 0.28rem 0.7rem;
     border-radius: var(--pill-radius);
-    font-size: 0.72rem;
+    font-size: 0.74rem;
     font-weight: 750;
     letter-spacing: 0;
     border: none;
     line-height: 1.2;
     white-space: nowrap;
+    max-width: 100%;
   }
   .ai-badge.value {
-    background: #064E3B;
+    background: #0f766e;
     color: #ECFDF5;
   }
+  .ai-badge.form,
   .ai-badge.absorb-premium,
-  .ai-badge.absorb-good {
-    background: #F1F5F9;
-    color: #0B1220;
-  }
+  .ai-badge.absorb-good,
   .ai-badge.absorb-budget,
   .ai-badge.absorb-standard {
-    background: #F1F5F9;
-    color: #0B1220;
+    background: #ecfdf5;
+    color: #0f766e;
+    border: 1px solid #99f6e4;
+  }
+  .ai-badge.conclude {
+    background: #0f172a;
+    color: #f8fafc;
   }
   .ai-badge.customs-safe {
     background: #ECFDF5;
@@ -1561,8 +1593,8 @@ st.markdown(
     margin: 0.35rem 0 0.15rem;
   }
   .smart-save-card {
-    border: 1.5px solid #0f766e !important;
-    padding: var(--card-pad) !important;
+    border: 1px solid #e2e8f0 !important;
+    padding: 16px !important;
     display: flex;
     flex-direction: column;
     gap: 0.55rem;
@@ -1624,24 +1656,16 @@ st.markdown(
   }
   .tip-highlight {
     display: block;
-    margin: 0.4rem 0 0;
-    background: #ecfdf5;
-    border-left: 3px solid #0f766e;
-    padding: 8px 12px;
-    border-radius: 8px;
-    color: #0f766e;
+    margin: 0.35rem 0 0;
+    background: transparent !important;
+    border: none !important;
+    padding: 0 !important;
+    color: #64748B !important;
     font-size: 0.84rem;
-    font-weight: 600;
+    font-weight: 500 !important;
     line-height: 1.4;
     overflow-wrap: anywhere;
     word-break: keep-all;
-  }
-  .tip-highlight strong,
-  .ai-verdict strong,
-  .pass-card p strong,
-  .checkup-hero p strong {
-    background: var(--mark-hi);
-    font-weight: 700;
   }
   .sample-panel {
     margin: 0.55rem 0 0.65rem;
@@ -1679,9 +1703,9 @@ st.markdown(
     grid-template-columns: 1fr;
     gap: 0.18rem;
     align-items: start;
-    background: #F0FDFA;
-    border: 1px solid #99F6E4;
-    border-radius: 999px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
     padding: 0.55rem 0.95rem;
   }
   .dose-row .dose-label {
@@ -1866,10 +1890,26 @@ st.markdown(
     color: #1F2937;
   }
   .duty-item:last-child { border-bottom: 0; }
-  .pass-card {
+  .pass-card,
+  .unlock-card {
     margin: 0.85rem 0 0.35rem;
     color: #0B1220;
+    position: relative;
+    overflow: hidden;
   }
+  .unlock-card {
+    padding-top: 20px !important;
+  }
+  .unlock-card .unlock-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #0f766e 0%, #14b8a6 100%);
+  }
+  .unlock-card h3,
+  .unlock-card .vm-panel-title,
   .pass-card h4 {
     margin: 0 0 0.35rem;
     font-family: var(--font-display) !important;
@@ -1878,6 +1918,13 @@ st.markdown(
     letter-spacing: -0.025em;
     color: #0B1220;
     line-height: 1.25;
+  }
+  .unlock-card .unlock-blurb {
+    margin: 0 0 0.15rem;
+    color: #64748B;
+    font-size: 0.84rem;
+    font-weight: 500;
+    line-height: 1.4;
   }
   .pass-card p {
     margin: 0 0 0.55rem;
@@ -3248,24 +3295,31 @@ st.markdown(
   }
   .medical-disclaimer {
     margin: 0.85rem 0 0.35rem;
-    color: #4B5563;
-    font-size: 0.76rem;
-    line-height: 1.4;
+    background: #f8fafc !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 12px !important;
+    padding: 12px 14px !important;
+    box-shadow: none !important;
+    color: #475569 !important;
+    font-size: 12px !important;
+    line-height: 1.45;
+    font-weight: 500;
   }
   .medical-disclaimer strong {
-    display: block;
-    margin: 0 0 0.4rem;
+    display: inline;
+    margin: 0;
     padding: 0;
-    color: #0B1220;
-    font-size: 0.8rem;
+    color: #334155;
+    font-size: 12px;
     font-weight: 750;
     letter-spacing: 0;
+    text-transform: none;
   }
   .medical-disclaimer-body {
-    display: block;
+    display: inline;
     margin: 0;
-    color: #4B5563;
-    font-size: 0.76rem;
+    color: #475569;
+    font-size: 12px;
     line-height: 1.45;
     font-weight: 500;
   }
@@ -6545,11 +6599,39 @@ def render_ai_purchase_report(
         peer_units=peers,
         lang=lang,
     )
-    customs_cls = (
-        "customs-safe" if badges.customs_code == "safe" else "customs-caution"
+    score = int(badges.value_score)
+    value_badge = f"{score}/100"
+    if score >= 85:
+        value_text = t("report_badge_value_high", lang).format(score=score).split("·", 1)[-1].strip()
+    elif score >= 70:
+        value_text = t("report_badge_value", lang).format(score=score).split("·", 1)[-1].strip()
+    else:
+        value_text = t("report_badge_value_ok", lang).format(score=score).split("·", 1)[-1].strip()
+    form_code = badges.absorption_code
+    if form_code == "premium":
+        form_line = t("report_info_form_premium", lang)
+    elif form_code == "good":
+        form_line = t("report_info_form_good", lang)
+    else:
+        form_line = t("report_info_form", lang)
+    form_badge, form_text = (
+        (form_line.split("·", 1)[0].strip(), form_line.split("·", 1)[-1].strip())
+        if "·" in form_line
+        else ("Form", form_line)
     )
-    absorb_cls = f"absorb-{badges.absorption_code}"
-    verdict = clip_copy(build_verdict(badges, lang), max_chars=88)
+    if badges.customs_code == "caution":
+        conclude_line = t("report_info_conclude_caution", lang)
+    elif score < 70:
+        conclude_line = t("report_info_conclude_compare", lang)
+    else:
+        conclude_line = t("report_info_conclude", lang)
+    conclude_badge = (
+        "주의" if lang == LANG_KO else ("注意" if lang == LANG_ZH else "Note")
+    )
+    if badges.customs_code != "caution" and score >= 70:
+        conclude_badge = (
+            "결론" if lang == LANG_KO else ("结论" if lang == LANG_ZH else "Takeaway")
+        )
     report_kicker = (
         "购买报告" if lang == LANG_ZH else ("구매 리포트" if lang == LANG_KO else "Purchase report")
     )
@@ -6557,11 +6639,19 @@ def render_ai_purchase_report(
         f'<div class="ai-report">'
         f'<p class="vm-kicker">{esc(report_kicker)}</p>'
         f"<h3>{esc(t('report_title', lang))}</h3>"
-        f'<p class="round-msg">{esc(verdict)}</p>'
-        f'<div class="ai-badge-row" style="margin-top:0.55rem;">'
-        f'<span class="ai-badge value">{esc(t("report_badge_value", lang).format(score=badges.value_score))}</span>'
-        f'<span class="ai-badge {absorb_cls}">{esc(t("report_badge_absorb", lang).format(label=badges.absorption_label))}</span>'
-        f'<span class="ai-badge {customs_cls}">{esc(t("report_badge_customs", lang).format(label=badges.customs_label))}</span>'
+        f'<div class="ai-info-stack">'
+        f'<div class="ai-info-row">'
+        f'<span class="ai-badge value">{esc(value_badge)}</span>'
+        f'<p class="ai-info-text">{esc(value_text)}</p>'
+        f"</div>"
+        f'<div class="ai-info-row">'
+        f'<span class="ai-badge form">{esc(form_badge)}</span>'
+        f'<p class="ai-info-text">{esc(form_text)}</p>'
+        f"</div>"
+        f'<div class="ai-info-row">'
+        f'<span class="ai-badge conclude">{esc(conclude_badge)}</span>'
+        f'<p class="ai-info-text">{esc(conclude_line)}</p>'
+        f"</div>"
         f"</div></div>",
         unsafe_allow_html=True,
     )
@@ -6575,9 +6665,9 @@ def render_ai_purchase_report(
         f'<div class="ai-section">'
         f'<p class="vm-kicker">{esc(smart_kicker)}</p>'
         f"<h4>{esc(t('report_smart_title', lang))}</h4>"
-        f'<p class="tip-highlight"><span class="vm-mark">'
+        f'<p class="tip-highlight">'
         f'{esc(clip_copy(t("report_smart_blurb", lang), max_chars=72))}'
-        f"</span></p>"
+        f"</p>"
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -6609,8 +6699,7 @@ def render_ai_purchase_report(
                 '<div class="price-row now">'
                 f'<span class="price-tag">{esc(t("report_smart_now", lang))}</span>'
                 f'<span class="price-now">'
-                f'<span class="vm-mark">{_aud(save.alt_unit)}</span>'
-                f"{esc(unit_suffix)}</span>"
+                f"{_aud(save.alt_unit)}{esc(unit_suffix)}</span>"
                 "</div></div></article>",
                 unsafe_allow_html=True,
             )
@@ -6660,7 +6749,7 @@ def render_ai_purchase_report(
         f'<p class="vm-kicker">{esc(dose_kicker)}</p>'
         f"<h4>{esc(t('report_dose_title', lang))}</h4>"
         + (
-            f'<p class="tip-highlight"><span class="vm-mark">{esc(dose_tip)}</span></p>'
+            f'<p class="tip-highlight">{esc(dose_tip)}</p>'
             if dose_tip
             else ""
         )
@@ -6683,8 +6772,8 @@ def render_ai_purchase_report(
         f'<div class="ai-section">'
         f'<p class="vm-kicker">{esc(syn_kicker)}</p>'
         f"<h4>{esc(t('report_synergy_title', lang))}</h4>"
-        f'<p class="tip-highlight"><span class="vm-mark">'
-        f'{esc(clip_copy(syn.reason, max_chars=72))}</span></p>'
+        f'<p class="tip-highlight">'
+        f'{esc(clip_copy(syn.reason, max_chars=72))}</p>'
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -6831,12 +6920,12 @@ def render_ai_purchase_report(
 
 def render_medical_disclaimer() -> None:
     lang = current_lang()
-    # Title and body are separate block nodes so Streamlit never glues labels.
+    # Single tidy line with an explicit separator so Streamlit cannot glue words.
+    line = (
+        f"{t('medical_disclaimer_title', lang)} · {t('medical_disclaimer', lang)}"
+    )
     st.markdown(
-        f'<div class="medical-disclaimer">'
-        f'<strong>{esc(t("medical_disclaimer_title", lang))}</strong>'
-        f'<span class="medical-disclaimer-body">{esc(t("medical_disclaimer", lang))}</span>'
-        f"</div>",
+        f'<div class="medical-disclaimer">{esc(line)}</div>',
         unsafe_allow_html=True,
     )
 
@@ -6954,13 +7043,12 @@ def checkup_is_unlocked() -> bool:
 def render_checkup_unlock_gate(lang: str) -> None:
     """A$7.99 unlock card when real uploads are locked — samples stay free."""
     st.markdown(
-        vm_summary_panel(
-            kicker=t("mode_checkup", lang),
-            title=t("checkup_unlock_title", lang),
-            body=t("checkup_unlock_blurb", lang),
-            chips=[clip_copy(t("checkup_unlock_hint", lang), max_chars=48)],
-            css_class="pass-card",
-        ),
+        f'<div class="unlock-card">'
+        f'<div class="unlock-bar" aria-hidden="true"></div>'
+        f'<p class="vm-kicker">{esc(t("mode_checkup", lang))}</p>'
+        f'<h3 class="vm-panel-title">{esc(t("checkup_unlock_title", lang))}</h3>'
+        f'<p class="unlock-blurb">{esc(t("checkup_unlock_blurb", lang))}</p>'
+        f"</div>",
         unsafe_allow_html=True,
     )
     if st.button(
@@ -7043,8 +7131,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         f'<div class="sample-panel">'
         f'<p class="vm-kicker">{esc(t("checkup_samples_kicker", lang))}</p>'
         f"<h3>{esc(t('checkup_samples_free', lang))}</h3>"
-        f'<p class="tip-highlight"><span class="vm-mark">'
-        f'{esc(t("checkup_samples", lang))}</span></p>'
+        f'<p class="tip-highlight">{esc(t("checkup_samples", lang))}</p>'
         f"</div>",
         unsafe_allow_html=True,
     )
