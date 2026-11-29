@@ -1897,16 +1897,155 @@ st.markdown(
     position: relative;
     overflow: hidden;
   }
-  .unlock-card {
-    padding-top: 20px !important;
+  /* VIP SERVICE premium unlock card — distinct from free sample area */
+  .unlock-card.vip-card {
+    padding: 0 !important;
+    border: 1.5px solid #0f766e !important;
+    border-radius: 18px !important;
+    background: #ffffff !important;
+    box-shadow: 0 8px 24px rgba(15, 118, 110, 0.12) !important;
   }
-  .unlock-card .unlock-bar {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 4px;
-    background: linear-gradient(90deg, #0f766e 0%, #14b8a6 100%);
+  .unlock-card .vip-header {
+    padding: 16px 16px 14px;
+    background: linear-gradient(135deg, #0f766e 0%, #0f172a 100%);
+    color: #f0fdfa;
+  }
+  .unlock-card .vip-badge {
+    display: inline-flex;
+    align-items: center;
+    margin: 0 0 0.55rem;
+    padding: 0.28rem 0.75rem;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #d97706 0%, #f59e0b 100%);
+    color: #ffffff;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    line-height: 1.2;
+  }
+  .unlock-card .vip-header .vm-kicker {
+    color: #99f6e4 !important;
+  }
+  .unlock-card .vip-header h3,
+  .unlock-card .vip-header .vm-panel-title {
+    margin: 0 0 0.2rem;
+    color: #f0fdfa !important;
+    font-size: 1.15rem !important;
+    font-weight: 750 !important;
+    line-height: 1.25 !important;
+  }
+  .unlock-card .vip-price {
+    margin: 0.35rem 0 0;
+    color: #fef3c7;
+    font-family: var(--font-display) !important;
+    font-size: 1.65rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+  .unlock-card .vip-price span {
+    font-size: 0.78rem;
+    font-weight: 650;
+    letter-spacing: 0;
+    color: #99f6e4;
+    margin-left: 0.35rem;
+  }
+  .unlock-card .vip-body {
+    padding: 14px 16px 16px;
+  }
+  .vip-steps {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0 0 12px;
+  }
+  .vip-step {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    min-width: 0;
+    padding: 10px 10px 11px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    box-sizing: border-box;
+  }
+  .vip-step .vip-ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.55rem;
+    height: 1.55rem;
+    border-radius: 999px;
+    background: #ecfdf5;
+    color: #0f766e;
+    font-size: 0.72rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+  .vip-step .vip-step-title {
+    margin: 0;
+    color: #0f172a;
+    font-size: 0.72rem;
+    font-weight: 750;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+  }
+  .vip-step .vip-step-sub {
+    margin: 0;
+    color: #64748B;
+    font-size: 0.66rem;
+    font-weight: 500;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    word-break: keep-all;
+  }
+  .vip-compare {
+    display: grid;
+    gap: 6px;
+    margin: 0 0 4px;
+  }
+  .vip-compare-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 0;
+    padding: 8px 10px;
+    border-radius: 10px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  .vip-compare-row.free {
+    background: #f8fafc;
+    color: #475569;
+    border: 1px solid #e2e8f0;
+  }
+  .vip-compare-row.vip {
+    background: #ecfdf5;
+    color: #0f766e;
+    border: 1px solid #99f6e4;
+  }
+  .vip-compare-row .tag {
+    flex: 0 0 auto;
+    display: inline-flex;
+    padding: 0.12rem 0.45rem;
+    border-radius: 999px;
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    line-height: 1.2;
+  }
+  .vip-compare-row.free .tag {
+    background: #e2e8f0;
+    color: #475569;
+  }
+  .vip-compare-row.vip .tag {
+    background: #0f766e;
+    color: #ecfdf5;
   }
   .unlock-card h3,
   .unlock-card .vm-panel-title,
@@ -1925,6 +2064,27 @@ st.markdown(
     font-size: 0.84rem;
     font-weight: 500;
     line-height: 1.4;
+  }
+  /* VIP unlock CTA — taller, heavier teal action */
+  div[data-testid="stElementContainer"]:has(+ div[data-testid="stElementContainer"] .vip-cta-mark),
+  div[data-testid="stVerticalBlock"]:has(.vip-cta-mark) > div[data-testid="stElementContainer"]:has(.stButton) .stButton > button[kind="primary"],
+  div[data-testid="stColumn"]:has(.vip-cta-mark) .stButton > button,
+  div[data-testid="stVerticalBlock"]:has(.vip-cta-mark) .stButton > button[kind="primary"] {
+    min-height: 48px !important;
+    height: 48px !important;
+    border-radius: 14px !important;
+    font-weight: 800 !important;
+    font-size: 0.95rem !important;
+    background: #0f766e !important;
+    border: none !important;
+    color: #ffffff !important;
+    box-shadow: 0 6px 16px rgba(15, 118, 110, 0.22) !important;
+  }
+  @media (max-width: 420px) {
+    .vip-steps { gap: 6px; }
+    .vip-step { padding: 8px 8px 9px; }
+    .vip-step .vip-step-title { font-size: 0.68rem; }
+    .vip-step .vip-step-sub { font-size: 0.62rem; }
   }
   .pass-card p {
     margin: 0 0 0.55rem;
@@ -7041,14 +7201,50 @@ def checkup_is_unlocked() -> bool:
 
 
 def render_checkup_unlock_gate(lang: str) -> None:
-    """A$7.99 unlock card when real uploads are locked — samples stay free."""
+    """VIP SERVICE unlock card — premium vs free samples, A$7.99 CTA."""
+    free_tag = "FREE" if lang == LANG_EN else ("免费" if lang == LANG_ZH else "무료")
+    vip_tag = "VIP"
     st.markdown(
-        f'<div class="unlock-card">'
-        f'<div class="unlock-bar" aria-hidden="true"></div>'
+        f'<div class="unlock-card vip-card">'
+        f'<div class="vip-header">'
+        f'<span class="vip-badge">{esc(t("checkup_vip_badge", lang))}</span>'
         f'<p class="vm-kicker">{esc(t("mode_checkup", lang))}</p>'
         f'<h3 class="vm-panel-title">{esc(t("checkup_unlock_title", lang))}</h3>'
-        f'<p class="unlock-blurb">{esc(t("checkup_unlock_blurb", lang))}</p>'
-        f"</div>",
+        f'<p class="vip-price">{esc(t("checkup_unlock_price", lang))}'
+        f'<span>{esc(t("checkup_unlock_price_note", lang))}</span></p>'
+        f"</div>"
+        f'<div class="vip-body">'
+        f'<div class="vip-steps">'
+        f'<div class="vip-step">'
+        f'<span class="vip-ico" aria-hidden="true">1</span>'
+        f'<p class="vip-step-title">{esc(t("checkup_vip_step1_title", lang))}</p>'
+        f'<p class="vip-step-sub">{esc(t("checkup_vip_step1_sub", lang))}</p>'
+        f"</div>"
+        f'<div class="vip-step">'
+        f'<span class="vip-ico" aria-hidden="true">2</span>'
+        f'<p class="vip-step-title">{esc(t("checkup_vip_step2_title", lang))}</p>'
+        f'<p class="vip-step-sub">{esc(t("checkup_vip_step2_sub", lang))}</p>'
+        f"</div>"
+        f'<div class="vip-step">'
+        f'<span class="vip-ico" aria-hidden="true">3</span>'
+        f'<p class="vip-step-title">{esc(t("checkup_vip_step3_title", lang))}</p>'
+        f'<p class="vip-step-sub">{esc(t("checkup_vip_step3_sub", lang))}</p>'
+        f"</div>"
+        f"</div>"
+        f'<div class="vip-compare">'
+        f'<p class="vip-compare-row free">'
+        f'<span class="tag">{esc(free_tag)}</span>'
+        f'<span>{esc(t("checkup_vip_free_line", lang))}</span></p>'
+        f'<p class="vip-compare-row vip">'
+        f'<span class="tag">{esc(vip_tag)}</span>'
+        f'<span>{esc(t("checkup_vip_paid_line", lang))}</span></p>'
+        f"</div>"
+        f"</div></div>",
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        '<div class="vip-cta-mark" aria-hidden="true" '
+        'style="height:0;margin:0;padding:0;overflow:hidden;"></div>',
         unsafe_allow_html=True,
     )
     if st.button(
