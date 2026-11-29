@@ -1494,29 +1494,47 @@ st.markdown(
     margin: 0;
   }
   .ai-info-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    align-items: start;
+    column-gap: 10px;
+    row-gap: 0;
     margin: 0;
     padding: 10px 12px;
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 12px;
   }
-  .ai-info-row .ai-badge {
-    flex: 0 0 auto;
+  .ai-info-row .ai-check {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    background: #ecfdf5;
+    color: #0f766e;
+    font-size: 0.85rem;
+    font-weight: 800;
+    line-height: 1;
+    flex: 0 0 28px;
   }
   .ai-info-row .ai-info-text {
-    flex: 1 1 140px;
     min-width: 0;
     margin: 0;
     color: #334155;
     font-size: 0.84rem;
     font-weight: 600;
-    line-height: 1.35;
+    line-height: 1.4;
     overflow-wrap: anywhere;
     word-break: keep-all;
+  }
+  .ai-info-row .ai-info-text strong {
+    display: block;
+    margin: 0 0 0.15rem;
+    color: #0f172a;
+    font-size: 0.82rem;
+    font-weight: 750;
   }
   .ai-badge-row {
     display: flex;
@@ -1897,13 +1915,30 @@ st.markdown(
     position: relative;
     overflow: hidden;
   }
+  /* VIP SERVICE stack — one column, no overlapping Streamlit siblings */
+  .vip-stack {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+    margin: 0.85rem 0 0.5rem !important;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .vip-stack),
+  div[data-testid="stVerticalBlock"]:has(.vip-stack) {
+    gap: 12px !important;
+  }
   /* VIP SERVICE premium unlock card — distinct from free sample area */
   .unlock-card.vip-card {
     padding: 0 !important;
+    margin: 0 !important;
     border: 1.5px solid #0f766e !important;
     border-radius: 18px !important;
     background: #ffffff !important;
     box-shadow: 0 8px 24px rgba(15, 118, 110, 0.12) !important;
+    overflow: hidden !important;
+    position: relative !important;
+    z-index: 1 !important;
   }
   .unlock-card .vip-header {
     padding: 16px 16px 14px;
@@ -2065,11 +2100,10 @@ st.markdown(
     font-weight: 500;
     line-height: 1.4;
   }
-  /* VIP unlock CTA — taller, heavier teal action */
-  div[data-testid="stElementContainer"]:has(+ div[data-testid="stElementContainer"] .vip-cta-mark),
-  div[data-testid="stVerticalBlock"]:has(.vip-cta-mark) > div[data-testid="stElementContainer"]:has(.stButton) .stButton > button[kind="primary"],
-  div[data-testid="stColumn"]:has(.vip-cta-mark) .stButton > button,
-  div[data-testid="stVerticalBlock"]:has(.vip-cta-mark) .stButton > button[kind="primary"] {
+  /* VIP unlock CTA — taller, heavier teal action (marker sits beside the button) */
+  div[data-testid="stVerticalBlock"]:has(.vip-cta-mark) .stButton > button,
+  div[data-testid="stVerticalBlock"]:has(.vip-cta-mark) .stButton > button[kind="primary"],
+  div[data-testid="stVerticalBlock"]:has(.vip-stack) .stButton > button[kind="primary"] {
     min-height: 48px !important;
     height: 48px !important;
     border-radius: 14px !important;
@@ -2079,6 +2113,19 @@ st.markdown(
     border: none !important;
     color: #ffffff !important;
     box-shadow: 0 6px 16px rgba(15, 118, 110, 0.22) !important;
+    position: relative !important;
+    z-index: 2 !important;
+  }
+  .vip-stack .medical-disclaimer,
+  .vip-disclaimer.medical-disclaimer {
+    margin: 0 !important;
+  }
+  .nutrient-deal-tag.in-card {
+    display: inline-flex !important;
+    margin: 0 0 0.35rem !important;
+    max-width: 100%;
+    position: relative !important;
+    z-index: 1 !important;
   }
   @media (max-width: 420px) {
     .vip-steps { gap: 6px; }
@@ -5481,6 +5528,7 @@ def render_deal_card(
     rank: int,
     row: Recommendation,
     nearest: NearestStore | None = None,
+    nutrient_label: str | None = None,
 ) -> str:
     # Flat one-line HTML: Streamlit markdown treats indented blocks as code.
     # Single-SKU guard: real HTTP packshots only — never SVG bottle drawings.
@@ -5589,11 +5637,25 @@ def render_deal_card(
         if has_off
         else ""
     )
+    # Nutrient pill lives inside the card top — never a floating sibling markdown.
+    nutrient_html = ""
+    if (nutrient_label or "").strip():
+        tag = nutrient_deal_tag_html(nutrient_label or "", lang=lang).replace(
+            'class="nutrient-deal-tag"',
+            'class="nutrient-deal-tag in-card"',
+            1,
+        )
+        nutrient_html = (
+            '<div class="deal-nutrient-top" style="padding:0.65rem 0.85rem 0;'
+            'background:#FFFFFF;box-sizing:border-box;">'
+            f"{tag}</div>"
+        )
     # Block rows + explicit gaps — Streamlit KaTeX must not see raw $ amounts.
     return (
         '<article class="deal-card" style="background:#FFFFFF;border:1px solid rgba(15,23,42,0.07);'
         'border-radius:18px;overflow:hidden;display:flex;flex-direction:column;width:100%;'
         'box-sizing:border-box;box-shadow:0 8px 22px rgba(15,23,42,0.05);">'
+        f"{nutrient_html}"
         f"{media}"
         '<div class="deal-body" style="padding:0.85rem 0.9rem 1rem;display:flex;'
         'flex-direction:column;gap:0.5rem;flex:1 1 auto;min-width:0;box-sizing:border-box;">'
@@ -6084,16 +6146,12 @@ def render_recommend_step() -> None:
                 else nearest_from_recommendation(row)
             )
             try:
-                if nlabel:
-                    st.markdown(
-                        nutrient_deal_tag_html(nlabel, lang=lang),
-                        unsafe_allow_html=True,
-                    )
                 st.markdown(
                     render_deal_card(
                         rank,
                         row,
                         nearest=nearest,
+                        nutrient_label=nlabel or None,
                     ),
                     unsafe_allow_html=True,
                 )
@@ -6774,10 +6832,13 @@ def render_ai_purchase_report(
         form_line = t("report_info_form_good", lang)
     else:
         form_line = t("report_info_form", lang)
-    form_badge, form_text = (
+    form_title, form_text = (
         (form_line.split("·", 1)[0].strip(), form_line.split("·", 1)[-1].strip())
         if "·" in form_line
-        else ("Form", form_line)
+        else (
+            ("제형" if lang == LANG_KO else ("剂型" if lang == LANG_ZH else "Form")),
+            form_line,
+        )
     )
     if badges.customs_code == "caution":
         conclude_line = t("report_info_conclude_caution", lang)
@@ -6785,32 +6846,36 @@ def render_ai_purchase_report(
         conclude_line = t("report_info_conclude_compare", lang)
     else:
         conclude_line = t("report_info_conclude", lang)
-    conclude_badge = (
+    conclude_title = (
         "주의" if lang == LANG_KO else ("注意" if lang == LANG_ZH else "Note")
     )
     if badges.customs_code != "caution" and score >= 70:
-        conclude_badge = (
+        conclude_title = (
             "결론" if lang == LANG_KO else ("结论" if lang == LANG_ZH else "Takeaway")
         )
+    value_title = (
+        f"{value_badge} · {value_text}" if value_text else value_badge
+    )
     report_kicker = (
         "购买报告" if lang == LANG_ZH else ("구매 리포트" if lang == LANG_KO else "Purchase report")
     )
+    # Fixed ✓ column + text column so rows stay aligned across languages.
     st.markdown(
         f'<div class="ai-report">'
         f'<p class="vm-kicker">{esc(report_kicker)}</p>'
         f"<h3>{esc(t('report_title', lang))}</h3>"
         f'<div class="ai-info-stack">'
         f'<div class="ai-info-row">'
-        f'<span class="ai-badge value">{esc(value_badge)}</span>'
-        f'<p class="ai-info-text">{esc(value_text)}</p>'
+        f'<span class="ai-check" aria-hidden="true">✓</span>'
+        f'<p class="ai-info-text"><strong>{esc(value_title)}</strong></p>'
         f"</div>"
         f'<div class="ai-info-row">'
-        f'<span class="ai-badge form">{esc(form_badge)}</span>'
-        f'<p class="ai-info-text">{esc(form_text)}</p>'
+        f'<span class="ai-check" aria-hidden="true">✓</span>'
+        f'<p class="ai-info-text"><strong>{esc(form_title)}</strong>{esc(form_text)}</p>'
         f"</div>"
         f'<div class="ai-info-row">'
-        f'<span class="ai-badge conclude">{esc(conclude_badge)}</span>'
-        f'<p class="ai-info-text">{esc(conclude_line)}</p>'
+        f'<span class="ai-check" aria-hidden="true">✓</span>'
+        f'<p class="ai-info-text"><strong>{esc(conclude_title)}</strong>{esc(conclude_line)}</p>'
         f"</div>"
         f"</div></div>",
         unsafe_allow_html=True,
@@ -7142,11 +7207,12 @@ def render_checkup_nutrient_deals(selected_names: list[str], *, key_prefix: str 
                 else nearest_from_recommendation(row)
             )
             st.markdown(
-                nutrient_deal_tag_html(nlabel, lang=lang),
-                unsafe_allow_html=True,
-            )
-            st.markdown(
-                render_deal_card(rank, row, nearest=nearest),
+                render_deal_card(
+                    rank,
+                    row,
+                    nearest=nearest,
+                    nutrient_label=nlabel,
+                ),
                 unsafe_allow_html=True,
             )
             render_tracked_deal_button(
@@ -7201,15 +7267,19 @@ def checkup_is_unlocked() -> bool:
 
 
 def render_checkup_unlock_gate(lang: str) -> None:
-    """VIP SERVICE unlock card — premium vs free samples, A$7.99 CTA."""
+    """VIP SERVICE unlock stack: badge → title → 3 steps → Unlock → disclaimer."""
     free_tag = "FREE" if lang == LANG_EN else ("免费" if lang == LANG_ZH else "무료")
     vip_tag = "VIP"
+    disclaimer = (
+        f"{t('medical_disclaimer_title', lang)} · {t('medical_disclaimer', lang)}"
+    )
+    # One flex column stack so Streamlit siblings cannot overlap the VIP card.
     st.markdown(
+        f'<div class="vip-stack">'
         f'<div class="unlock-card vip-card">'
         f'<div class="vip-header">'
         f'<span class="vip-badge">{esc(t("checkup_vip_badge", lang))}</span>'
-        f'<p class="vm-kicker">{esc(t("mode_checkup", lang))}</p>'
-        f'<h3 class="vm-panel-title">{esc(t("checkup_unlock_title", lang))}</h3>'
+        f'<h3 class="vm-panel-title">{esc(t("mode_checkup", lang))}</h3>'
         f'<p class="vip-price">{esc(t("checkup_unlock_price", lang))}'
         f'<span>{esc(t("checkup_unlock_price_note", lang))}</span></p>'
         f"</div>"
@@ -7239,12 +7309,10 @@ def render_checkup_unlock_gate(lang: str) -> None:
         f'<span class="tag">{esc(vip_tag)}</span>'
         f'<span>{esc(t("checkup_vip_paid_line", lang))}</span></p>'
         f"</div>"
-        f"</div></div>",
-        unsafe_allow_html=True,
-    )
-    st.markdown(
-        '<div class="vip-cta-mark" aria-hidden="true" '
-        'style="height:0;margin:0;padding:0;overflow:hidden;"></div>',
+        f"</div></div>"
+        f'<div class="vip-cta-mark" aria-hidden="true" '
+        f'style="height:0;margin:0;padding:0;overflow:hidden;"></div>'
+        f"</div>",
         unsafe_allow_html=True,
     )
     if st.button(
@@ -7265,6 +7333,10 @@ def render_checkup_unlock_gate(lang: str) -> None:
             session_id=ensure_anon_session_id(),
         )
         st.rerun()
+    st.markdown(
+        f'<div class="medical-disclaimer vip-disclaimer">{esc(disclaimer)}</div>',
+        unsafe_allow_html=True,
+    )
 
 
 def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
