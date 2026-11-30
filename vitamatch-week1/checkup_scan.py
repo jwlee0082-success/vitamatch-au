@@ -437,48 +437,69 @@ def normalize_label(text: str | None) -> str:
 
     status_code = ""
     parenthetical = ""
+
+    def _apply_status(token: str) -> None:
+        nonlocal status_code, parenthetical
+        tok = (token or "").lower()
+        if tok == "below" or tok == "low":
+            status_code, parenthetical = "low", "Below Reference Range"
+        elif tok == "above" or tok == "high":
+            status_code, parenthetical = "high", "Above Reference Range"
+        elif "border" in tok:
+            status_code = "borderline"
+            parenthetical = ""
+        elif tok == "noted":
+            status_code = "noted"
+            parenthetical = ""
+
     # Iron Below / Iron Below range / Iron Above reference range → full canonical.
     below_above = re.search(
         r"(?i)\s+(below|above)(?:\s+(?:the\s*)?(?:reference\s*)?range)?\s*$",
         raw,
     )
     if below_above:
-        token = below_above.group(1).lower()
         raw = raw[: below_above.start()].strip()
-        if token == "below":
-            status_code, parenthetical = "low", "Below Reference Range"
-        else:
-            status_code, parenthetical = "high", "Above Reference Range"
+        _apply_status(below_above.group(1))
     else:
-        # Glued lowercase suffix: Ironlow / VitaminDhigh.
-        compact = re.sub(r"\s+", "", raw)
-        glued = re.match(r"(?i)^(.+?)(low|high|borderline|noted)$", compact)
-        if glued and glued.group(1) and " " not in raw.strip():
-            raw = glued.group(1)
-            raw = re.sub(r"([a-z])([A-Z])", r"\1 \2", raw)
-            token = glued.group(2).lower()
-            if token == "low":
-                status_code, parenthetical = "low", "Below Reference Range"
-            elif token == "high":
-                status_code, parenthetical = "high", "Above Reference Range"
-            elif "border" in token:
-                status_code = "borderline"
-            else:
-                status_code = "noted"
+        # Explicit spaced status words: "Iron low".
+        trail = re.search(r"(?i)\s+(low|high|borderline|noted)\s*$", raw)
+        if trail:
+            raw = raw[: trail.start()].strip()
+            _apply_status(trail.group(1))
         else:
-            # Explicit spaced status words: "Iron low".
-            trail = re.search(r"(?i)\s+(low|high|borderline|noted)\s*$", raw)
-            if trail:
-                word = trail.group(1).lower()
-                raw = raw[: trail.start()].strip()
-                if word == "low":
-                    status_code, parenthetical = "low", "Below Reference Range"
-                elif word == "high":
-                    status_code, parenthetical = "high", "Above Reference Range"
-                elif "border" in word:
-                    status_code = "borderline"
-                else:
-                    status_code = "noted"
+            # Glued suffix on whole string or last token after camelCase:
+            # Ironlow / VitaminDhigh → Vitamin Dhigh → peel "high" from "Dhigh".
+            parts = raw.split()
+            peeled = False
+            if parts:
+                last = parts[-1]
+                glued_last = re.match(
+                    r"(?i)^([A-Za-z].*?)(low|high|borderline|noted)$", last
+                )
+                if glued_last and glued_last.group(1):
+                    head = glued_last.group(1)
+                    # Avoid treating plain words like "yellow" — require prior alnum
+                    # nutrient stem of length ≥1 and status not the whole token.
+                    if len(head) >= 1 and head.lower() not in {
+                        "bel",
+                        "yel",
+                        "shal",
+                        "wil",
+                        "fol",
+                    }:
+                        parts = parts[:-1] + ([head] if head else [])
+                        raw = " ".join(p for p in parts if p).strip()
+                        _apply_status(glued_last.group(2))
+                        peeled = True
+            if not peeled:
+                compact = re.sub(r"\s+", "", raw)
+                glued = re.match(
+                    r"(?i)^(.+?)(low|high|borderline|noted)$", compact
+                )
+                if glued and glued.group(1) and " " not in raw.strip():
+                    raw = glued.group(1)
+                    raw = re.sub(r"([a-z])([A-Z])", r"\1 \2", raw)
+                    _apply_status(glued.group(2))
 
     raw = re.sub(r"\s+", " ", raw).strip(" .,;:·-–—")
     if re.search(r"(?i)omega\s*[- ]?\s*3", raw):
@@ -769,10 +790,15 @@ def build_finding_detail_sections(
     }
     lang_key = "zh" if lang == LANG_ZH else ("ko" if lang == LANG_KO else "en")
     bodies = catalog.get(family, catalog["general"]).get(lang_key) or catalog["general"]["en"]
-    # Optionally prepend model blurb into section 1 when it adds non-empty context.
+    # Optionally prepend model blurb into section 1 when it adds real context.
     meaning = bodies[0]
-    if blurb and blurb.lower() not in meaning.lower():
-        meaning = f"{blurb} {meaning}".strip()
+    if (
+        blurb
+        and len(blurb) >= 12
+        and blurb.lower() not in meaning.lower()
+        and not re.search(r"[\uFFFD⊗\u2297\u00D7]", blurb)
+    ):
+        meaning = f"{blurb.strip()} {meaning}".strip()
     return [
         (h[0], meaning),
         (h[1], bodies[1]),

@@ -1120,9 +1120,10 @@ st.markdown(
     right: 0 !important;
     bottom: 0 !important;
     z-index: 9999 !important;
+    height: auto !important;
     width: 100% !important;
-    max-width: 960px !important;
-    margin: 0 auto !important;
+    max-width: 100% !important;
+    margin: 0 !important;
     padding: 0 !important;
     background: #ffffff !important;
     border: none !important;
@@ -1382,6 +1383,11 @@ st.markdown(
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
+  }
+  /* Keep primary CTAs (Continue to plan / Analyse report) clear of the dock */
+  .stButton > button,
+  div.stButton > button {
+    margin-bottom: 4px;
   }
   .stButton > button[kind="primary"],
   div.stButton > button[kind="primary"] {
@@ -4137,8 +4143,8 @@ st.markdown(
   }
   .checkup-finding .finding-detail li,
   .checkup-finding .detail-block {
-    margin: 0 0 10px !important;
-    padding: 12px 14px !important;
+    margin: 0 0 12px !important;
+    padding: 16px 18px !important;
     border-radius: 12px !important;
     background: #f8fafc !important;
     border: 1px solid #eef2f7 !important;
@@ -8556,12 +8562,13 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
             body = re.sub(r"[\uFFFD\u2297\u00D7\u25A1⊗]+", "", body or "").strip()
             if not heading or not body:
                 continue
-            # Separate block elements + <br> so title/body never concatenate.
+            # Separate block elements so title/body never concatenate
+            # (avoids "checkpointsPair" / "criteriaShop" / "adviceIron" glue).
             detail_blocks.append(
                 '<div class="detail-block">'
-                f'<div class="detail-title">{esc(heading)}</div>'
+                f'<p class="detail-title">{esc(heading)}</p>'
                 "<br/>"
-                f'<div class="detail-body">{esc(body)}</div>'
+                f'<p class="detail-body">{esc(body)}</p>'
                 "</div>"
             )
         if not detail_blocks:
