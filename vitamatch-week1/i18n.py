@@ -93,6 +93,11 @@ UI: dict[str, dict[str, str]] = {
      'en': 'Align the label inside the frame',
      'ko': '라벨을 가이드 프레임 안에 맞춰 주세요',
  },
+ 'compress_guide_checkup': {
+     'zh': '将已打码体检单对准框内（自动压缩）',
+     'en': 'Frame your redacted report — we compress first',
+     'ko': '가린 검진지를 프레임에 맞추세요 · 먼저 압축합니다',
+ },
  'compress_progress': {
      'zh': '正在压缩照片…',
      'en': 'Compressing photo…',
@@ -859,9 +864,9 @@ UI: dict[str, dict[str, str]] = {
      'en': 'On medication or unsure? Check with a GP / pharmacist first',
      'ko': 'On medication or unsure? Check with a GP / pharmacist first',
  },
- 'checkup_upload': {'zh': '上传已打码报告（图片或 PDF）',
-                    'en': 'Upload redacted report (image or PDF)',
-                    'ko': '가린 결과지 업로드 (이미지 또는 PDF)'},
+ 'checkup_upload': {'zh': '上传已打码 PDF（可选）',
+                    'en': 'Upload redacted PDF (optional)',
+                    'ko': '가린 PDF 업로드 (선택)'},
  'checkup_camera': {
      'zh': '用摄像头拍摄已打码报告',
      'en': 'Take a photo of your redacted report',
@@ -890,6 +895,16 @@ UI: dict[str, dict[str, str]] = {
  'checkup_analyze': {'zh': '分析报告（不保存文件）',
                      'en': 'Analyse report (file not saved)',
                      'ko': '결과지 분석 (파일 저장 없음)'},
+ 'checkup_compress_hint': {
+     'zh': '拍照/相册会先压缩到约数百 KB（最长边 ≤1400px），加速分析且不保存原图。',
+     'en': 'Camera/gallery compresses to a few hundred KB (max edge ≤1400px) for faster analysis — original is never kept.',
+     'ko': '카메라/갤러리 사진은 먼저 수백 KB로 압축(최장변 ≤1400px)해 분석을 빠르게 하며, 원본은 저장하지 않습니다.',
+ },
+ 'checkup_pdf_optional': {
+     'zh': '可选：上传已打码 PDF（图片请用上方拍照/相册）。',
+     'en': 'Optional: upload a redacted PDF (use Camera/Gallery above for photos).',
+     'ko': '선택: 가린 PDF 업로드 (사진은 위 카메라/갤러리 사용).',
+ },
  'checkup_samples': {
      'zh': '没有报告？一键预览样例。',
      'en': 'No report handy? Preview a sample in 1 tap.',

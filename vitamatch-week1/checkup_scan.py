@@ -31,8 +31,10 @@ from scan_bottle import (
 )
 
 # Cost / latency controls for real uploads (samples never hit Vision).
+# Vivino-style: ≤1400px + JPEG q≈0.75 → typical phone 4–8MB → a few hundred KB.
 CHECKUP_MAX_EDGE_PX = 1400
-CHECKUP_JPEG_QUALITY = 78
+CHECKUP_JPEG_QUALITY = 75
+CHECKUP_TARGET_BYTES = 850 * 1024
 CHECKUP_GEMINI_MODELS = tuple(
     dict.fromkeys(
         (
@@ -372,20 +374,15 @@ def scrub_diagnostic_language(text: str) -> str:
 
 
 def checkup_vision_prompt(lang: str = LANG_EN) -> str:
-    """Strict non-diagnostic JSON prompt — never request names/IDs/Medicare."""
+    """Lean non-diagnostic JSON prompt — short blurbs, no prose essays."""
     ban = (
-        "CRITICAL SAFETY: This is NOT medical diagnosis. "
-        "Do NOT say the person has a disease, anaemia, or needs treatment. "
-        "Do NOT extract or repeat names, dates of birth, Medicare, passport, "
-        "or national ID numbers — ignore/redact them. "
-        "Only describe printed reference-range cues (low/borderline/high/noted) "
-        "and map them to general nutrition ingredients people often compare "
-        "(Vitamin D, Iron, Omega-3, Vitamin B12, etc.). "
-        "If liver (ALT/AST/GGT) or kidney (eGFR/creatinine) look abnormal on the sheet, "
-        "set red_flags accordingly and advise GP consult — do not diagnose."
+        "NOT a diagnosis. Ignore names/DOB/IDs. "
+        "Use only printed reference cues → low|borderline|high|noted. "
+        "Map to nutrients people compare (Vitamin D, Iron, Omega-3, Vitamin B12…). "
+        "Liver(ALT/AST/GGT) or kidney(eGFR/creatinine) of concern → red_flags only."
     )
     schema = (
-        "Return ONLY JSON: "
+        "Return ONLY compact JSON (max 5 findings; each blurb ≤80 chars): "
         '{"title_en":str,"title_zh":str,"title_ko":str,'
         '"findings":[{"marker":str,"status":"low|borderline|high|noted",'
         '"nutrient":str,"blurb_en":str,"blurb_zh":str,"blurb_ko":str}],'
@@ -393,13 +390,13 @@ def checkup_vision_prompt(lang: str = LANG_EN) -> str:
         '"red_flags":["liver"|"kidney"]}'
     )
     if lang == LANG_ZH:
-        task = "阅读这份已打码的体检/血液报告图片，只提取参考区间相关的营养参考线索。"
+        task = "从已打码体检单提取参考区间营养线索，输出短 JSON，勿写长文。"
     elif lang == LANG_KO:
-        task = "가려진 건강검진/혈액 결과지 이미지에서 참고치 기반 영양 참고 단서만 추출하세요."
+        task = "가려진 검진지에서 참고치 기반 영양 단서만 짧은 JSON으로 추출하세요. 장문 금지."
     else:
         task = (
-            "Read this redacted checkup/blood panel image and extract only "
-            "reference-range nutrition cues."
+            "Extract reference-range nutrition cues from this redacted panel. "
+            "Short JSON only — no long prose."
         )
     return f"{ban}\n{task}\n{schema}"
 
@@ -415,16 +412,27 @@ def _result_from_vision_json(data: dict[str, Any], source: str) -> CheckupResult
         status = str(raw.get("status") or "noted").lower()
         if status not in {"low", "borderline", "high", "noted"}:
             status = "noted"
+        def _short(text: str, n: int = 80) -> str:
+            blob = scrub_diagnostic_language(re.sub(r"\s+", " ", text).strip())
+            if len(blob) <= n:
+                return blob
+            cut = blob[: n - 1]
+            if " " in cut[24:]:
+                cut = cut.rsplit(" ", 1)[0]
+            return cut.rstrip(".,;:·-–— ") + "…"
+
         findings.append(
             CheckupFinding(
-                marker=scrub_diagnostic_language(str(raw.get("marker") or "Marker")),
+                marker=scrub_diagnostic_language(str(raw.get("marker") or "Marker"))[:64],
                 status=status,
-                nutrient=nutrient,
-                blurb_en=scrub_diagnostic_language(str(raw.get("blurb_en") or "")),
-                blurb_zh=scrub_diagnostic_language(str(raw.get("blurb_zh") or "")),
-                blurb_ko=scrub_diagnostic_language(str(raw.get("blurb_ko") or "")),
+                nutrient=nutrient[:48],
+                blurb_en=_short(str(raw.get("blurb_en") or "")),
+                blurb_zh=_short(str(raw.get("blurb_zh") or "")),
+                blurb_ko=_short(str(raw.get("blurb_ko") or "")),
             )
         )
+        if len(findings) >= 5:
+            break
     nutrients: list[str] = []
     for n in data.get("suggested_nutrients") or []:
         cleaned = scrub_diagnostic_language(str(n).strip())
@@ -469,6 +477,55 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def _crop_report_margins(img: Any, *, margin_ratio: float = 0.04, min_margin: int = 24) -> Any:
+    """Crop excess near-white margin while keeping a safe pad around printed values."""
+    from PIL import ImageOps  # type: ignore
+
+    gray = ImageOps.grayscale(img)
+    # Content = ink/numbers darker than near-white paper.
+    mask = gray.point(lambda p: 255 if p < 242 else 0)
+    bbox = mask.getbbox()
+    if not bbox:
+        return img
+    left, top, right, bottom = bbox
+    w, h = img.size
+    pad_x = max(min_margin, int(w * margin_ratio))
+    pad_y = max(min_margin, int(h * margin_ratio))
+    left = max(0, left - pad_x)
+    top = max(0, top - pad_y)
+    right = min(w, right + pad_x)
+    bottom = min(h, bottom + pad_y)
+    cropped = img.crop((left, top, right, bottom))
+    cw, ch = cropped.size
+    # Reject aggressive crops that might clip markers / reference bands.
+    if cw < w * 0.4 or ch < h * 0.4:
+        return img
+    # Skip tiny margin trims — not worth the decode cost downstream.
+    if (cw * ch) >= 0.92 * (w * h):
+        return img
+    return cropped
+
+
+def _enhance_report_legibility(img: Any) -> Any:
+    """Mild autocontrast so faint printed numbers stay readable after JPEG."""
+    from PIL import ImageEnhance, ImageOps  # type: ignore
+
+    tuned = ImageOps.autocontrast(img, cutoff=1)
+    return ImageEnhance.Contrast(tuned).enhance(1.08)
+
+
+def _encode_checkup_jpeg(img: Any, *, quality: int) -> bytes:
+    buf = io.BytesIO()
+    img.save(
+        buf,
+        format="JPEG",
+        quality=quality,
+        optimize=True,
+        progressive=True,
+    )
+    return buf.getvalue()
+
+
 def compress_checkup_image(
     image_bytes: bytes,
     *,
@@ -476,10 +533,12 @@ def compress_checkup_image(
     max_edge: int = CHECKUP_MAX_EDGE_PX,
     quality: int = CHECKUP_JPEG_QUALITY,
 ) -> tuple[bytes, str]:
-    """Downscale longest edge and re-encode as JPEG in memory (never writes disk)."""
+    """Vivino-style in-memory shrink: crop margins → ≤1400px → JPEG q≈0.75.
+
+    Never writes disk. PDFs pass through unchanged (caller / Vision handle).
+    """
     if not image_bytes:
         return b"", "image/jpeg"
-    # PDF / unknown: leave bytes untouched (Vision may still reject; caller handles).
     low_mime = (mime or "").lower()
     if "pdf" in low_mime:
         return image_bytes, mime or "application/pdf"
@@ -488,8 +547,10 @@ def compress_checkup_image(
     except ImportError:
         return image_bytes, mime or "image/jpeg"
     try:
-        with Image.open(io.BytesIO(image_bytes)) as img:
-            img = img.convert("RGB")
+        with Image.open(io.BytesIO(image_bytes)) as opened:
+            img = opened.convert("RGB")
+            img = _crop_report_margins(img)
+            img = _enhance_report_legibility(img)
             w, h = img.size
             longest = max(w, h)
             if longest > max_edge:
@@ -498,9 +559,18 @@ def compress_checkup_image(
                     (max(1, int(w * scale)), max(1, int(h * scale))),
                     Image.Resampling.LANCZOS,
                 )
-            buf = io.BytesIO()
-            img.save(buf, format="JPEG", quality=quality, optimize=True)
-            return buf.getvalue(), "image/jpeg"
+            prepared = _encode_checkup_jpeg(img, quality=quality)
+            # Second pass for stubborn multi-MB scans.
+            if len(prepared) > CHECKUP_TARGET_BYTES:
+                w2, h2 = img.size
+                scale2 = min(1.0, 1200 / float(max(w2, h2, 1)))
+                if scale2 < 1.0:
+                    img = img.resize(
+                        (max(1, int(w2 * scale2)), max(1, int(h2 * scale2))),
+                        Image.Resampling.LANCZOS,
+                    )
+                prepared = _encode_checkup_jpeg(img, quality=min(quality, 68))
+            return prepared, "image/jpeg"
     except Exception:  # noqa: BLE001
         return image_bytes, mime or "image/jpeg"
 
@@ -559,7 +629,8 @@ def _analyze_with_openai(image_bytes: bytes, mime: str, lang: str) -> CheckupRes
                     ],
                 }
             ],
-            max_tokens=700,
+            max_tokens=450,
+            temperature=0,
         )
         text = resp.choices[0].message.content or ""
         data = _parse_json_blob(text)
@@ -599,7 +670,11 @@ def _analyze_with_gemini(image_bytes: bytes, mime: str, lang: str) -> CheckupRes
                         },
                     ]
                 }
-            ]
+            ],
+            "generationConfig": {
+                "temperature": 0,
+                "maxOutputTokens": 450,
+            },
         }
         try:
             req = urllib.request.Request(

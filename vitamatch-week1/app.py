@@ -6151,16 +6151,34 @@ def render_compress_capture(
     *,
     key: str,
     prefix: str = "scan",
+    mode: str = "bottle",
+    jpeg_quality: float | None = None,
+    guide_hint: str | None = None,
 ) -> dict[str, Any] | None:
-    """Bottle-label guide + client JPEG compress (≤1400px, q≈0.78) before Streamlit upload."""
+    """Client JPEG compress (≤1400px) before Streamlit upload.
+
+    ``mode="checkup"`` enables report margin crop + contrast (q≈0.75).
+    Bottle mode keeps the label frame guide (default q≈0.78).
+    """
     lang = current_lang()
+    q = (
+        float(jpeg_quality)
+        if isinstance(jpeg_quality, (int, float))
+        else (0.75 if mode == "checkup" else 0.78)
+    )
     payload = _compress_photo_component(
         camera_label=t("compress_camera", lang),
         gallery_label=t("compress_gallery", lang),
-        guide_hint=t("compress_guide", lang),
+        guide_hint=guide_hint or t(
+            "compress_guide_checkup" if mode == "checkup" else "compress_guide",
+            lang,
+        ),
         compressing=t("compress_progress", lang),
         ready=t("compress_ready", lang),
         error=t("compress_error", lang),
+        mode=mode,
+        max_edge=1400,
+        jpeg_quality=q,
         key=key,
         default=None,
     )
@@ -7824,43 +7842,51 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                 (
                     '<div class="scan-hero">'
                     f"<h2>{esc(t('scan_snap_title', lang))}</h2>"
-                    f"<p>{esc(t('scan_snap_hint', lang))}</p>"
+                    f"<p>{esc(t('checkup_compress_hint', lang))}</p>"
                     "</div>"
                 ),
                 unsafe_allow_html=True,
             )
-            photo, uploaded = render_mobile_capture_inputs(
-                camera_label=t("scan_take_photo", lang),
-                upload_label=t("scan_upload_photo", lang),
-                camera_key=f"{key_prefix}_camera",
-                upload_key=f"{key_prefix}_upload",
-                help_text="",
-                upload_types=["png", "jpg", "jpeg", "webp", "pdf"],
-                auto_open=True,
-                auto_open_key="_checkup_auto_opened",
-                compact=True,
+            # Vivino-style client compress (≤1400px JPEG q=0.75) before Vision.
+            compressed = render_compress_capture(
+                key=f"{key_prefix}_compress_capture",
+                prefix="checkup",
+                mode="checkup",
+                jpeg_quality=0.75,
             )
-            image_file = photo or uploaded
+            st.caption(t("checkup_pdf_optional", lang))
+            pdf_file = st.file_uploader(
+                t("checkup_upload", lang),
+                type=["pdf"],
+                key=f"{key_prefix}_pdf_upload",
+                label_visibility="collapsed",
+            )
+            has_image = compressed is not None
+            has_pdf = pdf_file is not None
             if st.button(
                 t("checkup_analyze", lang),
                 key=f"{key_prefix}_analyze_btn",
                 type="primary",
                 use_container_width=True,
-                disabled=image_file is None,
+                disabled=not (has_image or has_pdf),
             ):
                 raw: bytes | None = None
                 mime = "image/jpeg"
                 fname = ""
                 status = "empty"
                 result = None
-                source_kind = "camera" if photo is not None else "upload"
+                source_kind = "upload"
                 try:
-                    if image_file is not None:
-                        fname = getattr(image_file, "name", "") or (
-                            "camera.jpg" if source_kind == "camera" else ""
-                        )
-                        mime = getattr(image_file, "type", None) or "image/jpeg"
-                        raw = image_file.getvalue()
+                    if has_image and compressed is not None:
+                        source_kind = "compress"
+                        fname = str(compressed.get("name") or "checkup.jpg")
+                        mime = str(compressed.get("mime") or "image/jpeg")
+                        raw = base64.b64decode(compressed["b64"])
+                    elif has_pdf and pdf_file is not None:
+                        source_kind = "pdf"
+                        fname = getattr(pdf_file, "name", "") or "report.pdf"
+                        mime = getattr(pdf_file, "type", None) or "application/pdf"
+                        raw = pdf_file.getvalue()
                     cache = st.session_state.get("checkup_vision_cache")
                     if not isinstance(cache, dict):
                         cache = {}
@@ -7877,6 +7903,15 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                     status = "need_sample_or_vision"
                 finally:
                     raw = None
+                    # Zero-retention: drop client-compressed bytes after analyze.
+                    for k in (
+                        "checkup_compressed_b64",
+                        "checkup_compressed_name",
+                        "checkup_compressed_mime",
+                        "checkup_compressed_meta",
+                        "_checkup_compress_ts",
+                    ):
+                        st.session_state.pop(k, None)
                 if result is None:
                     if status == "too_large":
                         st.warning(t("checkup_status_large", lang))

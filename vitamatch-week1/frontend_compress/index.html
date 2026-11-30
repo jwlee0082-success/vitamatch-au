@@ -36,6 +36,10 @@
         box-shadow: 0 0 0 999px rgba(2, 6, 23, 0.35);
         position: relative;
       }
+      .guide.checkup .frame {
+        width: 78%;
+        height: 84%;
+      }
       .frame::after {
         content: "";
         position: absolute;
@@ -45,6 +49,12 @@
         height: 38%;
         border: 1px solid rgba(153, 246, 228, 0.45);
         border-radius: 8px;
+      }
+      .guide.checkup .frame::after {
+        top: 10%;
+        height: 78%;
+        left: 8%;
+        right: 8%;
       }
       .guide-hint {
         position: absolute;
@@ -120,7 +130,7 @@
   </head>
   <body>
     <div id="wrap">
-      <div class="guide" aria-hidden="true">
+      <div class="guide" id="guide" aria-hidden="true">
         <img id="preview" class="preview" alt="" />
         <div class="frame" id="frame"></div>
         <div class="guide-hint" id="guideHint">Align the label inside the frame</div>
@@ -156,8 +166,10 @@
         },
       };
 
-      const MAX_EDGE = 1400;
-      const JPEG_Q = 0.78;
+      // Vivino-style defaults — overridable via Streamlit args.
+      let MAX_EDGE = 1400;
+      let JPEG_Q = 0.75;
+      let MODE = "bottle"; // bottle | checkup
 
       const camBtn = document.getElementById("camBtn");
       const galBtn = document.getElementById("galBtn");
@@ -169,6 +181,7 @@
       const preview = document.getElementById("preview");
       const frame = document.getElementById("frame");
       const guideHint = document.getElementById("guideHint");
+      const guide = document.getElementById("guide");
 
       let labels = {
         camera: "Camera",
@@ -235,25 +248,114 @@
         });
       }
 
-      async function compressFile(file) {
-        setBusy(true);
-        setProgress(12, labels.compressing, "");
-        const img = await loadImage(file);
-        setProgress(40, labels.compressing, "");
+      /** Detect ink/content bounds and crop excess white margin with a safe pad. */
+      function contentBounds(ctx, w, h) {
+        const data = ctx.getImageData(0, 0, w, h).data;
+        let minX = w, minY = h, maxX = 0, maxY = 0;
+        let found = false;
+        // Sample every 2px for speed on large phone photos.
+        for (let y = 0; y < h; y += 2) {
+          for (let x = 0; x < w; x += 2) {
+            const i = (y * w + x) * 4;
+            const r = data[i], g = data[i + 1], b = data[i + 2];
+            // Near-white background → skip; ink / numbers count as content.
+            if (r < 242 || g < 242 || b < 242) {
+              found = true;
+              if (x < minX) minX = x;
+              if (y < minY) minY = y;
+              if (x > maxX) maxX = x;
+              if (y > maxY) maxY = y;
+            }
+          }
+        }
+        if (!found) return null;
+        const padX = Math.max(24, Math.round(w * 0.04));
+        const padY = Math.max(24, Math.round(h * 0.04));
+        return {
+          x: Math.max(0, minX - padX),
+          y: Math.max(0, minY - padY),
+          w: Math.min(w, maxX + padX) - Math.max(0, minX - padX),
+          h: Math.min(h, maxY + padY) - Math.max(0, minY - padY),
+        };
+      }
+
+      function drawCompressed(img) {
         const w0 = img.naturalWidth || img.width;
         const h0 = img.naturalHeight || img.height;
-        const scale = Math.min(1, MAX_EDGE / Math.max(w0, h0, 1));
-        const w = Math.max(1, Math.round(w0 * scale));
-        const h = Math.max(1, Math.round(h0 * scale));
+        // First pass: fit into a working canvas (cap edge for crop scan speed).
+        const workEdge = Math.min(MAX_EDGE * 1.25, Math.max(w0, h0));
+        const workScale = Math.min(1, workEdge / Math.max(w0, h0, 1));
+        const ww = Math.max(1, Math.round(w0 * workScale));
+        const wh = Math.max(1, Math.round(h0 * workScale));
+        const work = document.createElement("canvas");
+        work.width = ww;
+        work.height = wh;
+        const wctx = work.getContext("2d", { alpha: false, willReadFrequently: true });
+        wctx.fillStyle = "#FFFFFF";
+        wctx.fillRect(0, 0, ww, wh);
+        if (MODE === "checkup") {
+          wctx.filter = "contrast(1.12) brightness(1.02)";
+        }
+        wctx.drawImage(img, 0, 0, ww, wh);
+        wctx.filter = "none";
+
+        let sx = 0, sy = 0, sw = ww, sh = wh;
+        if (MODE === "checkup") {
+          const box = contentBounds(wctx, ww, wh);
+          if (box && box.w > ww * 0.4 && box.h > wh * 0.4) {
+            // Only crop when margins are clearly excess (>~12% area savings).
+            const areaRatio = (box.w * box.h) / (ww * wh);
+            if (areaRatio < 0.88) {
+              sx = box.x; sy = box.y; sw = box.w; sh = box.h;
+            }
+          }
+        }
+
+        const scale = Math.min(1, MAX_EDGE / Math.max(sw, sh, 1));
+        const w = Math.max(1, Math.round(sw * scale));
+        const h = Math.max(1, Math.round(sh * scale));
         const canvas = document.createElement("canvas");
         canvas.width = w;
         canvas.height = h;
         const ctx = canvas.getContext("2d", { alpha: false });
         ctx.fillStyle = "#FFFFFF";
         ctx.fillRect(0, 0, w, h);
-        ctx.drawImage(img, 0, 0, w, h);
-        setProgress(70, labels.compressing, "");
-        const blob = await canvasToBlob(canvas, JPEG_Q);
+        if (MODE === "checkup") {
+          ctx.filter = "contrast(1.08)";
+        }
+        ctx.drawImage(work, sx, sy, sw, sh, 0, 0, w, h);
+        ctx.filter = "none";
+        return canvas;
+      }
+
+      async function compressFile(file) {
+        setBusy(true);
+        setProgress(12, labels.compressing, "");
+        const img = await loadImage(file);
+        setProgress(45, labels.compressing, "");
+        const canvas = drawCompressed(img);
+        setProgress(72, labels.compressing, "");
+        let blob = await canvasToBlob(canvas, JPEG_Q);
+        // Second pass if still bulky (stubborn phone HEIC→JPEG dumps).
+        if (blob && blob.size > 850 * 1024) {
+          const scale2 = Math.min(1, 1200 / Math.max(canvas.width, canvas.height, 1));
+          if (scale2 < 1) {
+            const c2 = document.createElement("canvas");
+            c2.width = Math.max(1, Math.round(canvas.width * scale2));
+            c2.height = Math.max(1, Math.round(canvas.height * scale2));
+            const ctx2 = c2.getContext("2d", { alpha: false });
+            ctx2.fillStyle = "#FFFFFF";
+            ctx2.fillRect(0, 0, c2.width, c2.height);
+            ctx2.drawImage(canvas, 0, 0, c2.width, c2.height);
+            blob = await canvasToBlob(c2, Math.min(JPEG_Q, 0.7));
+            canvas.width = c2.width;
+            canvas.height = c2.height;
+            const ctx = canvas.getContext("2d", { alpha: false });
+            ctx.drawImage(c2, 0, 0);
+          } else {
+            blob = await canvasToBlob(canvas, Math.min(JPEG_Q, 0.68));
+          }
+        }
         if (!blob) throw new Error("toBlob");
         const dataUrl = await blobToDataUrl(blob);
         const b64 = dataUrl.split(",")[1] || "";
@@ -268,13 +370,15 @@
           labels.ready + " · " + origKb + "KB → " + compKb + "KB";
         resize();
         return {
-          name: (file.name || "bottle.jpg").replace(/\.[^.]+$/, "") + ".jpg",
+          name: (file.name || (MODE === "checkup" ? "checkup.jpg" : "bottle.jpg"))
+            .replace(/\.[^.]+$/, "") + ".jpg",
           mime: "image/jpeg",
           b64: b64,
-          width: w,
-          height: h,
+          width: canvas.width,
+          height: canvas.height,
           original_bytes: file.size,
           compressed_bytes: blob.size,
+          mode: MODE,
           ts: Date.now(),
         };
       }
@@ -314,6 +418,14 @@
         camBtn.textContent = labels.camera;
         galBtn.textContent = labels.gallery;
         guideHint.textContent = labels.guide;
+        if (typeof args.max_edge === "number" && args.max_edge >= 640) {
+          MAX_EDGE = Math.min(1600, Math.round(args.max_edge));
+        }
+        if (typeof args.jpeg_quality === "number" && args.jpeg_quality > 0.4 && args.jpeg_quality <= 0.95) {
+          JPEG_Q = args.jpeg_quality;
+        }
+        MODE = (args.mode === "checkup") ? "checkup" : "bottle";
+        guide.classList.toggle("checkup", MODE === "checkup");
         resize();
       }
 
