@@ -1781,20 +1781,29 @@ st.markdown(
   /* Sample report UI removed — keep selectors inert if old markup appears. */
   .sample-panel { display: none !important; }
   .dose-scan {
-    display: grid;
-    gap: 0.5rem;
-    margin-top: 0.45rem;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 0.55rem;
+    min-width: 0;
   }
   .dose-row {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 0.18rem;
-    align-items: start;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: flex-start;
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 12px;
-    padding: 0.55rem 0.95rem;
+    padding: 12px 14px;
+    margin: 0 0 12px;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    position: relative;
+    z-index: 1;
   }
+  .dose-row:last-child { margin-bottom: 0; }
   .dose-row .dose-label {
     font-family: var(--font-ui) !important;
     font-size: 0.64rem;
@@ -1808,22 +1817,26 @@ st.markdown(
   .dose-row.watch {
     background: #FFFBEB;
     border-color: #FDE68A;
-    border-radius: 16px;
+    border-radius: 12px;
   }
   .dose-row .dose-body {
-    margin: 0;
-    color: #0B1220;
-    font-size: 0.84rem;
-    line-height: 1.35;
-    font-weight: 550;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 1;
-    line-clamp: 1;
-    overflow: hidden;
+    margin: 0 !important;
+    color: #0B1220 !important;
+    font-size: 0.84rem !important;
+    line-height: 1.45 !important;
+    font-weight: 550 !important;
+    display: block !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    word-break: break-word !important;
+    overflow-wrap: anywhere !important;
+    min-width: 0 !important;
+    -webkit-line-clamp: unset !important;
+    line-clamp: unset !important;
   }
   @media (max-width: 420px) {
-    .dose-row { border-radius: 16px; padding: 0.55rem 0.8rem; }
+    .dose-row { border-radius: 12px; padding: 12px 14px; }
   }
   /* Smart Save CTAs — same 46px / 14px action tokens */
   div[data-testid="stHorizontalBlock"]:has(.smart-save-card) button,
@@ -1979,13 +1992,19 @@ st.markdown(
     border: none;
     box-sizing: border-box;
   }
-  .duty-dest-block .duty-caption {
-    margin: 0 !important;
-    color: #64748b;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+  .duty-dest-block .duty-caption,
+  .duty-caption.duty-dest-label {
+    display: block !important;
+    margin: 0 0 10px !important;
+    padding: 0 !important;
+    color: #64748b !important;
+    font-size: 12px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.04em !important;
+    text-transform: uppercase !important;
+    position: relative !important;
+    z-index: 1 !important;
+    line-height: 1.3 !important;
   }
   /* Destination label + KR/CN/AU chips as one spaced column under the basket */
   div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .duty-dest-marker) {
@@ -2000,12 +2019,33 @@ st.markdown(
     box-sizing: border-box !important;
     position: relative;
     z-index: 1;
+    clear: both;
   }
   div[data-testid="stElementContainer"]:has(.duty-dest-marker) {
     margin: 0 !important;
+    position: relative !important;
+    z-index: 1 !important;
   }
   div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .duty-dest-marker)
   > div[data-testid="stElementContainer"] {
+    margin: 0 !important;
+  }
+  div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .duty-dest-marker)
+  div[data-testid="stHorizontalBlock"] {
+    display: flex !important;
+    gap: 10px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    position: relative !important;
+    z-index: 0 !important;
+    clear: both !important;
+  }
+  div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .duty-dest-marker)
+  div[data-testid="stHorizontalBlock"] button {
+    border-radius: 10px !important;
+    min-height: 2.1rem !important;
+    font-size: 0.78rem !important;
+    font-weight: 750 !important;
     margin: 0 !important;
   }
   .duty-item {
@@ -3088,11 +3128,19 @@ st.markdown(
   .unlock-card.vip-card,
   .pass-card,
   .checkup-hero,
-  .sol-msg-box {
+  .sol-msg-box,
+  .deal-card,
+  .dose-scan {
     margin-bottom: 16px !important;
   }
-  .nutrient-section {
+  .nutrient-section,
+  .nutrient-section.best-per {
     margin-top: 0.75rem;
+    margin-bottom: 16px !important;
+    padding: 0 0 2px;
+    position: relative;
+    z-index: 1;
+    clear: both;
   }
   .nutrient-chip {
     display: inline-flex;
@@ -3149,7 +3197,7 @@ st.markdown(
   }
   .nutrient-deal-tag {
     display: inline-block !important;
-    margin: 0 0 10px !important;
+    margin: 14px 0 14px !important;
     padding: 6px 14px !important;
     border-radius: 999px !important;
     background: #0f172a !important;
@@ -3161,9 +3209,12 @@ st.markdown(
     line-height: 1.25 !important;
     max-width: 100%;
     box-sizing: border-box;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    word-break: break-word !important;
+    position: relative;
+    z-index: 1;
   }
   /* Deep-teal action CTAs — 46px / 14px / 700, kill Streamlit underline. */
   .deal-cta-open,
@@ -4484,9 +4535,8 @@ def nutrient_section_html(
         if (kicker or "").strip() and not badge
         else ""
     )
-    blurb_html = (
-        f"<p>{esc(clip_copy(blurb, max_chars=72))}</p>" if (blurb or "").strip() else ""
-    )
+    blurb_clean = re.sub(r"\s+", " ", (blurb or "").strip())
+    blurb_html = f"<p>{esc(blurb_clean)}</p>" if blurb_clean else ""
     return (
         f'<div class="{esc(css_class)}">'
         f"{badge_html}"
@@ -4507,10 +4557,7 @@ def nutrient_deal_tag_html(nutrient_label: str, *, lang: str) -> str:
     elif lang == LANG_KO:
         label = f"영양소 · {name}" if name else "영양소"
     return (
-        f'<span class="nutrient-deal-tag" style="display:inline-block;padding:6px 14px;'
-        f'border-radius:999px;background:#0f172a;color:#ffffff;font-size:12px;'
-        f'font-weight:700;margin:0 0 10px;line-height:1.25;white-space:nowrap;">'
-        f"{esc(label)}</span>"
+        f'<span class="nutrient-deal-tag">{esc(label)}</span>'
     )
 
 
@@ -6842,10 +6889,12 @@ def _render_destination_switcher(*, key_prefix: str) -> None:
     lang = current_lang()
     dest = current_destination()
     with st.container():
+        # Label in its own block so it never paints over the KR/CN/AU buttons.
         st.markdown(
             f'<div class="duty-dest-block">'
             f'<div class="duty-dest-marker" aria-hidden="true"></div>'
-            f'<p class="duty-caption">{esc(t("report_duty_dest_label", lang))}</p>'
+            f'<p class="duty-caption duty-dest-label">'
+            f'{esc(t("report_duty_dest_label", lang))}</p>'
             f"</div>",
             unsafe_allow_html=True,
         )
@@ -7396,49 +7445,47 @@ def render_ai_purchase_report(
                 button_type="primary",
             )
 
-    # --- Dose + cautions (compact 1–2 line rows) ---
-    dose_body = clip_copy((guide or {}).get("dose") or "", max_chars=90)
-    who_body = clip_copy((guide or {}).get("who") or "", max_chars=90)
-    duration_body = clip_copy((guide or {}).get("duration") or "", max_chars=72)
-    caution = clip_copy(caution_text(baseline.main_ingredient, lang), max_chars=90)
+    # --- Dose + cautions (independent cards; never truncate with "…") ---
+    def _dose_line(text: str | None) -> str:
+        return re.sub(r"\s+", " ", (text or "").strip())
+
+    dose_body = _dose_line((guide or {}).get("dose") or "")
+    who_body = _dose_line((guide or {}).get("who") or "")
+    duration_body = _dose_line((guide or {}).get("duration") or "")
+    caution = _dose_line(caution_text(baseline.main_ingredient, lang))
     dose_rows: list[str] = []
     if who_body:
         dose_rows.append(
             '<div class="dose-row">'
             f'<span class="dose-label">{esc(t("report_who", lang))}</span>'
-            f'<p class="dose-body">{esc(clip_copy(who_body, max_chars=64))}</p></div>'
+            f'<p class="dose-body">{esc(who_body)}</p></div>'
         )
     if dose_body:
         dose_rows.append(
             '<div class="dose-row">'
             f'<span class="dose-label">{esc(t("report_how_to_take", lang))}</span>'
-            f'<p class="dose-body">{esc(clip_copy(dose_body, max_chars=64))}</p></div>'
+            f'<p class="dose-body">{esc(dose_body)}</p></div>'
         )
     if duration_body:
         dose_rows.append(
             '<div class="dose-row">'
             f'<span class="dose-label">{esc(t("report_duration", lang))}</span>'
-            f'<p class="dose-body">{esc(clip_copy(duration_body, max_chars=48))}</p></div>'
+            f'<p class="dose-body">{esc(duration_body)}</p></div>'
         )
-    dose_rows.append(
-        '<div class="dose-row watch">'
-        f'<span class="dose-label">{esc(t("report_caution_title", lang))}</span>'
-        f'<p class="dose-body">{esc(clip_copy(caution, max_chars=64))}</p></div>'
-    )
+    if caution:
+        dose_rows.append(
+            '<div class="dose-row watch">'
+            f'<span class="dose-label">{esc(t("report_caution_title", lang))}</span>'
+            f'<p class="dose-body">{esc(caution)}</p></div>'
+        )
     dose_kicker = (
         "服用要点" if lang == LANG_ZH else ("복용 요약" if lang == LANG_KO else "Dosage")
     )
-    dose_tip = clip_copy(dose_body or who_body, max_chars=72)
     st.markdown(
         f'<div class="ai-section">'
         f'<p class="vm-kicker">{esc(dose_kicker)}</p>'
         f"<h4>{esc(t('report_dose_title', lang))}</h4>"
-        + (
-            f'<p class="tip-highlight">{esc(dose_tip)}</p>'
-            if dose_tip
-            else ""
-        )
-        + f'<div class="dose-scan">{"".join(dose_rows)}</div>'
+        f'<div class="dose-scan">{"".join(dose_rows)}</div>'
         f"</div>",
         unsafe_allow_html=True,
     )
@@ -7875,7 +7922,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
             st.markdown(
                 (
                     '<div class="scan-hero">'
-                    f"<h2>{esc(t('scan_snap_title', lang))}</h2>"
+                    f"<h2>{esc(t('checkup_scan_title', lang))}</h2>"
                     f"<p>{esc(t('checkup_compress_hint', lang))}</p>"
                     "</div>"
                 ),

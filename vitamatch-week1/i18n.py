@@ -910,10 +910,15 @@ UI: dict[str, dict[str, str]] = {
  'checkup_analyze': {'zh': '分析报告（不保存文件）',
                      'en': 'Analyse report (file not saved)',
                      'ko': '결과지 분석 (파일 저장 없음)'},
+ 'checkup_scan_title': {
+     'zh': '扫描体检报告',
+     'en': 'Scan check-up report',
+     'ko': '검진 결과지 스캔',
+ },
  'checkup_compress_hint': {
-     'zh': '拍照/相册会先压缩到约数百 KB（最长边 ≤1400px），加速分析且不保存原图。',
-     'en': 'Camera/gallery compresses to a few hundred KB (max edge ≤1400px) for faster analysis — original is never kept.',
-     'ko': '카메라/갤러리 사진은 먼저 수백 KB로 압축(최장변 ≤1400px)해 분석을 빠르게 하며, 원본은 저장하지 않습니다.',
+     'zh': '上传已打码体检单：自动压缩（≤1400px）后分析，Zero-Retention 不保存原图。',
+     'en': 'Upload a redacted check-up report — we compress (≤1400px), analyse, then Zero-Retention discard (never kept).',
+     'ko': '가린 검진 결과지를 업로드하세요. ≤1400px로 압축·분석 후 Zero-Retention으로 원본을 저장하지 않습니다.',
  },
  'checkup_pdf_optional': {
      'zh': '可选：上传已打码 PDF（图片请用上方拍照/相册）。',
