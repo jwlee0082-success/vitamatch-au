@@ -910,6 +910,16 @@ UI: dict[str, dict[str, str]] = {
  'checkup_analyze': {'zh': '分析报告（不保存文件）',
                      'en': 'Analyse report (file not saved)',
                      'ko': '결과지 분석 (파일 저장 없음)'},
+ 'checkup_analyzing': {
+     'zh': '正在分析报告…',
+     'en': 'Analysing report...',
+     'ko': '결과지 분석 중…',
+ },
+ 'checkup_analyze_need_file': {
+     'zh': '请先拍照或上传已打码体检单（或 PDF）后再分析。',
+     'en': 'Take/upload a redacted check-up photo (or PDF) before analysing.',
+     'ko': '분석 전에 가린 검진지 사진(또는 PDF)을 먼저 올려 주세요.',
+ },
  'checkup_scan_title': {
      'zh': '扫描体检报告',
      'en': 'Scan check-up report',
