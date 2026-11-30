@@ -25,6 +25,8 @@ from scan_bottle import (
     GEMINI_MODEL,
     GEMINI_MODEL_FALLBACKS,
     OPENAI_MODEL,
+    VISION_HTTP_TIMEOUT_SEC,
+    _classify_http_error,
     _env_key,
     _parse_json_blob,
     gemini_key_present,
@@ -39,16 +41,38 @@ CHECKUP_MAX_EDGE_PX = 1600
 CHECKUP_MIN_EDGE_PX = 1400
 CHECKUP_JPEG_QUALITY = 82
 CHECKUP_TARGET_BYTES = 1600 * 1024
+# Vision transport — keep below Railway/proxy idle limits; allow env override.
+CHECKUP_VISION_TIMEOUT_SEC = int(
+    os.getenv("CHECKUP_VISION_TIMEOUT_SEC") or VISION_HTTP_TIMEOUT_SEC or 45
+)
+# 450 truncated mid-JSON on gemini-3.5-flash (finishReason=MAX_TOKENS) → false http errors.
+CHECKUP_MAX_OUTPUT_TOKENS = int(os.getenv("CHECKUP_MAX_OUTPUT_TOKENS") or 1024)
 CHECKUP_GEMINI_MODELS = tuple(
-    dict.fromkeys(
+    m
+    for m in dict.fromkeys(
         (
-            os.getenv("CHECKUP_GEMINI_MODEL") or GEMINI_MODEL or "gemini-2.5-flash",
+            (os.getenv("CHECKUP_GEMINI_MODEL") or "").strip(),
+            GEMINI_MODEL or "",
             *GEMINI_MODEL_FALLBACKS,
-            "gemini-2.5-flash",
-            "gemini-2.0-flash",
+            "gemini-3.5-flash-lite",
+            "gemini-3.5-flash",
+            "gemini-3.8-flash",
+            "gemini-flash-latest",
         )
     )
+    if m
 )
+
+# Prefer actionable statuses when multiple models fail (do not let a late 404
+# overwrite an earlier parse miss — that surfaced as "temporarily unavailable").
+_CHECKUP_STATUS_RANK = {
+    "ok": 100,
+    "vision_parse_error": 50,
+    "timeout": 40,
+    "vision_http_error": 30,
+    "vision_error": 20,
+    "no_vision_key": 10,
+}
 
 # Banned diagnostic phrasing (prompt + soft filter on model output).
 _DIAGNOSTIC_BAN = re.compile(
@@ -613,22 +637,95 @@ def cache_put_result(
     return bucket
 
 
+def _merge_checkup_status(current: str, incoming: str) -> str:
+    """Keep the most actionable failure when walking model fallbacks."""
+    if not current:
+        return incoming
+    if not incoming:
+        return current
+    return (
+        incoming
+        if _CHECKUP_STATUS_RANK.get(incoming, 0) >= _CHECKUP_STATUS_RANK.get(current, 0)
+        else current
+    )
+
+
+def _map_transport_status(raw_status: str) -> str:
+    """Map scan_bottle classifier labels onto checkup UI status codes."""
+    if raw_status in {"auth_error"}:
+        # Key present but rejected — distinct from empty/missing key.
+        return "vision_http_error"
+    if raw_status in {"timeout", "network_error", "quota_error", "http_error"}:
+        return "timeout" if raw_status == "timeout" else "vision_http_error"
+    if raw_status in {"sdk_error", "sdk_missing"}:
+        return "vision_error"
+    return "vision_http_error"
+
+
+def _log_checkup_exc(
+    where: str,
+    *,
+    model: str = "",
+    exc: BaseException | None = None,
+    status_code: int | None = None,
+    detail: str = "",
+) -> None:
+    """Railway-friendly error line — never logs API keys or image bytes."""
+    etype = type(exc).__name__ if exc is not None else "-"
+    msg = ""
+    if exc is not None:
+        msg = str(exc).replace("\n", " ")[:240]
+    if detail:
+        detail = detail.replace("\n", " ")[:240]
+    logger.error(
+        "checkup_vision %s model=%s exc_type=%s status_code=%s detail=%s msg=%s",
+        where,
+        model or "-",
+        etype,
+        status_code if status_code is not None else "-",
+        detail or "-",
+        msg or "-",
+    )
+
+
+def _gemini_candidate_text(body: dict[str, Any]) -> tuple[str, str]:
+    """Extract model text + finishReason; never raises on sparse payloads."""
+    cands = body.get("candidates") if isinstance(body, dict) else None
+    if not isinstance(cands, list) or not cands:
+        return "", "NO_CANDIDATES"
+    first = cands[0] if isinstance(cands[0], dict) else {}
+    finish = str(first.get("finishReason") or "") or "UNKNOWN"
+    parts = ((first.get("content") or {}) if isinstance(first.get("content"), dict) else {}).get(
+        "parts"
+    ) or []
+    chunks: list[str] = []
+    for part in parts:
+        if isinstance(part, dict) and part.get("text"):
+            chunks.append(str(part["text"]))
+    return "".join(chunks), finish
+
+
 def _analyze_with_openai(
     image_bytes: bytes, mime: str, lang: str
 ) -> tuple[CheckupResult | None, str]:
     api_key = _env_key("OPENAI_API_KEY")
     if not api_key:
+        logger.error(
+            "checkup_vision openai skipped: OPENAI_API_KEY empty (distinct from call failure)"
+        )
         return None, "no_vision_key"
     try:
         from openai import OpenAI
-    except ImportError:
-        logger.warning("openai package missing")
+    except ImportError as exc:
+        _log_checkup_exc("openai_sdk_missing", exc=exc)
         return None, "vision_error"
+    model = OPENAI_MODEL or "gpt-4o-mini"
+    timeout_s = float(CHECKUP_VISION_TIMEOUT_SEC)
     try:
-        client = OpenAI(api_key=api_key)
+        client = OpenAI(api_key=api_key, timeout=timeout_s)
         b64 = base64.b64encode(image_bytes).decode("ascii")
         resp = client.chat.completions.create(
-            model=OPENAI_MODEL or "gpt-4o-mini",
+            model=model,
             messages=[
                 {
                     "role": "user",
@@ -641,18 +738,44 @@ def _analyze_with_openai(
                     ],
                 }
             ],
-            max_tokens=450,
+            max_tokens=CHECKUP_MAX_OUTPUT_TOKENS,
             temperature=0,
+            timeout=timeout_s,
         )
         text = resp.choices[0].message.content or ""
         data = _parse_json_blob(text)
         if not data:
-            logger.warning("openai checkup parse failed; text_len=%s", len(text))
+            _log_checkup_exc(
+                "openai_parse",
+                model=model,
+                detail=f"text_len={len(text)} preview={text[:80]!r}",
+            )
             return None, "vision_parse_error"
+        logger.info("checkup_vision openai ok model=%s text_len=%s", model, len(text))
         return _result_from_vision_json(data, "vision_openai"), "ok"
     except Exception as exc:  # noqa: BLE001
-        logger.exception("openai checkup call failed: %s", exc)
-        return None, "vision_http_error"
+        raw_status, _en, _zh = _classify_http_error(exc)
+        low = str(exc).lower()
+        if "auth" in low or "401" in low or "incorrect api key" in low:
+            mapped = "vision_http_error"
+            code = 401
+        elif "429" in low or "quota" in low or "rate" in low:
+            mapped = "vision_http_error"
+            code = 429
+        elif raw_status == "timeout" or "timed out" in low or "timeout" in low:
+            mapped = "timeout"
+            code = None
+        else:
+            mapped = _map_transport_status(raw_status)
+            code = None
+        _log_checkup_exc(
+            "openai_call",
+            model=model,
+            exc=exc,
+            status_code=code,
+            detail=f"mapped={mapped} raw={raw_status}",
+        )
+        return None, mapped
 
 
 def _analyze_with_gemini(
@@ -663,72 +786,195 @@ def _analyze_with_gemini(
 
     api_key = _env_key("GEMINI_API_KEY", "GOOGLE_API_KEY")
     if not api_key:
+        logger.error(
+            "checkup_vision gemini skipped: GEMINI/GOOGLE API key empty "
+            "(distinct from call failure)"
+        )
         return None, "no_vision_key"
     prompt = checkup_vision_prompt(lang)
     b64 = base64.b64encode(image_bytes).decode("ascii")
     last_status = "vision_error"
+    timeout_s = float(CHECKUP_VISION_TIMEOUT_SEC)
+    logger.info(
+        "checkup_vision gemini start models=%s timeout_s=%s max_tokens=%s bytes=%s mime=%s",
+        list(CHECKUP_GEMINI_MODELS),
+        timeout_s,
+        CHECKUP_MAX_OUTPUT_TOKENS,
+        len(image_bytes),
+        mime,
+    )
     for model in CHECKUP_GEMINI_MODELS:
-        if not model:
-            continue
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-            f"?key={api_key}"
-        )
-        payload = {
-            "contents": [
-                {
-                    "parts": [
-                        {"text": prompt},
-                        {
-                            "inline_data": {
-                                "mime_type": mime,
-                                "data": b64,
-                            }
-                        },
-                    ]
-                }
-            ],
-            "generationConfig": {
-                "temperature": 0,
-                "maxOutputTokens": 450,
-            },
-        }
-        try:
-            req = urllib.request.Request(
-                url,
-                data=json.dumps(payload).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
-                method="POST",
+        # One transient retry on 503 / timeout for the same model.
+        attempts = 2
+        for attempt in range(1, attempts + 1):
+            url = (
+                f"https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{model}:generateContent?key={api_key}"
             )
-            with urllib.request.urlopen(req, timeout=45) as resp:  # noqa: S310
-                body = json.loads(resp.read().decode("utf-8"))
-            text = (
-                body.get("candidates", [{}])[0]
-                .get("content", {})
-                .get("parts", [{}])[0]
-                .get("text", "")
-            )
-            data = _parse_json_blob(text or "")
-            if data:
-                return _result_from_vision_json(data, "vision_gemini"), "ok"
-            last_status = "vision_parse_error"
-            logger.warning(
-                "gemini checkup parse failed model=%s text_len=%s",
-                model,
-                len(text or ""),
-            )
-        except urllib.error.HTTPError as exc:
-            last_status = "vision_http_error"
-            logger.warning("gemini checkup HTTP %s model=%s", exc.code, model)
-            continue
-        except (urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError) as exc:
-            last_status = "vision_http_error"
-            logger.warning("gemini checkup transport error model=%s: %s", model, exc)
-            continue
-        except Exception as exc:  # noqa: BLE001
-            last_status = "vision_error"
-            logger.exception("gemini checkup unexpected error model=%s: %s", model, exc)
-            continue
+            payload = {
+                "contents": [
+                    {
+                        "parts": [
+                            {"text": prompt},
+                            {
+                                "inline_data": {
+                                    "mime_type": mime,
+                                    "data": b64,
+                                }
+                            },
+                        ]
+                    }
+                ],
+                "generationConfig": {
+                    "temperature": 0,
+                    "maxOutputTokens": CHECKUP_MAX_OUTPUT_TOKENS,
+                    "responseMimeType": "application/json",
+                },
+            }
+            try:
+                req = urllib.request.Request(
+                    url,
+                    data=json.dumps(payload).encode("utf-8"),
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=timeout_s) as resp:  # noqa: S310
+                    raw_body = resp.read().decode("utf-8", "ignore")
+                    http_code = int(getattr(resp, "status", 200) or 200)
+                try:
+                    body = json.loads(raw_body)
+                except json.JSONDecodeError as exc:
+                    _log_checkup_exc(
+                        "gemini_body_json",
+                        model=model,
+                        exc=exc,
+                        status_code=http_code,
+                        detail=f"attempt={attempt} body_len={len(raw_body)}",
+                    )
+                    last_status = _merge_checkup_status(last_status, "vision_parse_error")
+                    break
+
+                if isinstance(body, dict) and body.get("error"):
+                    err = body["error"] if isinstance(body["error"], dict) else {}
+                    err_code = int(err.get("code") or 0) or None
+                    err_msg = str(err.get("message") or err)[:240]
+                    err_status = str(err.get("status") or "")
+                    _log_checkup_exc(
+                        "gemini_api_error",
+                        model=model,
+                        status_code=err_code,
+                        detail=f"attempt={attempt} status={err_status} msg={err_msg}",
+                    )
+                    low = err_msg.lower()
+                    if err_code in {401, 403} or "api key" in low or "permission" in low:
+                        return None, "vision_http_error"
+                    if err_code == 404:
+                        # Retired model id — skip retries, try next model.
+                        last_status = _merge_checkup_status(
+                            last_status, "vision_http_error"
+                        )
+                        break
+                    if err_code in {429, 503} or "high demand" in low or "unavailable" in low:
+                        last_status = _merge_checkup_status(
+                            last_status, "vision_http_error"
+                        )
+                        if attempt < attempts:
+                            continue
+                        break
+                    last_status = _merge_checkup_status(last_status, "vision_http_error")
+                    break
+
+                text, finish = _gemini_candidate_text(body if isinstance(body, dict) else {})
+                data = _parse_json_blob(text or "")
+                if data:
+                    logger.info(
+                        "checkup_vision gemini ok model=%s attempt=%s "
+                        "finish=%s text_len=%s",
+                        model,
+                        attempt,
+                        finish,
+                        len(text or ""),
+                    )
+                    return _result_from_vision_json(data, "vision_gemini"), "ok"
+
+                _log_checkup_exc(
+                    "gemini_parse",
+                    model=model,
+                    status_code=http_code,
+                    detail=(
+                        f"attempt={attempt} finish={finish} text_len={len(text or '')} "
+                        f"preview={(text or '')[:80]!r}"
+                    ),
+                )
+                last_status = _merge_checkup_status(last_status, "vision_parse_error")
+                # MAX_TOKENS / empty — next model may succeed; no same-model retry.
+                break
+
+            except urllib.error.HTTPError as exc:
+                code = int(getattr(exc, "code", 0) or 0)
+                body_preview = ""
+                try:
+                    body_preview = exc.read(400).decode("utf-8", "ignore")
+                except Exception:  # noqa: BLE001
+                    body_preview = ""
+                _log_checkup_exc(
+                    "gemini_http",
+                    model=model,
+                    exc=exc,
+                    status_code=code,
+                    detail=f"attempt={attempt} body={body_preview[:200]!r}",
+                )
+                if code in {401, 403}:
+                    return None, "vision_http_error"
+                if code == 404:
+                    last_status = _merge_checkup_status(last_status, "vision_http_error")
+                    break
+                if code in {429, 500, 502, 503, 504}:
+                    last_status = _merge_checkup_status(last_status, "vision_http_error")
+                    if attempt < attempts:
+                        continue
+                    break
+                last_status = _merge_checkup_status(last_status, "vision_http_error")
+                break
+            except (urllib.error.URLError, TimeoutError) as exc:
+                raw_status, _en, _zh = _classify_http_error(exc)
+                mapped = _map_transport_status(raw_status)
+                _log_checkup_exc(
+                    "gemini_transport",
+                    model=model,
+                    exc=exc,
+                    detail=f"attempt={attempt} mapped={mapped} raw={raw_status}",
+                )
+                last_status = _merge_checkup_status(last_status, mapped)
+                if mapped == "timeout" and attempt < attempts:
+                    continue
+                break
+            except OSError as exc:
+                raw_status, _en, _zh = _classify_http_error(exc)
+                mapped = _map_transport_status(raw_status)
+                _log_checkup_exc(
+                    "gemini_os",
+                    model=model,
+                    exc=exc,
+                    detail=f"attempt={attempt} mapped={mapped} raw={raw_status}",
+                )
+                last_status = _merge_checkup_status(last_status, mapped)
+                if mapped == "timeout" and attempt < attempts:
+                    continue
+                break
+            except Exception as exc:  # noqa: BLE001
+                _log_checkup_exc(
+                    "gemini_unexpected",
+                    model=model,
+                    exc=exc,
+                    detail=f"attempt={attempt}",
+                )
+                last_status = _merge_checkup_status(last_status, "vision_error")
+                break
+    logger.error(
+        "checkup_vision gemini exhausted models last_status=%s",
+        last_status,
+    )
     return None, last_status
 
 
@@ -737,20 +983,45 @@ def _run_vision_once(
 ) -> tuple[CheckupResult | None, str]:
     """One Vision pass. Returns (result, status) where status is ok|*_error."""
     if not vision_keys_present():
+        logger.error(
+            "checkup_vision aborted: no GEMINI/OPENAI key configured "
+            "(status=no_vision_key)"
+        )
         return None, "no_vision_key"
     result: CheckupResult | None = None
     status = "vision_error"
     try:
         if gemini_key_present():
             result, status = _analyze_with_gemini(compressed, out_mime, lang)
+            logger.info(
+                "checkup_vision gemini pass done status=%s has_result=%s",
+                status,
+                result is not None,
+            )
         if result is None and openai_key_present():
+            # Fall through to OpenAI on transient Gemini failures (not missing-key).
+            if status == "no_vision_key":
+                status = "vision_error"
             result, status = _analyze_with_openai(compressed, out_mime, lang)
+            logger.info(
+                "checkup_vision openai pass done status=%s has_result=%s",
+                status,
+                result is not None,
+            )
+        elif result is None and not openai_key_present() and status != "no_vision_key":
+            logger.warning(
+                "checkup_vision no openai fallback key; keeping status=%s",
+                status,
+            )
     except Exception as exc:  # noqa: BLE001
-        logger.exception("vision pass crashed: %s", exc)
+        _log_checkup_exc("vision_pass_crash", exc=exc)
         return None, "vision_error"
     if result is not None:
         if not result.findings and not result.suggested_nutrients:
-            logger.warning("vision returned empty findings/nutrients")
+            _log_checkup_exc(
+                "vision_empty_result",
+                detail=f"source={result.source}",
+            )
             return None, "vision_parse_error"
         return result, "ok"
     return None, status
@@ -802,6 +1073,7 @@ def analyze_checkup_upload(
     if result is None and status in {
         "vision_parse_error",
         "vision_http_error",
+        "timeout",
         "vision_error",
         "unreadable",
     }:
@@ -846,8 +1118,19 @@ def analyze_checkup_upload(
                 result.discarded_upload = True
                 return result, "heuristic_sample", cache
         if status == "no_vision_key" or not vision_keys_present():
+            logger.error("checkup_vision final status=no_vision_key (upload not saved)")
             return None, "no_vision_key", cache
-        if status in {"vision_parse_error", "vision_http_error", "vision_error", "compress_fail"}:
+        if status in {
+            "vision_parse_error",
+            "vision_http_error",
+            "timeout",
+            "vision_error",
+            "compress_fail",
+        }:
+            logger.error(
+                "checkup_vision final status=%s (upload not saved; safe to retry)",
+                status,
+            )
             return None, status, cache
         return None, "unreadable", cache
 

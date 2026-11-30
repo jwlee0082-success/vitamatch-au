@@ -8121,6 +8121,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                         "empty": "checkup_status_empty",
                         "compress_fail": "checkup_status_compress",
                         "vision_http_error": "checkup_status_vision_http",
+                        "timeout": "checkup_status_vision_http",
                         "vision_parse_error": "checkup_status_vision_parse",
                         "vision_error": "checkup_status_vision_error",
                         "unreadable": "checkup_status_unreadable",

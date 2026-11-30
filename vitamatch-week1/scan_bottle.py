@@ -31,13 +31,14 @@ VISION_JPEG_QUALITY = 78
 VISION_HTTP_TIMEOUT_SEC = 25
 DEFAULT_SESSION_SCAN_LIMIT = 5
 DEFAULT_DAILY_SCAN_LIMIT = 100
-GEMINI_MODEL = "gemini-2.5-flash"
-# Prefer 2.5-flash; fall back when the key cannot call that exact model (HTTP 404).
+# New Google AI keys often cannot call retired 2.x / early 2.5 ids (HTTP 404).
+# Prefer current Flash ids; keep flash-latest as a soft fallback.
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 GEMINI_MODEL_FALLBACKS = (
-    "gemini-2.5-flash",
-    "gemini-flash-latest",
-    "gemini-2.5-flash-lite",
+    "gemini-3.5-flash-lite",
     "gemini-3.5-flash",
+    "gemini-3.8-flash",
+    "gemini-flash-latest",
 )
 OPENAI_MODEL = "gpt-4o-mini"
 ENV_PATH = BASE_DIR / ".env"
