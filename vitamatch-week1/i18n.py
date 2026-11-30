@@ -916,9 +916,9 @@ UI: dict[str, dict[str, str]] = {
      'ko': '검진 결과지 스캔',
  },
  'checkup_compress_hint': {
-     'zh': '上传已打码体检单：自动压缩（≤1400px）后分析，Zero-Retention 不保存原图。',
-     'en': 'Upload a redacted check-up report — we compress (≤1400px), analyse, then Zero-Retention discard (never kept).',
-     'ko': '가린 검진 결과지를 업로드하세요. ≤1400px로 압축·분석 후 Zero-Retention으로 원본을 저장하지 않습니다.',
+     'zh': '上传已打码体检单：自动压缩（最长边 1400–1600px · JPEG 0.82）后分析，Zero-Retention 不保存原图。',
+     'en': 'Upload a redacted check-up report — we compress (long edge 1400–1600px · JPEG 0.82), analyse, then Zero-Retention discard (never kept).',
+     'ko': '가린 검진 결과지를 업로드하세요. 최장변 1400–1600px · JPEG 0.82로 압축·분석 후 Zero-Retention으로 원본을 저장하지 않습니다.',
  },
  'checkup_pdf_optional': {
      'zh': '可选：上传已打码 PDF（图片请用上方拍照/相册）。',
@@ -966,6 +966,36 @@ UI: dict[str, dict[str, str]] = {
      'zh': '无法解析该文件。请确认已打码后重试（未保存任何文件）。',
      'en': 'Could not read that file. Confirm it is redacted and try again (nothing was saved).',
      'ko': '파일을 읽지 못했습니다. 개인정보 가림을 확인한 뒤 다시 시도해 주세요 (저장되지 않음).',
+ },
+ 'checkup_status_empty': {
+     'zh': '未收到图片。请先拍照或从相册选择后分析（未保存）。',
+     'en': 'No image received. Take a photo or pick from gallery, then analyse (nothing saved).',
+     'ko': '이미지가 없습니다. 촬영 또는 갤러리 선택 후 분석해 주세요 (저장되지 않음).',
+ },
+ 'checkup_status_compress': {
+     'zh': '图片预处理失败。请换一张更清晰的体检单照片后重试（未保存）。',
+     'en': 'Could not prepare that image. Retake a clearer check-up photo and try again (nothing saved).',
+     'ko': '이미지 전처리에 실패했습니다. 더 선명한 검진지 사진으로 다시 시도해 주세요 (저장되지 않음).',
+ },
+ 'checkup_status_vision_http': {
+     'zh': '分析服务暂时不可用。请稍后重试；文件未保存。',
+     'en': 'Analysis service is temporarily unavailable. Try again shortly — nothing was saved.',
+     'ko': '분석 서비스를 잠시 사용할 수 없습니다. 잠시 후 다시 시도해 주세요 (저장되지 않음).',
+ },
+ 'checkup_status_vision_parse': {
+     'zh': '未能识别报告上的参考数值。请拍全页、避免反光/模糊后重试（未保存）。',
+     'en': 'Could not read reference values on the report. Reframe the full page, avoid glare/blur, then retry (nothing saved).',
+     'ko': '결과지의 참고 수치를 읽지 못했습니다. 전체 페이지가 나오게 다시 찍고 빛 반사·흐림을 피한 뒤 재시도하세요 (저장되지 않음).',
+ },
+ 'checkup_status_vision_error': {
+     'zh': '分析过程出错。请重试；文件未保存。',
+     'en': 'Something went wrong during analysis. Please retry — nothing was saved.',
+     'ko': '분석 중 오류가 발생했습니다. 다시 시도해 주세요 (저장되지 않음).',
+ },
+ 'checkup_status_unreadable': {
+     'zh': '报告文字不够清晰。请靠近拍摄整页、对焦后再试（未保存）。',
+     'en': 'The report text is too hard to read. Move closer, capture the full page in focus, then retry (nothing saved).',
+     'ko': '결과지 글자가 너무 흐립니다. 가까이서 전체 페이지를 선명하게 다시 촬영한 뒤 재시도하세요 (저장되지 않음).',
  },
  'checkup_status_large': {'zh': '文件过大（上限约 8MB），未保存。',
                          'en': 'File too large (≈8MB max). Nothing saved.',

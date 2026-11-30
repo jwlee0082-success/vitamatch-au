@@ -2370,7 +2370,8 @@ st.markdown(
   }
   .nutrient-deal-tag.in-card {
     display: inline-flex !important;
-    margin: 0 0 0.35rem !important;
+    align-items: center !important;
+    margin: 0 0 12px !important;
     max-width: 100%;
     position: relative !important;
     z-index: 1 !important;
@@ -3135,12 +3136,34 @@ st.markdown(
   }
   .nutrient-section,
   .nutrient-section.best-per {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
     margin-top: 0.75rem;
-    margin-bottom: 16px !important;
+    margin-bottom: 14px !important;
     padding: 0 0 2px;
     position: relative;
     z-index: 1;
     clear: both;
+  }
+  /* Best-per → nutrient pills → deal cards → CTAs → All deals: no overlap */
+  .deals-flow-mark { display: none !important; }
+  div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .deals-flow-mark) {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+    margin-bottom: 14px !important;
+  }
+  div[data-testid="stElementContainer"]:has(.deals-flow-mark) {
+    margin: 0 !important;
+    height: 0 !important;
+    overflow: hidden !important;
+  }
+  div[data-testid="stElementContainer"]:has(.deal-card) {
+    margin-bottom: 0 !important;
+  }
+  div[data-testid="stVerticalBlock"]:has(.deal-card) > div[data-testid="stElementContainer"] {
+    margin-bottom: 0 !important;
   }
   .nutrient-chip {
     display: inline-flex;
@@ -3196,11 +3219,12 @@ st.markdown(
     word-break: break-word;
   }
   .nutrient-deal-tag {
-    display: inline-block !important;
-    margin: 14px 0 14px !important;
-    padding: 6px 14px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    margin: 0 0 12px !important;
+    padding: 4px 10px !important;
     border-radius: 999px !important;
-    background: #0f172a !important;
+    background: #111827 !important;
     color: #ffffff !important;
     font-family: var(--font-ui) !important;
     font-size: 12px !important;
@@ -3209,10 +3233,9 @@ st.markdown(
     line-height: 1.25 !important;
     max-width: 100%;
     box-sizing: border-box;
-    white-space: normal !important;
-    overflow: visible !important;
-    text-overflow: clip !important;
-    word-break: break-word !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
     position: relative;
     z-index: 1;
   }
@@ -3296,8 +3319,11 @@ st.markdown(
     display: flex;
     flex-direction: column;
     padding: 0 !important;
-    margin-bottom: 14px !important;
+    margin: 0 0 14px !important;
     min-width: 0;
+    position: relative;
+    z-index: 1;
+    clear: both;
   }
   .deal-img-wrap {
     flex: 0 0 168px;
@@ -4557,7 +4583,10 @@ def nutrient_deal_tag_html(nutrient_label: str, *, lang: str) -> str:
     elif lang == LANG_KO:
         label = f"영양소 · {name}" if name else "영양소"
     return (
-        f'<span class="nutrient-deal-tag">{esc(label)}</span>'
+        f'<span class="nutrient-deal-tag" style="display:inline-flex;align-items:center;'
+        f'border-radius:999px;background:#111827;color:#ffffff;padding:4px 10px;'
+        f'font-size:12px;font-weight:700;white-space:nowrap;margin:0 0 12px;">'
+        f"{esc(label)}</span>"
     )
 
 
@@ -6263,27 +6292,29 @@ def render_compress_capture(
 ) -> dict[str, Any] | None:
     """Client JPEG compress (≤1400px) before Streamlit upload.
 
-    ``mode="checkup"`` enables report margin crop + contrast (q≈0.75).
-    Bottle mode keeps the label frame guide (default q≈0.78).
+    ``mode="checkup"`` uses readable report compress (edge ≤1600, q≈0.82).
+    Bottle mode keeps the label frame guide (default q≈0.78, edge 1400).
     """
     lang = current_lang()
+    is_checkup = mode == "checkup"
     q = (
         float(jpeg_quality)
         if isinstance(jpeg_quality, (int, float))
-        else (0.75 if mode == "checkup" else 0.78)
+        else (0.82 if is_checkup else 0.78)
     )
+    edge = 1600 if is_checkup else 1400
     payload = _compress_photo_component(
         camera_label=t("compress_camera", lang),
         gallery_label=t("compress_gallery", lang),
         guide_hint=guide_hint or t(
-            "compress_guide_checkup" if mode == "checkup" else "compress_guide",
+            "compress_guide_checkup" if is_checkup else "compress_guide",
             lang,
         ),
         compressing=t("compress_progress", lang),
         ready=t("compress_ready", lang),
         error=t("compress_error", lang),
         mode=mode,
-        max_edge=1400,
+        max_edge=edge,
         jpeg_quality=q,
         key=key,
         default=None,
@@ -6660,7 +6691,8 @@ def render_recommend_step() -> None:
             )
             try:
                 st.markdown(
-                    render_deal_card(
+                    '<div class="deals-flow-mark" aria-hidden="true"></div>'
+                    + render_deal_card(
                         rank,
                         row,
                         nearest=nearest,
@@ -6683,6 +6715,10 @@ def render_recommend_step() -> None:
         )
     else:
         # Conversion order: Best Price → Smart Save/dose/synergy → duty/share → Pass → all deals.
+        st.markdown(
+            '<div class="deals-flow-mark" aria-hidden="true"></div>',
+            unsafe_allow_html=True,
+        )
         if selected_names:
             st.markdown(
                 nutrient_section_html(
@@ -7697,7 +7733,8 @@ def render_checkup_nutrient_deals(selected_names: list[str], *, key_prefix: str 
         return
 
     st.markdown(
-        nutrient_section_html(
+        '<div class="deals-flow-mark" aria-hidden="true"></div>'
+        + nutrient_section_html(
             t("best_per_nutrient", lang),
             t("best_per_nutrient_blurb", lang),
             badge=t("best_per_nutrient_badge", lang),
@@ -7714,7 +7751,8 @@ def render_checkup_nutrient_deals(selected_names: list[str], *, key_prefix: str 
                 else nearest_from_recommendation(row)
             )
             st.markdown(
-                render_deal_card(
+                '<div class="deals-flow-mark" aria-hidden="true"></div>'
+                + render_deal_card(
                     rank,
                     row,
                     nearest=nearest,
@@ -7933,7 +7971,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                 key=f"{key_prefix}_compress_capture",
                 prefix="checkup",
                 mode="checkup",
-                jpeg_quality=0.75,
+                jpeg_quality=0.82,
             )
             st.caption(t("checkup_pdf_optional", lang))
             pdf_file = st.file_uploader(
@@ -7979,9 +8017,14 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                         session_cache=cache,
                     )
                     st.session_state.checkup_vision_cache = cache
-                except Exception:  # noqa: BLE001
+                except Exception as exc:  # noqa: BLE001
+                    import logging
+
+                    logging.getLogger("checkup_ui").exception(
+                        "checkup analyze crashed: %s", exc
+                    )
                     result = None
-                    status = "need_sample_or_vision"
+                    status = "vision_error"
                 finally:
                     raw = None
                     # Zero-retention: drop client-compressed bytes after analyze.
@@ -7994,12 +8037,17 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                     ):
                         st.session_state.pop(k, None)
                 if result is None:
-                    if status == "too_large":
-                        st.warning(t("checkup_status_large", lang))
-                    elif status == "no_vision_key":
-                        st.warning(t("checkup_status_no_key", lang))
-                    else:
-                        st.warning(t("checkup_status_fail", lang))
+                    fail_key = {
+                        "too_large": "checkup_status_large",
+                        "no_vision_key": "checkup_status_no_key",
+                        "empty": "checkup_status_empty",
+                        "compress_fail": "checkup_status_compress",
+                        "vision_http_error": "checkup_status_vision_http",
+                        "vision_parse_error": "checkup_status_vision_parse",
+                        "vision_error": "checkup_status_vision_error",
+                        "unreadable": "checkup_status_unreadable",
+                    }.get(status, "checkup_status_fail")
+                    st.warning(t(fail_key, lang))
                 else:
                     st.session_state.checkup_result = result.to_session_dict()
                     st.session_state.checkup_selected_nutrients = list(

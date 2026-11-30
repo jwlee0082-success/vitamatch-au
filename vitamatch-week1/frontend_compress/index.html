@@ -166,9 +166,10 @@
         },
       };
 
-      // Vivino-style defaults — overridable via Streamlit args.
+      // Defaults — overridable via Streamlit args.
+      // Checkup uses a higher floor (≤1600 / q≈0.82) so printed numbers stay readable.
       let MAX_EDGE = 1400;
-      let JPEG_Q = 0.75;
+      let JPEG_Q = 0.78;
       let MODE = "bottle"; // bottle | checkup
 
       const camBtn = document.getElementById("camBtn");
@@ -293,25 +294,28 @@
         const wctx = work.getContext("2d", { alpha: false, willReadFrequently: true });
         wctx.fillStyle = "#FFFFFF";
         wctx.fillRect(0, 0, ww, wh);
-        if (MODE === "checkup") {
-          wctx.filter = "contrast(1.12) brightness(1.02)";
-        }
+        // No aggressive contrast — keeps faint printed markers readable.
         wctx.drawImage(img, 0, 0, ww, wh);
-        wctx.filter = "none";
 
         let sx = 0, sy = 0, sw = ww, sh = wh;
         if (MODE === "checkup") {
           const box = contentBounds(wctx, ww, wh);
-          if (box && box.w > ww * 0.4 && box.h > wh * 0.4) {
-            // Only crop when margins are clearly excess (>~12% area savings).
+          if (box && box.w > ww * 0.55 && box.h > wh * 0.55) {
+            // Only crop when margins are clearly excess (>~22% area savings).
             const areaRatio = (box.w * box.h) / (ww * wh);
-            if (areaRatio < 0.88) {
+            if (areaRatio < 0.78) {
               sx = box.x; sy = box.y; sw = box.w; sh = box.h;
             }
           }
         }
 
-        const scale = Math.min(1, MAX_EDGE / Math.max(sw, sh, 1));
+        // Prefer ≥1400 long edge for checkup readability when source allows.
+        const minEdge = MODE === "checkup" ? Math.min(1400, MAX_EDGE) : 1;
+        let scale = Math.min(1, MAX_EDGE / Math.max(sw, sh, 1));
+        if (MODE === "checkup" && Math.max(sw, sh) * scale < minEdge && Math.max(sw, sh) >= minEdge * 0.6) {
+          scale = Math.min(MAX_EDGE / Math.max(sw, sh, 1), minEdge / Math.max(sw, sh, 1));
+          if (scale > 1) scale = Math.min(scale, 1.15); // gentle upscale only
+        }
         const w = Math.max(1, Math.round(sw * scale));
         const h = Math.max(1, Math.round(sh * scale));
         const canvas = document.createElement("canvas");
@@ -320,11 +324,7 @@
         const ctx = canvas.getContext("2d", { alpha: false });
         ctx.fillStyle = "#FFFFFF";
         ctx.fillRect(0, 0, w, h);
-        if (MODE === "checkup") {
-          ctx.filter = "contrast(1.08)";
-        }
         ctx.drawImage(work, sx, sy, sw, sh, 0, 0, w, h);
-        ctx.filter = "none";
         return canvas;
       }
 
@@ -336,9 +336,12 @@
         const canvas = drawCompressed(img);
         setProgress(72, labels.compressing, "");
         let blob = await canvasToBlob(canvas, JPEG_Q);
-        // Second pass if still bulky (stubborn phone HEIC→JPEG dumps).
-        if (blob && blob.size > 850 * 1024) {
-          const scale2 = Math.min(1, 1200 / Math.max(canvas.width, canvas.height, 1));
+        // Soft second pass for bulky dumps — checkup keeps ≥1400 edge & q≥0.78.
+        const bulkyLimit = MODE === "checkup" ? 1600 * 1024 : 850 * 1024;
+        if (blob && blob.size > bulkyLimit) {
+          const floor = MODE === "checkup" ? 1400 : 1200;
+          const scale2 = Math.min(1, floor / Math.max(canvas.width, canvas.height, 1));
+          const q2 = MODE === "checkup" ? Math.max(0.78, Math.min(JPEG_Q, 0.8)) : Math.min(JPEG_Q, 0.7);
           if (scale2 < 1) {
             const c2 = document.createElement("canvas");
             c2.width = Math.max(1, Math.round(canvas.width * scale2));
@@ -347,13 +350,13 @@
             ctx2.fillStyle = "#FFFFFF";
             ctx2.fillRect(0, 0, c2.width, c2.height);
             ctx2.drawImage(canvas, 0, 0, c2.width, c2.height);
-            blob = await canvasToBlob(c2, Math.min(JPEG_Q, 0.7));
+            blob = await canvasToBlob(c2, q2);
             canvas.width = c2.width;
             canvas.height = c2.height;
             const ctx = canvas.getContext("2d", { alpha: false });
             ctx.drawImage(c2, 0, 0);
           } else {
-            blob = await canvasToBlob(canvas, Math.min(JPEG_Q, 0.68));
+            blob = await canvasToBlob(canvas, q2);
           }
         }
         if (!blob) throw new Error("toBlob");
@@ -418,13 +421,17 @@
         camBtn.textContent = labels.camera;
         galBtn.textContent = labels.gallery;
         guideHint.textContent = labels.guide;
+        MODE = (args.mode === "checkup") ? "checkup" : "bottle";
         if (typeof args.max_edge === "number" && args.max_edge >= 640) {
           MAX_EDGE = Math.min(1600, Math.round(args.max_edge));
+        } else {
+          MAX_EDGE = MODE === "checkup" ? 1600 : 1400;
         }
         if (typeof args.jpeg_quality === "number" && args.jpeg_quality > 0.4 && args.jpeg_quality <= 0.95) {
           JPEG_Q = args.jpeg_quality;
+        } else {
+          JPEG_Q = MODE === "checkup" ? 0.82 : 0.78;
         }
-        MODE = (args.mode === "checkup") ? "checkup" : "bottle";
         guide.classList.toggle("checkup", MODE === "checkup");
         resize();
       }

@@ -12,10 +12,13 @@ import base64
 import hashlib
 import io
 import json
+import logging
 import os
 import re
 from dataclasses import asdict, dataclass, field
 from typing import Any
+
+logger = logging.getLogger("checkup_scan")
 
 from i18n import LANG_EN, LANG_KO, LANG_ZH
 from scan_bottle import (
@@ -31,10 +34,11 @@ from scan_bottle import (
 )
 
 # Cost / latency controls for real uploads (samples never hit Vision).
-# Vivino-style: ≤1400px + JPEG q≈0.75 → typical phone 4–8MB → a few hundred KB.
-CHECKUP_MAX_EDGE_PX = 1400
-CHECKUP_JPEG_QUALITY = 75
-CHECKUP_TARGET_BYTES = 850 * 1024
+# Readable panel scan: long edge 1400–1600px, JPEG q≈0.82 (keep numbers sharp).
+CHECKUP_MAX_EDGE_PX = 1600
+CHECKUP_MIN_EDGE_PX = 1400
+CHECKUP_JPEG_QUALITY = 82
+CHECKUP_TARGET_BYTES = 1600 * 1024
 CHECKUP_GEMINI_MODELS = tuple(
     dict.fromkeys(
         (
@@ -477,13 +481,13 @@ def sha256_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def _crop_report_margins(img: Any, *, margin_ratio: float = 0.04, min_margin: int = 24) -> Any:
-    """Crop excess near-white margin while keeping a safe pad around printed values."""
+def _crop_report_margins(img: Any, *, margin_ratio: float = 0.06, min_margin: int = 32) -> Any:
+    """Gently trim only large empty margins — never clip printed values."""
     from PIL import ImageOps  # type: ignore
 
     gray = ImageOps.grayscale(img)
     # Content = ink/numbers darker than near-white paper.
-    mask = gray.point(lambda p: 255 if p < 242 else 0)
+    mask = gray.point(lambda p: 255 if p < 235 else 0)
     bbox = mask.getbbox()
     if not bbox:
         return img
@@ -497,21 +501,12 @@ def _crop_report_margins(img: Any, *, margin_ratio: float = 0.04, min_margin: in
     bottom = min(h, bottom + pad_y)
     cropped = img.crop((left, top, right, bottom))
     cw, ch = cropped.size
-    # Reject aggressive crops that might clip markers / reference bands.
-    if cw < w * 0.4 or ch < h * 0.4:
+    # Keep most of the page — only crop when margins are clearly excess.
+    if cw < w * 0.55 or ch < h * 0.55:
         return img
-    # Skip tiny margin trims — not worth the decode cost downstream.
-    if (cw * ch) >= 0.92 * (w * h):
+    if (cw * ch) >= 0.78 * (w * h):
         return img
     return cropped
-
-
-def _enhance_report_legibility(img: Any) -> Any:
-    """Mild autocontrast so faint printed numbers stay readable after JPEG."""
-    from PIL import ImageEnhance, ImageOps  # type: ignore
-
-    tuned = ImageOps.autocontrast(img, cutoff=1)
-    return ImageEnhance.Contrast(tuned).enhance(1.08)
 
 
 def _encode_checkup_jpeg(img: Any, *, quality: int) -> bytes:
@@ -532,10 +527,12 @@ def compress_checkup_image(
     mime: str = "image/jpeg",
     max_edge: int = CHECKUP_MAX_EDGE_PX,
     quality: int = CHECKUP_JPEG_QUALITY,
+    crop: bool = True,
 ) -> tuple[bytes, str]:
-    """Vivino-style in-memory shrink: crop margins → ≤1400px → JPEG q≈0.75.
+    """In-memory shrink for checkup panels: long edge ≤1600, JPEG q≈0.82.
 
-    Never writes disk. PDFs pass through unchanged (caller / Vision handle).
+    Avoids aggressive crop/contrast that can crush small printed numbers.
+    Never writes disk. PDFs pass through unchanged.
     """
     if not image_bytes:
         return b"", "image/jpeg"
@@ -549,10 +546,21 @@ def compress_checkup_image(
     try:
         with Image.open(io.BytesIO(image_bytes)) as opened:
             img = opened.convert("RGB")
-            img = _crop_report_margins(img)
-            img = _enhance_report_legibility(img)
+            if crop:
+                img = _crop_report_margins(img)
+            # No autocontrast/contrast boost — keeps faint print readable after JPEG.
             w, h = img.size
             longest = max(w, h)
+            # Upscale tiny phone crops slightly toward the readable floor.
+            if longest < CHECKUP_MIN_EDGE_PX:
+                scale_up = CHECKUP_MIN_EDGE_PX / float(max(longest, 1))
+                if scale_up > 1.05:
+                    img = img.resize(
+                        (max(1, int(w * scale_up)), max(1, int(h * scale_up))),
+                        Image.Resampling.LANCZOS,
+                    )
+                    w, h = img.size
+                    longest = max(w, h)
             if longest > max_edge:
                 scale = max_edge / float(longest)
                 img = img.resize(
@@ -560,18 +568,19 @@ def compress_checkup_image(
                     Image.Resampling.LANCZOS,
                 )
             prepared = _encode_checkup_jpeg(img, quality=quality)
-            # Second pass for stubborn multi-MB scans.
+            # Soft second pass only for very large payloads — keep ≥1400 edge & q≥78.
             if len(prepared) > CHECKUP_TARGET_BYTES:
                 w2, h2 = img.size
-                scale2 = min(1.0, 1200 / float(max(w2, h2, 1)))
+                scale2 = min(1.0, float(CHECKUP_MIN_EDGE_PX) / float(max(w2, h2, 1)))
                 if scale2 < 1.0:
                     img = img.resize(
                         (max(1, int(w2 * scale2)), max(1, int(h2 * scale2))),
                         Image.Resampling.LANCZOS,
                     )
-                prepared = _encode_checkup_jpeg(img, quality=min(quality, 68))
+                prepared = _encode_checkup_jpeg(img, quality=max(78, min(quality, 80)))
             return prepared, "image/jpeg"
-    except Exception:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("compress_checkup_image failed: %s", exc)
         return image_bytes, mime or "image/jpeg"
 
 
@@ -604,14 +613,17 @@ def cache_put_result(
     return bucket
 
 
-def _analyze_with_openai(image_bytes: bytes, mime: str, lang: str) -> CheckupResult | None:
+def _analyze_with_openai(
+    image_bytes: bytes, mime: str, lang: str
+) -> tuple[CheckupResult | None, str]:
     api_key = _env_key("OPENAI_API_KEY")
     if not api_key:
-        return None
+        return None, "no_vision_key"
     try:
         from openai import OpenAI
     except ImportError:
-        return None
+        logger.warning("openai package missing")
+        return None, "vision_error"
     try:
         client = OpenAI(api_key=api_key)
         b64 = base64.b64encode(image_bytes).decode("ascii")
@@ -635,21 +647,26 @@ def _analyze_with_openai(image_bytes: bytes, mime: str, lang: str) -> CheckupRes
         text = resp.choices[0].message.content or ""
         data = _parse_json_blob(text)
         if not data:
-            return None
-        return _result_from_vision_json(data, "vision_openai")
-    except Exception:  # noqa: BLE001
-        return None
+            logger.warning("openai checkup parse failed; text_len=%s", len(text))
+            return None, "vision_parse_error"
+        return _result_from_vision_json(data, "vision_openai"), "ok"
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("openai checkup call failed: %s", exc)
+        return None, "vision_http_error"
 
 
-def _analyze_with_gemini(image_bytes: bytes, mime: str, lang: str) -> CheckupResult | None:
+def _analyze_with_gemini(
+    image_bytes: bytes, mime: str, lang: str
+) -> tuple[CheckupResult | None, str]:
     import urllib.error
     import urllib.request
 
     api_key = _env_key("GEMINI_API_KEY", "GOOGLE_API_KEY")
     if not api_key:
-        return None
+        return None, "no_vision_key"
     prompt = checkup_vision_prompt(lang)
     b64 = base64.b64encode(image_bytes).decode("ascii")
+    last_status = "vision_error"
     for model in CHECKUP_GEMINI_MODELS:
         if not model:
             continue
@@ -693,12 +710,50 @@ def _analyze_with_gemini(image_bytes: bytes, mime: str, lang: str) -> CheckupRes
             )
             data = _parse_json_blob(text or "")
             if data:
-                return _result_from_vision_json(data, "vision_gemini")
-        except (urllib.error.HTTPError, urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError):
+                return _result_from_vision_json(data, "vision_gemini"), "ok"
+            last_status = "vision_parse_error"
+            logger.warning(
+                "gemini checkup parse failed model=%s text_len=%s",
+                model,
+                len(text or ""),
+            )
+        except urllib.error.HTTPError as exc:
+            last_status = "vision_http_error"
+            logger.warning("gemini checkup HTTP %s model=%s", exc.code, model)
             continue
-        except Exception:  # noqa: BLE001
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError, KeyError) as exc:
+            last_status = "vision_http_error"
+            logger.warning("gemini checkup transport error model=%s: %s", model, exc)
             continue
-    return None
+        except Exception as exc:  # noqa: BLE001
+            last_status = "vision_error"
+            logger.exception("gemini checkup unexpected error model=%s: %s", model, exc)
+            continue
+    return None, last_status
+
+
+def _run_vision_once(
+    compressed: bytes, out_mime: str, lang: str
+) -> tuple[CheckupResult | None, str]:
+    """One Vision pass. Returns (result, status) where status is ok|*_error."""
+    if not vision_keys_present():
+        return None, "no_vision_key"
+    result: CheckupResult | None = None
+    status = "vision_error"
+    try:
+        if gemini_key_present():
+            result, status = _analyze_with_gemini(compressed, out_mime, lang)
+        if result is None and openai_key_present():
+            result, status = _analyze_with_openai(compressed, out_mime, lang)
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("vision pass crashed: %s", exc)
+        return None, "vision_error"
+    if result is not None:
+        if not result.findings and not result.suggested_nutrients:
+            logger.warning("vision returned empty findings/nutrients")
+            return None, "vision_parse_error"
+        return result, "ok"
+    return None, status
 
 
 def analyze_checkup_upload(
@@ -714,6 +769,7 @@ def analyze_checkup_upload(
     Returns (result|None, status_code, updated_session_cache).
     Never writes the upload to disk or returns bytes in the result.
     Session cache stores structured JSON only (keyed by SHA-256 of compressed bytes).
+    On first Vision miss, retries with a gentler no-crop / higher-quality resize.
     """
     cache: dict[str, Any] = session_cache if isinstance(session_cache, dict) else {}
     load_vision_env()
@@ -722,30 +778,60 @@ def analyze_checkup_upload(
     if len(image_bytes) > 12 * 1024 * 1024:
         return None, "too_large", cache
 
-    compressed, out_mime = compress_checkup_image(image_bytes, mime=mime)
-    # Drop original reference ASAP inside this function; caller also clears.
-    image_bytes = None  # noqa: F841
+    raw_for_retry = image_bytes
+    compressed, out_mime = compress_checkup_image(
+        image_bytes, mime=mime, max_edge=CHECKUP_MAX_EDGE_PX, quality=CHECKUP_JPEG_QUALITY, crop=True
+    )
+    image_bytes = None  # noqa: F841 — Zero-Retention: drop original ASAP
+    if not compressed:
+        logger.warning("checkup compress produced empty buffer")
+        return None, "compress_fail", cache
+
     image_sha = sha256_bytes(compressed)
     cached = cache_get_result(cache, image_sha)
     if cached is not None:
         cached.discarded_upload = True
+        compressed = b""
+        raw_for_retry = None  # type: ignore[assignment]
         return cached, "cache_hit", cache
 
-    result: CheckupResult | None = None
-    if vision_keys_present():
-        try:
-            if gemini_key_present():
-                result = _analyze_with_gemini(compressed, out_mime, lang)
-            if result is None and openai_key_present():
-                result = _analyze_with_openai(compressed, out_mime, lang)
-        except Exception:  # noqa: BLE001 — never crash the Streamlit app
-            result = None
-
-    # Always discard compressed buffer after Vision call.
+    result, status = _run_vision_once(compressed, out_mime, lang)
     compressed = b""
 
+    # Retry with a sharper / uncropped resize when Vision could not read the panel.
+    if result is None and status in {
+        "vision_parse_error",
+        "vision_http_error",
+        "vision_error",
+        "unreadable",
+    }:
+        logger.info("checkup vision miss (%s) — retrying with gentle resize", status)
+        retry_bytes, retry_mime = compress_checkup_image(
+            raw_for_retry or b"",
+            mime=mime,
+            max_edge=CHECKUP_MAX_EDGE_PX,
+            quality=85,
+            crop=False,
+        )
+        raw_for_retry = None  # type: ignore[assignment]
+        if retry_bytes:
+            retry_sha = sha256_bytes(retry_bytes)
+            cached_retry = cache_get_result(cache, retry_sha)
+            if cached_retry is not None:
+                cached_retry.discarded_upload = True
+                retry_bytes = b""
+                return cached_retry, "cache_hit", cache
+            result, status = _run_vision_once(retry_bytes, retry_mime, lang)
+            if result is not None:
+                image_sha = retry_sha
+            retry_bytes = b""
+        else:
+            status = "compress_fail"
+
+    raw_for_retry = None  # type: ignore[assignment]
+
     if result is None:
-        # Do not invent a clinical reading — soft filename heuristic only.
+        # Soft filename heuristic only — never invent a clinical reading.
         low = (filename or "").lower()
         if any(k in low for k in ("iron", "ferritin", "vitamin d", "fatigue", "피로", "铁", "维生素d")):
             result = sample_by_id("sample_fatigue_d_iron")
@@ -759,9 +845,11 @@ def analyze_checkup_upload(
                 result.source = "heuristic"
                 result.discarded_upload = True
                 return result, "heuristic_sample", cache
-        if not vision_keys_present():
+        if status == "no_vision_key" or not vision_keys_present():
             return None, "no_vision_key", cache
-        return None, "need_sample_or_vision", cache
+        if status in {"vision_parse_error", "vision_http_error", "vision_error", "compress_fail"}:
+            return None, status, cache
+        return None, "unreadable", cache
 
     result.discarded_upload = True
     cache = cache_put_result(cache, image_sha, result)
