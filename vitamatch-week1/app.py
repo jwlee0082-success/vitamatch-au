@@ -1113,8 +1113,6 @@ st.markdown(
   }
 
   /* ---- Fixed bottom dock: optional sheet + 3-tab nav ---- */
-  /* pointer-events:none on the fixed shell so Analyse CTA under the
-     transparent dock chrome still receives taps; nav/sheet re-enable hits. */
   div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .vm-bottom-dock) {
     position: fixed !important;
     left: 0 !important;
@@ -1130,7 +1128,16 @@ st.markdown(
     box-shadow: none !important;
     box-sizing: border-box !important;
     overflow-x: hidden !important;
-    pointer-events: none !important;
+    pointer-events: auto !important;
+  }
+  /* Bottle / Checkup / language sheet + nav tabs must always accept taps */
+  div[data-testid="stVerticalBlock"]:has(.vm-bottom-dock) .stButton,
+  div[data-testid="stVerticalBlock"]:has(.vm-bottom-dock) .stButton > button,
+  div[data-testid="stVerticalBlock"]:has(.vm-bottom-dock) button {
+    pointer-events: auto !important;
+    touch-action: manipulation !important;
+    position: relative !important;
+    z-index: 10060 !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-sheet) {
     position: relative !important;
@@ -1148,12 +1155,16 @@ st.markdown(
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-sheet) > div[data-testid="stColumn"] {
     flex: 1 1 0 !important;
     min-width: 0 !important;
+    pointer-events: auto !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-sheet) .stButton > button {
     min-height: 42px !important;
     border-radius: 12px !important;
     font-size: 0.82rem !important;
     white-space: nowrap !important;
+    pointer-events: auto !important;
+    touch-action: manipulation !important;
+    z-index: 10060 !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) {
     position: relative !important;
@@ -2399,7 +2410,8 @@ st.markdown(
     z-index: 30 !important;
     pointer-events: auto !important;
     margin-top: 14px !important;
-    margin-bottom: 20px !important;
+    /* Clear the fixed bottom dock so Analyse is not under nav chrome */
+    margin-bottom: 96px !important;
   }
   div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .checkup-analyze-mark),
   div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap),
@@ -2409,8 +2421,7 @@ st.markdown(
     z-index: 30 !important;
     pointer-events: auto !important;
     margin-top: 14px !important;
-    margin-bottom: 20px !important;
-    isolation: isolate !important;
+    margin-bottom: 96px !important;
   }
   div[data-testid="stVerticalBlock"]:has(.checkup-analyze-mark) .stButton,
   div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap) .stButton,
@@ -5198,9 +5209,14 @@ def render_bottom_nav() -> None:
         st.markdown('<div class="vm-bottom-dock"></div>', unsafe_allow_html=True)
 
         if sheet == "scan":
-            st.markdown('<div class="vm-bottom-sheet"></div>', unsafe_allow_html=True)
+            # Mark lives inside the first column so :has(.vm-bottom-sheet) styles
+            # the Bottle/Checkup horizontal block and keeps taps on the buttons.
             b1, b2 = st.columns(2, gap="small")
             with b1:
+                st.markdown(
+                    '<div class="vm-bottom-sheet" aria-hidden="true"></div>',
+                    unsafe_allow_html=True,
+                )
                 if st.button(
                     f"{t('nav_icon_bottle', lang)}  {t('scan_pick_bottle_title', lang)}",
                     key="nav_sheet_bottle",
@@ -5228,18 +5244,23 @@ def render_bottom_nav() -> None:
                     st.session_state.nav_sheet = None
                     st.session_state._checkup_auto_opened = False
                     st.session_state._in_checkup_scan = False
+                    _clear_checkup_analyze_locks()
                     st.rerun()
 
         if sheet == "language":
-            st.markdown('<div class="vm-bottom-sheet"></div>', unsafe_allow_html=True)
             l1, l2, l3 = st.columns(3, gap="small")
             lang_btns = [
                 (l1, LANG_EN, t("lang_en_short", lang), "nav_lang_en"),
                 (l2, LANG_ZH, t("lang_zh_short", lang), "nav_lang_zh"),
                 (l3, LANG_KO, t("lang_ko_short", lang), "nav_lang_ko"),
             ]
-            for col, code, label, key in lang_btns:
+            for idx, (col, code, label, key) in enumerate(lang_btns):
                 with col:
+                    if idx == 0:
+                        st.markdown(
+                            '<div class="vm-bottom-sheet" aria-hidden="true"></div>',
+                            unsafe_allow_html=True,
+                        )
                     is_active = code == lang
                     if st.button(
                         label,
@@ -8127,39 +8148,28 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
             elif ok_flash == "ok":
                 st.success(t("checkup_status_ok", lang))
 
-            # Single lock flag — multi-phase on_click/run flags were swallowing clicks.
-            analyzing = bool(st.session_state.get("_checkup_analyzing"))
-            if analyzing and not ready:
-                _clear_checkup_analyze_locks()
-                analyzing = False
+            # Drop any leftover lock from older multi-phase click paths.
+            _clear_checkup_analyze_locks()
 
             st.markdown(
                 '<div class="checkup-analyze-mark" aria-hidden="true"></div>'
                 '<div class="checkup-analyze-wrap" aria-hidden="true"></div>',
                 unsafe_allow_html=True,
             )
-            analyze_label = (
-                t("checkup_analyzing", lang) if analyzing else t("checkup_analyze", lang)
-            )
-            # Return-value click only (no on_click) — matches working bottle Analyse path.
+            # Only disable when there is no JPEG/PDF — never latch on a busy flag.
             clicked = st.button(
-                analyze_label,
+                t("checkup_analyze", lang),
                 key=f"{key_prefix}_analyze_btn",
                 type="primary",
                 use_container_width=True,
-                disabled=(not ready or analyzing),
+                disabled=not ready,
             )
 
-            if clicked and not analyzing:
-                if not ready:
-                    st.warning(t("checkup_analyze_need_file", lang))
-                    _clear_checkup_analyze_locks()
-                else:
-                    # Next frame: label → Analysing report..., then Vision runs.
-                    st.session_state["_checkup_analyzing"] = True
-                    st.rerun()
-
-            if analyzing and ready:
+            if clicked and not ready:
+                st.warning(t("checkup_analyze_need_file", lang))
+            elif clicked and ready:
+                # Same-run path as bottle Analyse: spinner = "Analysing report..."
+                st.session_state["_checkup_analyzing"] = True
                 raw: bytes | None = None
                 mime = "image/jpeg"
                 fname = ""
@@ -8187,10 +8197,6 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                                 getattr(pdf_file, "type", None) or "application/pdf"
                             )
                             raw = pdf_file.getvalue()
-                        else:
-                            result = None
-                            status = "empty"
-                            raw = None
                         if raw is not None:
                             cache = st.session_state.get("checkup_vision_cache")
                             if not isinstance(cache, dict):
@@ -8203,6 +8209,8 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                                 session_cache=cache,
                             )
                             st.session_state.checkup_vision_cache = cache
+                        else:
+                            status = "empty"
                 except Exception as exc:  # noqa: BLE001
                     import logging
 
@@ -8227,7 +8235,6 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                         "vision_error": "checkup_status_vision_error",
                         "unreadable": "checkup_status_unreadable",
                     }.get(status, "checkup_status_fail")
-                    # Keep JPEG in session for retry; rerun so CTA is enabled again.
                     st.session_state["_checkup_analyze_err"] = fail_key
                     st.rerun()
                 else:
