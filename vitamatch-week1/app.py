@@ -961,7 +961,8 @@ st.markdown(
     max-width: 960px !important;
     margin: 0 auto !important;
     padding-top: 0.35rem !important;
-    padding-bottom: 120px !important;
+    /* Clear fixed bottom dock (Symptoms / Scan / Language) so CTAs never overlap */
+    padding-bottom: 92px !important;
     padding-left: 0.85rem !important;
     padding-right: 0.85rem !important;
   }
@@ -1112,19 +1113,20 @@ st.markdown(
     min-height: 0 !important;
   }
 
-  /* ---- Fixed bottom dock: optional sheet + 3-tab nav ---- */
+  /* ---- Fixed bottom dock: optional sheet + 3-tab nav (never covered) ---- */
   div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .vm-bottom-dock) {
     position: fixed !important;
     left: 0 !important;
     right: 0 !important;
     bottom: 0 !important;
-    z-index: 10050 !important;
+    z-index: 9999 !important;
     width: 100% !important;
     max-width: 960px !important;
     margin: 0 auto !important;
     padding: 0 !important;
-    background: transparent !important;
+    background: #ffffff !important;
     border: none !important;
+    border-top: 1px solid #e5e7eb !important;
     box-shadow: none !important;
     box-sizing: border-box !important;
     overflow-x: hidden !important;
@@ -1137,17 +1139,17 @@ st.markdown(
     pointer-events: auto !important;
     touch-action: manipulation !important;
     position: relative !important;
-    z-index: 10060 !important;
+    z-index: 10001 !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-sheet) {
     position: relative !important;
-    z-index: 10051 !important;
+    z-index: 10000 !important;
     margin: 0 !important;
     padding: 0.55rem 0.75rem 0.35rem !important;
-    background: rgba(240, 253, 250, 0.98) !important;
-    border-top: 1px solid #99F6E4 !important;
+    background: #ffffff !important;
+    border-top: 1px solid #e5e7eb !important;
     border-radius: 18px 18px 0 0 !important;
-    box-shadow: 0 -10px 28px rgba(15, 118, 110, 0.1) !important;
+    box-shadow: 0 -10px 28px rgba(15, 23, 42, 0.08) !important;
     box-sizing: border-box !important;
     max-width: 100% !important;
     pointer-events: auto !important;
@@ -1164,21 +1166,23 @@ st.markdown(
     white-space: nowrap !important;
     pointer-events: auto !important;
     touch-action: manipulation !important;
-    z-index: 10060 !important;
+    z-index: 10001 !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) {
     position: relative !important;
-    z-index: 10052 !important;
+    z-index: 10000 !important;
     display: flex !important;
     flex-direction: row !important;
     align-items: stretch !important;
     gap: 0.2rem !important;
     margin: 0 !important;
-    padding: 0.35rem 0.45rem calc(0.4rem + env(safe-area-inset-bottom, 0px)) !important;
-    /* Fixed dock chrome — never recolors across screen changes. */
-    background: linear-gradient(180deg, #F0FDFA 0%, #FFFFFF 55%) !important;
-    border-top: 1px solid #99F6E4 !important;
-    box-shadow: 0 -8px 24px rgba(15, 118, 110, 0.12) !important;
+    height: 64px !important;
+    min-height: 64px !important;
+    max-height: 64px !important;
+    padding: 0 0.45rem env(safe-area-inset-bottom, 0px) !important;
+    background: #ffffff !important;
+    border-top: 1px solid #e5e7eb !important;
+    box-shadow: none !important;
     box-sizing: border-box !important;
     max-width: 100% !important;
     overflow: hidden !important;
@@ -1198,8 +1202,9 @@ st.markdown(
     align-items: center;
     justify-content: center;
     gap: 0.18rem;
-    min-height: 58px;
-    padding: 0.4rem 0.15rem 0.35rem;
+    min-height: 64px;
+    height: 64px;
+    padding: 0.35rem 0.15rem;
     border-radius: 14px;
     pointer-events: none;
     user-select: none;
@@ -1250,8 +1255,8 @@ st.markdown(
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) .stButton > button,
   div[data-testid="stColumn"]:has(.vm-nav-face) .stButton > button {
     width: 100% !important;
-    min-height: 58px !important;
-    height: 100% !important;
+    min-height: 64px !important;
+    height: 64px !important;
     border-radius: 14px !important;
     border: none !important;
     box-shadow: none !important;
@@ -1259,6 +1264,8 @@ st.markdown(
     color: transparent !important;
     opacity: 0.01 !important;
     padding: 0 !important;
+    pointer-events: auto !important;
+    touch-action: manipulation !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-sheet) .stButton > button {
     min-height: 46px !important;
@@ -2394,7 +2401,7 @@ st.markdown(
     z-index: 1 !important;
     max-height: 460px !important;
   }
-  /* Checkup Analyse report — above compress iframe / adjacent overlays */
+  /* Checkup Analyse report — one-tap above compress iframe; clear of dock */
   .checkup-analyze-mark,
   .checkup-analyze-wrap {
     display: block !important;
@@ -2407,21 +2414,22 @@ st.markdown(
   }
   .checkup-analyze-wrap {
     position: relative !important;
-    z-index: 30 !important;
+    z-index: 50 !important;
     pointer-events: auto !important;
+    touch-action: manipulation !important;
     margin-top: 14px !important;
-    /* Clear the fixed bottom dock so Analyse is not under nav chrome */
-    margin-bottom: 96px !important;
+    margin-bottom: 24px !important;
   }
   div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .checkup-analyze-mark),
   div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap),
   div[data-testid="stElementContainer"]:has(.checkup-analyze-mark),
   div[data-testid="stElementContainer"]:has(.checkup-analyze-wrap) {
     position: relative !important;
-    z-index: 30 !important;
+    z-index: 50 !important;
     pointer-events: auto !important;
+    touch-action: manipulation !important;
     margin-top: 14px !important;
-    margin-bottom: 96px !important;
+    margin-bottom: 24px !important;
   }
   div[data-testid="stVerticalBlock"]:has(.checkup-analyze-mark) .stButton,
   div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap) .stButton,
@@ -2433,12 +2441,12 @@ st.markdown(
   div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap) button[data-testid="stBaseButton-primary"],
   div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap) button {
     position: relative !important;
-    z-index: 30 !important;
+    z-index: 50 !important;
     pointer-events: auto !important;
+    touch-action: manipulation !important;
     margin-top: 14px !important;
     margin-bottom: 20px !important;
     width: 100% !important;
-    touch-action: manipulation !important;
     -webkit-tap-highlight-color: rgba(15, 118, 110, 0.25) !important;
   }
   /* Generic compress iframes stay under Analyse (dock remains higher for nav) */
@@ -3938,7 +3946,7 @@ st.markdown(
     width: 100% !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
-    padding-bottom: 96px !important;
+    padding-bottom: 92px !important;
     display: flex;
     flex-direction: column;
     gap: 0;
@@ -3964,6 +3972,7 @@ st.markdown(
     overflow: hidden !important;
     overflow-wrap: anywhere !important;
     word-break: break-word !important;
+    white-space: normal !important;
   }
   .finding-overview {
     display: flex;
@@ -3998,6 +4007,7 @@ st.markdown(
   .checkup-finding .finding-body,
   .checkup-finding .detail-title,
   .checkup-finding .detail-body,
+  .checkup-finding .detail-block,
   .checkup-finding li,
   .checkup-hero,
   .checkup-hero h2,
@@ -4011,9 +4021,13 @@ st.markdown(
   .checkup-redflag {
     box-sizing: border-box !important;
     max-width: 100% !important;
+    width: 100% !important;
     overflow-wrap: anywhere !important;
     word-break: break-word !important;
     white-space: normal !important;
+  }
+  .checkup-finding .finding-status {
+    width: auto !important;
   }
   .finding-overview .fo-name {
     margin: 0;
@@ -4087,9 +4101,11 @@ st.markdown(
   }
   .checkup-finding .finding-sep { display: none !important; }
   .checkup-finding .finding-status {
-    display: inline-flex;
-    flex: 0 1 auto;
+    display: inline-flex !important;
+    flex: 0 1 auto !important;
     align-items: center;
+    width: auto !important;
+    max-width: 100% !important;
     margin: 0;
     padding: 0.22rem 0.7rem;
     border-radius: 999px;
@@ -4099,6 +4115,10 @@ st.markdown(
     font-weight: 750;
     letter-spacing: 0.01em;
     line-height: 1.25;
+    box-sizing: border-box !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+    white-space: normal !important;
   }
   .checkup-finding .finding-status.low,
   .checkup-finding .finding-status.high { background: #FFF7ED; color: #9A3412; }
@@ -4115,33 +4135,53 @@ st.markdown(
     max-width: 100%;
     box-sizing: border-box;
   }
-  .checkup-finding .finding-detail li {
-    margin: 0;
-    padding: 10px 12px;
-    border-radius: 12px;
-    background: #f8fafc;
-    border: 1px solid #eef2f7;
-    box-sizing: border-box;
-    max-width: 100%;
+  .checkup-finding .finding-detail li,
+  .checkup-finding .detail-block {
+    margin: 0 0 10px !important;
+    padding: 12px 14px !important;
+    border-radius: 12px !important;
+    background: #f8fafc !important;
+    border: 1px solid #eef2f7 !important;
+    box-sizing: border-box !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    display: block !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+    white-space: normal !important;
   }
   .checkup-finding .detail-title {
-    display: block;
-    margin: 0 0 4px;
-    color: #0F766E;
-    font-size: 0.78rem;
-    font-weight: 750;
-    line-height: 1.35;
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 0 8px !important;
+    padding: 0 !important;
+    color: #0F766E !important;
+    font-size: 0.78rem !important;
+    font-weight: 750 !important;
+    line-height: 1.35 !important;
+    box-sizing: border-box !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+    white-space: normal !important;
   }
   .checkup-finding .detail-body,
   .checkup-finding .finding-body,
   .checkup-finding p {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
     margin: 0 !important;
+    padding: 0 !important;
     color: #475569 !important;
     font-size: clamp(13px, 3.5vw, 14px) !important;
     line-height: 1.5 !important;
     font-weight: 500 !important;
-    display: block !important;
     min-width: 0 !important;
+    box-sizing: border-box !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+    white-space: normal !important;
   }
   .checkup-section-label {
     margin: 0.55rem 0 0.4rem !important;
@@ -4160,8 +4200,18 @@ st.markdown(
   .checkup-hero [data-testid="stIconMaterial"]:empty,
   .checkup-finding [data-testid="stIconMaterial"]:empty,
   .checkup-finding span[aria-hidden="true"]:empty,
-  .checkup-results-wrap .stSpinner:empty {
+  .checkup-results-wrap .stSpinner:empty,
+  .checkup-results-wrap .stSpinner:not(:has(*)),
+  .checkup-finding:empty,
+  .checkup-hero:empty,
+  .detail-block:empty,
+  .detail-title:empty,
+  .detail-body:empty {
     display: none !important;
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
   }
   div[data-testid="stElementContainer"]:has(.checkup-pick-mark),
   .checkup-pick-wrap {
@@ -4382,7 +4432,7 @@ st.markdown(
       padding-left: 0.7rem !important;
       padding-right: 0.7rem !important;
       padding-top: 0.2rem !important;
-      padding-bottom: 120px !important;
+      padding-bottom: 92px !important;
     }
     .vm-header {
       margin-left: -0.7rem;
@@ -4497,16 +4547,19 @@ st.markdown(
     }
     .sym-title { font-size: 0.84rem; }
     .sym-ico { width: 1.85rem; height: 1.85rem; border-radius: 8px; }
-    /* Keep bottom dock teal/white identical on phones. */
+    /* Keep bottom dock fixed white chrome identical on phones. */
     div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) {
-      background: linear-gradient(180deg, #F0FDFA 0%, #FFFFFF 55%) !important;
-      border-top: 1px solid #99F6E4 !important;
-      box-shadow: 0 -8px 24px rgba(15, 118, 110, 0.12) !important;
-      padding: 0.35rem 0.4rem calc(0.4rem + env(safe-area-inset-bottom, 0px)) !important;
+      background: #ffffff !important;
+      border-top: 1px solid #e5e7eb !important;
+      box-shadow: none !important;
+      height: 64px !important;
+      min-height: 64px !important;
+      max-height: 64px !important;
+      padding: 0 0.4rem env(safe-area-inset-bottom, 0px) !important;
     }
-    .vm-nav-face { min-height: 56px; }
+    .vm-nav-face { min-height: 64px; }
     div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) .stButton > button {
-      min-height: 56px !important;
+      min-height: 64px !important;
     }
     .deal-price { font-size: 1.4rem !important; }
     .deal-why { font-size: 13px !important; }
@@ -4688,7 +4741,7 @@ def humanize_checkup_status(status: str | None, lang: str) -> str:
 
 
 def humanize_checkup_label(text: str | None) -> str:
-    """UI helper — delegates to checkup_scan.normalize_label (cache v2 labels)."""
+    """UI helper — delegates to checkup_scan.normalize_label (cache v3 labels)."""
     try:
         from checkup_scan import normalize_label as _normalize_label
     except Exception:  # noqa: BLE001
@@ -8293,7 +8346,8 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
             elif ok_flash == "ok":
                 st.success(t("checkup_status_ok", lang))
 
-            # Drop any leftover lock from older multi-phase click paths.
+            # Drop any leftover lock from older multi-phase click paths so the
+            # button never stays stuck waiting for a second stage.
             _clear_checkup_analyze_locks()
 
             st.markdown(
@@ -8301,7 +8355,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                 '<div class="checkup-analyze-wrap" aria-hidden="true"></div>',
                 unsafe_allow_html=True,
             )
-            # Only disable when there is no JPEG/PDF — never latch on a busy flag.
+            # One click → same-run Vision. Disabled only when no JPEG/PDF.
             clicked = st.button(
                 t("checkup_analyze", lang),
                 key=f"{key_prefix}_analyze_btn",
@@ -8313,7 +8367,6 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
             if clicked and not ready:
                 st.warning(t("checkup_analyze_need_file", lang))
             elif clicked and ready:
-                # Same-run path as bottle Analyse: spinner = "Analysing report..."
                 st.session_state["_checkup_analyzing"] = True
                 raw: bytes | None = None
                 mime = "image/jpeg"
@@ -8366,6 +8419,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                     status = "vision_error"
                 finally:
                     raw = None
+                    # Always unlock — success, failure, or exception.
                     _clear_checkup_analyze_locks()
 
                 if result is None:
@@ -8484,36 +8538,41 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         status = normalize_checkup_status(finding.status)
         nutrient = normalize_label(finding.nutrient or "")
         marker = normalize_label(finding.marker or "")
-        point_title = nutrient or marker
+        # Prefer bare nutrient for card title (status lives in the badge).
+        point_title = re.sub(
+            r"(?i)^(low|high)\s+",
+            "",
+            nutrient or marker,
+        )
+        point_title = re.sub(r"\s*\([^)]*\)\s*$", "", point_title).strip() or nutrient or marker
         if not point_title:
             continue
         status_label = humanize_checkup_status(status, lang)
         sections = build_finding_detail_sections(finding, lang)
-        detail_items = []
+        detail_blocks: list[str] = []
         for heading, body in sections:
-            # Do not re-normalize long section titles (ZH/KO/EN prose headings).
-            if heading and len(heading.split()) <= 4 and re.fullmatch(
-                r"[A-Za-z0-9 ,\-()]+", heading or ""
-            ):
-                heading = normalize_label(heading)
-            body = re.sub(r"[\uFFFD\u2297\u00D7\u25A1]+", "", body or "").strip()
-            if not (heading or "").strip() or not body:
+            # Never run normalize_label on section titles — prevents title/body glue.
+            heading = re.sub(r"[\uFFFD\u2297\u00D7\u25A1⊗]+", "", heading or "").strip()
+            body = re.sub(r"[\uFFFD\u2297\u00D7\u25A1⊗]+", "", body or "").strip()
+            if not heading or not body:
                 continue
-            detail_items.append(
-                "<li>"
-                f'<span class="detail-title">{esc(heading)}</span>'
-                f'<span class="detail-body">{esc(body)}</span>'
-                "</li>"
+            # Separate block elements + <br> so title/body never concatenate.
+            detail_blocks.append(
+                '<div class="detail-block">'
+                f'<div class="detail-title">{esc(heading)}</div>'
+                "<br/>"
+                f'<div class="detail-body">{esc(body)}</div>'
+                "</div>"
             )
-        if not detail_items:
+        if not detail_blocks:
             continue
         finding_cards.append(
             '<div class="checkup-finding">'
             '<div class="finding-head">'
-            f'<span class="mk">{esc(point_title)}</span>'
-            f'<span class="finding-status {esc(status)}">{esc(status_label)}</span>'
+            f'<div class="mk">{esc(point_title)}</div>'
+            f'<div class="finding-status {esc(status)}">{esc(status_label)}</div>'
             "</div>"
-            f'<ul class="finding-detail">{"".join(detail_items)}</ul>'
+            f'<div class="finding-detail">{"".join(detail_blocks)}</div>'
             "</div>"
         )
     if finding_cards:
