@@ -775,13 +775,23 @@ UI: dict[str, dict[str, str]] = {
                 'en': 'Return Gift Pass · A$7.99 AUD',
                 'ko': '귀국 선물 쇼핑 패스 · A$7.99 AUD'},
  'pass_blurb': {
-     'zh': '通关篮 · Smart Save · 服用卡分享 · Scan Checkup 解锁。免费样例与基础比价仍可用。',
-     'en': 'Customs basket · Smart Save · dose cards · Scan Checkup unlock. Free samples stay available.',
-     'ko': '통관 바구니 · Smart Save · 복약 카드 · Scan Checkup 잠금 해제. 무료 샘플은 그대로입니다.',
+     'zh': '一个 Pass，两条清晰服务：回国礼物购物工具 + 体检报告 AI 营养参考（非诊断）。',
+     'en': 'One Pass, two clear services: return-gift shopping tools + checkup AI nutrition cues (non-diagnostic).',
+     'ko': '하나의 패스로 두 축을 명확히: 귀국 선물 쇼핑 도구 + 검진 AI 영양 참고(비진단).',
  },
- 'pass_benefit_1': {'zh': '按目的地（KR/CN/AU）通关篮导出与进度提醒',
-                    'en': 'Destination basket export + KR/CN/AU progress reminders',
-                    'ko': '목적지(KR/CN/AU)별 바구니 내보내기·진행 알림'},
+ 'pass_axis_shopping': {
+     'zh': '回国礼物购物',
+     'en': 'Return-gift shopping',
+     'ko': '귀국 선물 쇼핑',
+ },
+ 'pass_axis_checkup': {
+     'zh': '体检 AI 营养参考',
+     'en': 'Checkup AI nutrition',
+     'ko': '검진 AI 영양 참고',
+ },
+ 'pass_benefit_1': {'zh': '按目的地（KR/CN/AU）通关篮与进度提醒',
+                    'en': 'KR/CN/AU destination basket + progress reminders',
+                    'ko': '목적지(KR/CN/AU) 통관 바구니·진행 알림'},
  'pass_benefit_2': {'zh': 'Smart Save 深度对比与收藏',
                     'en': 'Deeper Smart Save compares & saved picks',
                     'ko': 'Smart Save 심화 비교·저장'},
@@ -789,9 +799,9 @@ UI: dict[str, dict[str, str]] = {
                     'en': 'One-tap family dosage share templates',
                     'ko': '복약 안내 카드 원탭 공유 템플릿'},
  'pass_benefit_4': {
-     'zh': 'Scan Checkup · 打码体检/血液报告营养参考分析（非诊断）',
-     'en': 'Scan Checkup · redacted checkup / blood-panel nutrition reference (non-diagnostic)',
-     'ko': 'Scan Checkup · 가린 검진·혈액 결과지 영양 참고 분석 (비진단)',
+     'zh': '上传已打码体检/血液报告 → 营养成分匹配（非诊断 · Zero-Retention）',
+     'en': 'Upload a redacted checkup report → nutrient matches (non-diagnostic · Zero-Retention)',
+     'ko': '가린 검진·혈액 결과지 업로드 → 영양 성분 매칭 (비진단 · Zero-Retention)',
  },
  'pass_checkup_heading': {
      'zh': 'Pass 内含 · Scan Checkup',
@@ -804,10 +814,15 @@ UI: dict[str, dict[str, str]] = {
  'pass_soft': {'zh': '继续免费使用基础功能',
                'en': 'Continue with free basics',
                'ko': '무료 기본 기능 계속 사용'},
+ 'pass_soft_thanks': {
+     'zh': '已继续免费基础功能：症状匹配、最低价与通关篮仍可用。随时可开通 Pass。',
+     'en': 'Staying on free basics: symptoms, best price, and the customs basket still work. Unlock the Pass anytime.',
+     'ko': '무료 기본 기능을 계속 사용합니다. 증상·최저가·통관 바구니는 그대로이며, 원할 때 패스를 열 수 있습니다.',
+ },
  'pass_thanks': {
-     'zh': '已记录意向（演示）。Scan Checkup 上传已解锁。',
-     'en': 'Interest logged (demo). Scan Checkup upload unlocked.',
-     'ko': '관심 기록됨(데모). Scan Checkup 업로드 잠금 해제.',
+     'zh': '已记录意向（演示）。回国礼物工具与 Scan Checkup 上传已解锁。',
+     'en': 'Interest logged (demo). Return-gift tools and Scan Checkup upload are unlocked.',
+     'ko': '관심 기록됨(데모). 귀국 선물 도구와 Scan Checkup 업로드가 잠금 해제됐습니다.',
  },
  # --- Scan Checkup (non-diagnostic / zero-retention) ---
  'mode_checkup': {'zh': '体检报告分析', 'en': 'Scan Checkup', 'ko': '검진표 분석'},
@@ -943,9 +958,9 @@ UI: dict[str, dict[str, str]] = {
                       'en': 'In-memory analysis done; upload discarded.',
                       'ko': '메모리 분석 완료 · 업로드 파일 폐기됨.'},
  'checkup_status_fail': {
-     'zh': '无法解析该文件。请确认已打码，或改用下方样例体验（未保存任何文件）。',
-     'en': 'Could not read that file. Confirm it is redacted, or try a sample below (nothing was saved).',
-     'ko': '파일을 읽지 못했습니다. 개인정보 가림 여부를 확인하거나 아래 샘플을 이용해 주세요 (저장되지 않음).',
+     'zh': '无法解析该文件。请确认已打码后重试（未保存任何文件）。',
+     'en': 'Could not read that file. Confirm it is redacted and try again (nothing was saved).',
+     'ko': '파일을 읽지 못했습니다. 개인정보 가림을 확인한 뒤 다시 시도해 주세요 (저장되지 않음).',
  },
  'checkup_status_large': {'zh': '文件过大（上限约 8MB），未保存。',
                          'en': 'File too large (≈8MB max). Nothing saved.',
@@ -985,9 +1000,9 @@ UI: dict[str, dict[str, str]] = {
      'ko': '1회 잠금 해제',
  },
  'checkup_unlock_blurb': {
-     'zh': '先用免费样例预览，再解锁上传自己的报告。',
-     'en': 'Preview a free sample first, then unlock to upload your own report.',
-     'ko': '무료 샘플로 미리본 뒤, Unlock으로 내 결과지를 업로드하세요.',
+     'zh': '解锁后可上传已打码体检报告，获取 AI 营养参考匹配（分析后丢弃文件）。',
+     'en': 'Unlock to upload a redacted checkup report for AI nutrition cues (file discarded after analysis).',
+     'ko': 'Unlock 후 가린 검진지를 업로드하면 AI 영양 참고 매칭을 제공합니다 (분석 후 파일 폐기).',
  },
  'checkup_vip_step1_title': {'zh': '1. Upload', 'en': '1. Upload', 'ko': '1. Upload'},
  'checkup_vip_step1_sub': {
@@ -1023,9 +1038,9 @@ UI: dict[str, dict[str, str]] = {
      'ko': 'Unlock · A$7.99',
  },
  'checkup_unlock_hint': {
-     'zh': '请先用样例确认结果样式，再决定是否 Unlock。',
-     'en': 'Try a sample first to see how results look, then Unlock when ready.',
-     'ko': '샘플로 결과 형태를 먼저 확인한 뒤 Unlock 하세요.',
+     'zh': '勾选同意项后 Unlock，即可上传自己的已打码报告。',
+     'en': 'Tick the consent boxes, then Unlock to upload your own redacted report.',
+     'ko': '동의 항목을 체크한 뒤 Unlock하면 가린 본인 결과지를 업로드할 수 있습니다.',
  },
  'checkup_unlocked_badge': {
      'zh': '已 Unlock · 可上传自己的已打码报告',
@@ -1043,9 +1058,9 @@ UI: dict[str, dict[str, str]] = {
      'ko': '로컬 QA 전용입니다.',
  },
  'checkup_status_no_key': {
-     'zh': '未配置 Vision Key。文件未保存 — 请改用免费样例，或配置密钥后再试。',
-     'en': 'No Vision key configured. Nothing was saved — try a free sample, or add a key and retry.',
-     'ko': 'Vision 키가 없습니다. 저장되지 않았습니다 — 무료 샘플을 쓰거나 키 설정 후 다시 시도하세요.',
+     'zh': '未配置 Vision Key。文件未保存 — 请配置密钥后再试。',
+     'en': 'No Vision key configured. Nothing was saved — add a key and retry.',
+     'ko': 'Vision 키가 없습니다. 저장되지 않았습니다 — 키를 설정한 뒤 다시 시도하세요.',
  },
  'checkup_status_cache': {
      'zh': '命中会话缓存（未重复调用 Vision）· 上传内容已丢弃。',

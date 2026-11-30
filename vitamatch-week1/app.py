@@ -1778,32 +1778,8 @@ st.markdown(
     overflow-wrap: anywhere;
     word-break: keep-all;
   }
-  .sample-panel {
-    margin: 0.55rem 0 0.65rem;
-  }
-  .sample-panel h3 {
-    margin: 0 0 0.35rem;
-    font-family: var(--font-display) !important;
-    font-size: 18px !important;
-    font-weight: 750 !important;
-    letter-spacing: -0.02em;
-    color: #0B1220;
-    line-height: 1.25;
-  }
-  /* Sample report pick buttons — same action button tokens */
-  div[data-testid="stHorizontalBlock"]:has(.sample-panel-marker) button,
-  div[data-testid="stHorizontalBlock"]:has(.vm-sample-btn-row) button {
-    min-height: var(--btn-height) !important;
-    height: var(--btn-height) !important;
-    border-radius: var(--btn-radius) !important;
-    font-weight: var(--btn-weight) !important;
-    font-size: 0.9rem !important;
-    padding: 0.45rem 0.85rem !important;
-    border: 1.5px solid #0f766e !important;
-    color: #0f766e !important;
-    background: #ffffff !important;
-    box-shadow: 0 2px 8px rgba(15, 118, 110, 0.08) !important;
-  }
+  /* Sample report UI removed — keep selectors inert if old markup appears. */
+  .sample-panel { display: none !important; }
   .dose-scan {
     display: grid;
     gap: 0.5rem;
@@ -2045,17 +2021,88 @@ st.markdown(
   .duty-item:last-child { border-bottom: 0; }
   .pass-card,
   .unlock-card {
-    margin: 0.85rem 0 0.35rem;
+    margin: 0 0 16px;
     color: #0B1220;
     position: relative;
     overflow: hidden;
+  }
+  .pass-card {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+    margin-bottom: 16px !important;
+    padding: 16px !important;
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 16px !important;
+    box-sizing: border-box !important;
+    clear: both;
+    z-index: 1;
+  }
+  .pass-card .pass-axis {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 12px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    min-width: 0;
+  }
+  .pass-card .pass-axis-badge {
+    display: inline-flex;
+    align-self: flex-start;
+    margin: 0;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .pass-card .pass-axis-badge.shopping {
+    background: #d1fae5;
+    color: #065f46;
+  }
+  .pass-card .pass-axis-badge.checkup {
+    background: #dbeafe;
+    color: #1e40af;
+  }
+  .pass-card .pass-axis-note {
+    margin: 0 !important;
+    color: #475569 !important;
+    font-size: clamp(13px, 3.5vw, 14px) !important;
+    line-height: 1.45 !important;
+  }
+  div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .pass-actions-mark) {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+    margin: 0 0 16px !important;
+  }
+  div[data-testid="stElementContainer"]:has(.pass-actions-mark) {
+    margin: 0 !important;
+    height: 0 !important;
+    overflow: hidden !important;
+  }
+  div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .pass-actions-mark)
+  .stButton > button {
+    margin: 0 !important;
+  }
+  div[data-testid="stVerticalBlock"]:has(.vip-cta-mark) {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 12px !important;
+    margin: 0 0 16px !important;
   }
   /* VIP SERVICE stack — one column, no overlapping Streamlit siblings */
   .vip-stack {
     display: flex !important;
     flex-direction: column !important;
-    gap: 14px !important;
-    margin: 0.85rem 0 16px !important;
+    gap: 12px !important;
+    margin: 0 0 16px !important;
     width: 100%;
     min-width: 0;
     box-sizing: border-box;
@@ -2313,10 +2360,16 @@ st.markdown(
     }
     .unlock-card .vip-body { padding: 12px; }
   }
+  .pass-card > h4 {
+    margin: 0 !important;
+  }
+  .pass-card > p,
+  .pass-card .vm-kicker {
+    margin: 0 !important;
+  }
   .pass-card p {
-    margin: 0 0 0.55rem;
     font-size: 0.84rem;
-    line-height: 1.4;
+    line-height: 1.45;
     color: #64748B;
     font-weight: 500;
   }
@@ -2338,6 +2391,12 @@ st.markdown(
     font-size: 0.72rem;
     font-weight: 650;
     line-height: 1.25;
+  }
+  .pass-card .pass-axis.checkup ul,
+  .pass-card .pass-axis.checkup li {
+    background: #eff6ff;
+    color: #1e40af;
+    border-color: #bfdbfe;
   }
   .share-actions-hint {
     margin: 0.55rem 0 0.35rem;
@@ -6933,8 +6992,8 @@ def render_return_gift_pass(
 ) -> None:
     """A$7.99 Return Gift Pass + embedded Scan Checkup (not a top-nav tab).
 
-    Free sample previews stay available without Unlock; real report upload
-    requires checkup_unlocked (Pass interest or Test Unlock).
+    Two clear axes: (1) return-gift shopping tools, (2) Scan Checkup upload.
+    Real report upload requires checkup_unlocked (Pass interest or Test Unlock).
     """
     lang = current_lang()
     basket = _duty_free_basket()
@@ -6947,44 +7006,58 @@ def render_return_gift_pass(
         f'<div class="pass-card">'
         f'<p class="vm-kicker">{esc(pass_kicker)}</p>'
         f"<h4>{esc(t('pass_title', lang))}</h4>"
-        f"<p>{esc(clip_copy(t('pass_blurb', lang), max_chars=92))}</p>"
+        f"<p>{esc(clip_copy(t('pass_blurb', lang), max_chars=110))}</p>"
+        f'<div class="pass-axis shopping">'
+        f'<span class="pass-axis-badge shopping">{esc(t("pass_axis_shopping", lang))}</span>'
         f"<ul>"
-        f"<li>{esc(clip_copy(t('pass_benefit_1', lang), max_chars=42))}</li>"
+        f"<li>{esc(clip_copy(t('pass_benefit_1', lang), max_chars=48))}</li>"
         f"<li>{esc(clip_copy(t('pass_benefit_2', lang), max_chars=42))}</li>"
         f"<li>{esc(clip_copy(t('pass_benefit_3', lang), max_chars=42))}</li>"
-        f"<li>{esc(clip_copy(t('pass_benefit_4', lang), max_chars=48))}</li>"
-        f"</ul></div>",
+        f"</ul>"
+        f"</div>"
+        f'<div class="pass-axis checkup">'
+        f'<span class="pass-axis-badge checkup">{esc(t("pass_axis_checkup", lang))}</span>'
+        f'<p class="pass-axis-note">{esc(clip_copy(t("pass_benefit_4", lang), max_chars=96))}</p>'
+        f"</div>"
+        f"</div>",
         unsafe_allow_html=True,
     )
-    c1, c2 = st.columns([1.35, 1])
-    with c1:
-        if st.button(
-            t("pass_cta", lang),
-            key=f"{key_prefix}_unlock",
-            use_container_width=True,
-            type="primary",
-        ):
-            st.session_state.pass_interest = True
-            st.session_state.checkup_unlocked = True
-            log_funnel_event("return_gift_pass_click", price_aud=7.99, basket_total=used)
-            log_click(
-                product_name="Return Gift Pass",
-                retailer="VitaMatch",
-                sale_price=7.99,
-                flow_type="return_gift_pass",
-                session_id=ensure_anon_session_id(),
-            )
-            st.rerun()
-    with c2:
-        if st.button(
-            t("pass_soft", lang),
-            key=f"{key_prefix}_soft",
-            use_container_width=True,
-        ):
-            log_funnel_event("return_gift_pass_dismiss", basket_total=used)
-            st.session_state.pass_cta_seen = True
+    # Stack CTAs vertically so they never overlap adjacent cards on narrow phones.
+    st.markdown(
+        '<div class="pass-actions-mark" aria-hidden="true"></div>',
+        unsafe_allow_html=True,
+    )
+    if st.button(
+        t("pass_cta", lang),
+        key=f"{key_prefix}_unlock",
+        use_container_width=True,
+        type="primary",
+    ):
+        st.session_state.pass_interest = True
+        st.session_state.checkup_unlocked = True
+        st.session_state.pop("_pass_soft_ack", None)
+        log_funnel_event("return_gift_pass_click", price_aud=7.99, basket_total=used)
+        log_click(
+            product_name="Return Gift Pass",
+            retailer="VitaMatch",
+            sale_price=7.99,
+            flow_type="return_gift_pass",
+            session_id=ensure_anon_session_id(),
+        )
+        st.rerun()
+    if st.button(
+        t("pass_soft", lang),
+        key=f"{key_prefix}_soft",
+        use_container_width=True,
+    ):
+        log_funnel_event("return_gift_pass_dismiss", basket_total=used)
+        st.session_state.pass_cta_seen = True
+        st.session_state["_pass_soft_ack"] = True
+        st.rerun()
     if st.session_state.get("pass_interest") or st.session_state.get("checkup_unlocked"):
         st.success(t("pass_thanks", lang))
+    elif st.session_state.get("_pass_soft_ack"):
+        st.info(t("pass_soft_thanks", lang))
 
     if include_checkup and not st.session_state.get("_checkup_panel_rendered"):
         st.session_state["_checkup_panel_rendered"] = True
@@ -7672,11 +7745,13 @@ def render_vip_checkup_shell(lang: str, *, show_compare: bool = True) -> None:
         f'<div class="unlock-card vip-card">'
         f'<div class="vip-header">'
         f'<span class="vip-badge">{esc(t("checkup_vip_badge", lang))}</span>'
+        f'<p class="vm-kicker">{esc(t("pass_axis_checkup", lang))}</p>'
         f'<h3 class="vm-panel-title">{esc(t("mode_checkup", lang))}</h3>'
         f'<p class="vip-price">{esc(t("checkup_unlock_price", lang))}'
         f'<span>{esc(t("checkup_unlock_price_note", lang))}</span></p>'
         f"</div>"
         f'<div class="vip-body">'
+        f'<p class="unlock-blurb">{esc(clip_copy(t("checkup_unlock_blurb", lang), max_chars=110))}</p>'
         f'<div class="vip-steps">'
         f'<div class="vip-step">'
         f'<span class="vip-ico" aria-hidden="true">1</span>'
@@ -7739,18 +7814,14 @@ def render_checkup_unlock_gate(lang: str) -> None:
 def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
     """Scan Checkup body for the A$7.99 Pass section (not a top-nav tab).
 
-    Free sample previews (2) need no Unlock / no Vision. Real uploads require
-    checkup_unlocked, consent, PII-redaction acknowledgment, and zero-retention
-    Vision with ≤1400px JPEG compress + session SHA cache.
+    Real uploads require checkup_unlocked, consent, PII-redaction acknowledgment,
+    and zero-retention Vision with ≤1400px JPEG compress + session SHA cache.
+    Sample-report preview UI is intentionally removed.
     """
     from checkup_scan import (
-        SAMPLE_CHECKUPS,
         CheckupResult,
         analyze_checkup_upload,
-        checkup_copy,
         merge_red_flags,
-        sample_by_id,
-        sample_label,
     )
 
     lang = current_lang()
@@ -7775,44 +7846,6 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                 st.rerun()
             unlocked = checkup_is_unlocked()
 
-    # --- Free samples (API cost $0, no Unlock) — always 2 previews ---
-    st.markdown(
-        f'<div class="sample-panel">'
-        f'<p class="vm-kicker">{esc(t("checkup_samples_kicker", lang))}</p>'
-        f"<h3>{esc(t('checkup_samples_free', lang))}</h3>"
-        f'<p class="tip-highlight">{esc(t("checkup_samples", lang))}</p>'
-        f"</div>",
-        unsafe_allow_html=True,
-    )
-    s1, s2 = st.columns(2, gap="medium")
-    for col, sample in zip((s1, s2), SAMPLE_CHECKUPS[:2]):
-        with col:
-            st.markdown(
-                '<div class="vm-sample-btn-row sample-panel-marker" '
-                'aria-hidden="true" style="height:0;overflow:hidden;"></div>',
-                unsafe_allow_html=True,
-            )
-            btn_label = f"{sample_label(sample, lang).strip()} →"
-            if st.button(
-                btn_label,
-                key=f"{key_prefix}_sample_{sample['id']}",
-                use_container_width=True,
-            ):
-                result = sample_by_id(sample["id"])
-                if result:
-                    st.session_state.checkup_result = result.to_session_dict()
-                    st.session_state.checkup_selected_nutrients = list(
-                        result.suggested_nutrients
-                    )
-                    st.session_state.checkup_show_deals = False
-                    log_funnel_event(
-                        "checkup_sample",
-                        sample_id=sample["id"],
-                        lang=lang,
-                        unlocked=unlocked,
-                    )
-                    st.rerun()
-
     # --- VIP Service: shell → required ticks → Unlock CTA or scan ---
     render_vip_checkup_shell(lang, show_compare=not unlocked)
     st.markdown(
@@ -7831,6 +7864,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
     ticks_ready = bool(consented) and bool(rx_checked)
 
     if not unlocked:
+        st.caption(t("checkup_unlock_hint", lang))
         render_checkup_unlock_cta(lang)
     else:
         st.success(t("checkup_unlocked_badge", lang))
