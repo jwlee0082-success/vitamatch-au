@@ -194,7 +194,10 @@
       };
 
       function resize() {
-        const h = Math.max(120, document.body.scrollHeight + 8);
+        // Prefer wrap box height so an oversized iframe does not steal taps below.
+        const wrapEl = document.getElementById("wrap");
+        const box = wrapEl ? wrapEl.getBoundingClientRect().height : 0;
+        const h = Math.max(120, Math.ceil((box || document.body.scrollHeight) + 8));
         Streamlit.setFrameHeight(h);
       }
 

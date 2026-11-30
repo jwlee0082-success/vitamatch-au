@@ -2354,38 +2354,79 @@ st.markdown(
     position: relative !important;
     z-index: 2 !important;
   }
-  /* Checkup Analyse report — stay above compress iframe / overlays */
-  .checkup-analyze-mark {
+  /* Checkup compress iframe — keep below Analyse; clip oversized hit boxes */
+  .checkup-compress-mark {
     display: block !important;
     height: 0 !important;
     margin: 0 !important;
     padding: 0 !important;
     overflow: hidden !important;
   }
-  div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .checkup-analyze-mark),
-  div[data-testid="stElementContainer"]:has(.checkup-analyze-mark) {
+  div[data-testid="stVerticalBlock"]:has(.checkup-compress-mark) {
     position: relative !important;
-    z-index: 5 !important;
+    z-index: 1 !important;
+  }
+  div[data-testid="stVerticalBlock"]:has(.checkup-compress-mark)
+    div[data-testid="stElementContainer"]:has(iframe) {
+    position: relative !important;
+    z-index: 1 !important;
+    overflow: hidden !important;
     pointer-events: auto !important;
-    margin-top: 12px !important;
-    margin-bottom: 16px !important;
+  }
+  div[data-testid="stVerticalBlock"]:has(.checkup-compress-mark) iframe {
+    position: relative !important;
+    z-index: 1 !important;
+    max-height: 460px !important;
+  }
+  /* Checkup Analyse report — above compress iframe / adjacent overlays */
+  .checkup-analyze-mark,
+  .checkup-analyze-wrap {
+    display: block !important;
+  }
+  .checkup-analyze-mark {
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
+  .checkup-analyze-wrap {
+    position: relative !important;
+    z-index: 20 !important;
+    pointer-events: auto !important;
+    margin-top: 14px !important;
+    margin-bottom: 20px !important;
+  }
+  div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .checkup-analyze-mark),
+  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap),
+  div[data-testid="stElementContainer"]:has(.checkup-analyze-mark),
+  div[data-testid="stElementContainer"]:has(.checkup-analyze-wrap) {
+    position: relative !important;
+    z-index: 20 !important;
+    pointer-events: auto !important;
+    margin-top: 14px !important;
+    margin-bottom: 20px !important;
+    isolation: isolate !important;
   }
   div[data-testid="stVerticalBlock"]:has(.checkup-analyze-mark) .stButton,
+  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap) .stButton,
   div[data-testid="stVerticalBlock"]:has(.checkup-analyze-mark) .stButton > button,
+  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap) .stButton > button,
   div[data-testid="stVerticalBlock"]:has(.checkup-analyze-mark) .stButton > button[kind="primary"],
-  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-mark) button[data-testid="stBaseButton-primary"] {
+  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap) .stButton > button[kind="primary"],
+  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-mark) button[data-testid="stBaseButton-primary"],
+  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap) button[data-testid="stBaseButton-primary"] {
     position: relative !important;
-    z-index: 5 !important;
+    z-index: 20 !important;
     pointer-events: auto !important;
-    margin-top: 12px !important;
-    margin-bottom: 16px !important;
+    margin-top: 14px !important;
+    margin-bottom: 20px !important;
     width: 100% !important;
+    touch-action: manipulation !important;
   }
-  /* Compress component iframe must not steal taps on the Analyse button below */
+  /* Generic compress iframes stay under Analyse (dock remains higher for nav) */
   div[data-testid="stElementContainer"]:has(iframe) {
     position: relative !important;
     z-index: 1 !important;
-    overflow: visible !important;
   }
   .vip-ticks {
     display: flex;
@@ -6285,15 +6326,21 @@ def _consume_gps_component_value(gps_value: Any) -> bool:
 
 
 def _consume_compress_component_value(value: Any, *, prefix: str = "scan") -> bool:
-    """Store client-compressed JPEG (base64) in session. Returns True on new photo."""
+    """Store client-compressed JPEG (base64) in session. Returns True on new photo.
+
+    Re-syncs when the component still returns a payload but session b64 was cleared
+    (e.g. after unlock/remount), so Ready UI and Analyse stay aligned.
+    """
     if not isinstance(value, dict):
         return False
     b64 = value.get("b64")
-    if not isinstance(b64, str) or not b64:
+    if not isinstance(b64, str) or len(b64) < 32:
         return False
     ts = value.get("ts")
     ts_key = f"_{prefix}_compress_ts"
-    if ts == st.session_state.get(ts_key):
+    existing = st.session_state.get(f"{prefix}_compressed_b64")
+    same_ts = ts is not None and ts == st.session_state.get(ts_key)
+    if same_ts and isinstance(existing, str) and len(existing) >= 32:
         return False
     st.session_state[ts_key] = ts
     st.session_state[f"{prefix}_compressed_b64"] = b64
@@ -6313,6 +6360,43 @@ def _consume_compress_component_value(value: Any, *, prefix: str = "scan") -> bo
         token = f"compress:{ts}:{value.get('compressed_bytes')}"
         st.session_state.scan_image_token = token
     return True
+
+
+def _sync_checkup_compressed_from_capture(
+    compressed: dict[str, Any] | None,
+) -> str | None:
+    """Ensure session JPEG matches compress-capture return (Ready ↔ Analyse)."""
+    b64_session = st.session_state.get("checkup_compressed_b64")
+    if isinstance(b64_session, str) and len(b64_session) >= 32:
+        return b64_session
+    if not isinstance(compressed, dict):
+        return None
+    b64 = compressed.get("b64")
+    if not isinstance(b64, str) or len(b64) < 32:
+        return None
+    st.session_state["checkup_compressed_b64"] = b64
+    st.session_state["checkup_compressed_name"] = str(
+        compressed.get("name") or "checkup.jpg"
+    )
+    st.session_state["checkup_compressed_mime"] = str(
+        compressed.get("mime") or "image/jpeg"
+    )
+    meta = st.session_state.get("checkup_compressed_meta")
+    if not isinstance(meta, dict):
+        st.session_state["checkup_compressed_meta"] = {
+            "original_bytes": compressed.get("original_bytes"),
+            "compressed_bytes": compressed.get("compressed_bytes"),
+            "width": compressed.get("width"),
+            "height": compressed.get("height"),
+        }
+    return b64
+
+
+def _arm_checkup_analyze_click() -> None:
+    """Button on_click: flip CTA to Analysing and queue Vision on next run."""
+    st.session_state["_checkup_analyzing"] = True
+    st.session_state["_checkup_analyze_show_loading"] = True
+    st.session_state["_checkup_analyze_run"] = True
 
 
 def render_compress_capture(
@@ -8000,7 +8084,11 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                 unsafe_allow_html=True,
             )
             # Client compress before Vision (session holds JPEG b64 until success).
-            render_compress_capture(
+            st.markdown(
+                '<div class="checkup-compress-mark" aria-hidden="true"></div>',
+                unsafe_allow_html=True,
+            )
+            compressed = render_compress_capture(
                 key=f"{key_prefix}_compress_capture",
                 prefix="checkup",
                 mode="checkup",
@@ -8013,23 +8101,33 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                 key=f"{key_prefix}_pdf_upload",
                 label_visibility="collapsed",
             )
-            # Readiness from session JPEG (or PDF) — not fragile component returns.
-            b64_ready = st.session_state.get("checkup_compressed_b64")
-            has_image = isinstance(b64_ready, str) and len(b64_ready) > 32
+            # Ready UI (iframe/caption) must match session JPEG or PDF for Analyse.
+            b64_ready = _sync_checkup_compressed_from_capture(compressed)
+            has_image = isinstance(b64_ready, str) and len(b64_ready) >= 32
             has_pdf = pdf_file is not None
             ready = bool(has_image or has_pdf)
-            analyzing = bool(st.session_state.get("_checkup_analyzing"))
-            # Phase A: show "Analysing..." CTA. Phase B: run Vision request.
+
             show_loading = bool(
                 st.session_state.pop("_checkup_analyze_show_loading", False)
             )
             run_now = bool(st.session_state.pop("_checkup_analyze_run", False))
+            # Drop stale locks from interrupted runs so Ready never leaves CTA dead.
+            if (
+                st.session_state.get("_checkup_analyzing")
+                and not show_loading
+                and not run_now
+                and not st.session_state.get("_checkup_analyze_show_loading")
+                and not st.session_state.get("_checkup_analyze_run")
+            ):
+                st.session_state["_checkup_analyzing"] = False
+            analyzing = bool(st.session_state.get("_checkup_analyzing"))
             err_key = st.session_state.pop("_checkup_analyze_err", None)
             if isinstance(err_key, str) and err_key:
                 st.warning(t(err_key, lang))
 
             st.markdown(
-                '<div class="checkup-analyze-mark" aria-hidden="true"></div>',
+                '<div class="checkup-analyze-mark" aria-hidden="true"></div>'
+                '<div class="checkup-analyze-wrap" aria-hidden="true"></div>',
                 unsafe_allow_html=True,
             )
             analyze_label = (
@@ -8037,24 +8135,24 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                 if (analyzing or show_loading or run_now)
                 else t("checkup_analyze", lang)
             )
+            busy = bool(analyzing or show_loading or run_now)
             clicked = st.button(
                 analyze_label,
                 key=f"{key_prefix}_analyze_btn",
                 type="primary",
                 use_container_width=True,
-                disabled=(analyzing or show_loading or run_now or not ready),
+                disabled=(busy or not ready),
+                on_click=_arm_checkup_analyze_click if (ready and not busy) else None,
             )
-            if clicked and not (analyzing or show_loading or run_now):
+            if clicked and not busy:
                 if not ready:
                     st.warning(t("checkup_analyze_need_file", lang))
                 else:
-                    # Frame 1: flip CTA to "Analysing report..." immediately.
-                    st.session_state["_checkup_analyzing"] = True
-                    st.session_state["_checkup_analyze_show_loading"] = True
+                    # Immediate "Analysing report..." on next frame, then Vision.
+                    _arm_checkup_analyze_click()
                     st.rerun()
 
             if show_loading and not run_now:
-                # Frame 2: keep Analysing label visible, then queue Vision call.
                 st.session_state["_checkup_analyzing"] = True
                 st.session_state["_checkup_analyze_run"] = True
                 st.rerun()
@@ -8070,7 +8168,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                 try:
                     with st.spinner(t("checkup_analyzing", lang)):
                         b64 = st.session_state.get("checkup_compressed_b64")
-                        if isinstance(b64, str) and len(b64) > 32:
+                        if isinstance(b64, str) and len(b64) >= 32:
                             source_kind = "compress"
                             fname = str(
                                 st.session_state.get("checkup_compressed_name")
