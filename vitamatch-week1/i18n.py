@@ -958,6 +958,30 @@ UI: dict[str, dict[str, str]] = {
  'checkup_findings': {'zh': '参考线索（非诊断）',
                       'en': 'Reference cues (non-diagnostic)',
                       'ko': '참고 단서 (비진단)'},
+ 'checkup_section_summary': {
+     'zh': '主要参考状态',
+     'en': 'Key reference status',
+     'ko': '주요 참고 상태',
+ },
+ 'checkup_section_lifestyle': {
+     'zh': '生活与营养参考要点',
+     'en': 'Lifestyle & nutrition notes',
+     'ko': '생활·영양 참고 포인트',
+ },
+ 'checkup_section_match': {
+     'zh': '可匹配的营养成分',
+     'en': 'Matching nutrients',
+     'ko': '매칭 영양 성분',
+ },
+ 'checkup_section_match_help': {
+     'zh': '按参考线索勾选成分，再看最低价与购买报告。以下为一般信息，不是医疗诊断。',
+     'en': 'Select nutrients from the cues below, then view Best Price deals. General information only — not a medical diagnosis.',
+     'ko': '아래 참고 단서로 성분을 고른 뒤 최저가·구매 리포트를 확인하세요. 일반 정보이며 의료 진단이 아닙니다.',
+ },
+ 'checkup_status_low': {'zh': '偏低', 'en': 'Below range', 'ko': '참고치 이하'},
+ 'checkup_status_high': {'zh': '偏高', 'en': 'Above range', 'ko': '참고치 이상'},
+ 'checkup_status_borderline': {'zh': '临界', 'en': 'Borderline', 'ko': '경계'},
+ 'checkup_status_noted': {'zh': '已记录', 'en': 'Noted', 'ko': '참고 기록'},
  'checkup_pick_nutrients': {
      'zh': '选择要匹配的营养成分',
      'en': 'Pick nutrients for Best Price deals',

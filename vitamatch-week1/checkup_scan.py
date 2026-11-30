@@ -401,6 +401,26 @@ def scrub_diagnostic_language(text: str) -> str:
     return cleaned
 
 
+def humanize_checkup_field(text: str) -> str:
+    """Normalize machine labels (e.g. Ironlow, vitaminD) for UI-safe display."""
+    raw = (text or "").strip()
+    if not raw:
+        return ""
+    raw = re.sub(r"[\uFFFD\u00D7\u2297\u25A1]+", " ", raw)
+    raw = re.sub(
+        r"(?i)[\s_\-]*(low|high|borderline|noted|belowrange|aboverange)$",
+        "",
+        raw,
+    ).strip() or raw
+    if re.search(r"(?i)omega\s*[- ]?\s*3", raw):
+        return "Omega-3"
+    raw = re.sub(r"([a-z])([A-Z])", r"\1 \2", raw)
+    raw = re.sub(r"([A-Za-z])(\d)", r"\1 \2", raw)
+    raw = re.sub(r"[_/]+", " ", raw)
+    raw = re.sub(r"\s+", " ", raw).strip(" .,;:·-–—")
+    return raw
+
+
 def checkup_vision_prompt(lang: str = LANG_EN) -> str:
     """Lean non-diagnostic JSON prompt — short blurbs, no prose essays."""
     ban = (
@@ -410,7 +430,9 @@ def checkup_vision_prompt(lang: str = LANG_EN) -> str:
         "Liver(ALT/AST/GGT) or kidney(eGFR/creatinine) of concern → red_flags only."
     )
     schema = (
-        "Return ONLY compact JSON (max 5 findings; each blurb ≤80 chars): "
+        "Return ONLY compact JSON (max 5 findings; each blurb ≤80 chars). "
+        "Use spaced human labels (e.g. 'Iron', 'Vitamin D') — never glue status "
+        "onto names (not 'Ironlow'). status must be exactly low|borderline|high|noted. "
         '{"title_en":str,"title_zh":str,"title_ko":str,'
         '"findings":[{"marker":str,"status":"low|borderline|high|noted",'
         '"nutrient":str,"blurb_en":str,"blurb_zh":str,"blurb_ko":str}],'
@@ -434,14 +456,27 @@ def _result_from_vision_json(data: dict[str, Any], source: str) -> CheckupResult
     for raw in data.get("findings") or []:
         if not isinstance(raw, dict):
             continue
-        nutrient = scrub_diagnostic_language(str(raw.get("nutrient") or "").strip())
+        nutrient = humanize_checkup_field(
+            scrub_diagnostic_language(str(raw.get("nutrient") or "").strip())
+        )
         if not nutrient:
             continue
-        status = str(raw.get("status") or "noted").lower()
+        status = str(raw.get("status") or "noted").lower().strip()
+        status = re.sub(r"[^a-z]", "", status)
         if status not in {"low", "borderline", "high", "noted"}:
-            status = "noted"
+            # Peel glued forms like "ironlow" left in the status field.
+            if status.endswith("low"):
+                status = "low"
+            elif status.endswith("high"):
+                status = "high"
+            elif "border" in status:
+                status = "borderline"
+            else:
+                status = "noted"
+
         def _short(text: str, n: int = 80) -> str:
             blob = scrub_diagnostic_language(re.sub(r"\s+", " ", text).strip())
+            blob = re.sub(r"[\uFFFD\u00D7\u2297\u25A1]+", "", blob).strip()
             if len(blob) <= n:
                 return blob
             cut = blob[: n - 1]
@@ -451,7 +486,10 @@ def _result_from_vision_json(data: dict[str, Any], source: str) -> CheckupResult
 
         findings.append(
             CheckupFinding(
-                marker=scrub_diagnostic_language(str(raw.get("marker") or "Marker"))[:64],
+                marker=humanize_checkup_field(
+                    scrub_diagnostic_language(str(raw.get("marker") or "Marker"))
+                )[:64]
+                or "Marker",
                 status=status,
                 nutrient=nutrient[:48],
                 blurb_en=_short(str(raw.get("blurb_en") or "")),
@@ -463,7 +501,7 @@ def _result_from_vision_json(data: dict[str, Any], source: str) -> CheckupResult
             break
     nutrients: list[str] = []
     for n in data.get("suggested_nutrients") or []:
-        cleaned = scrub_diagnostic_language(str(n).strip())
+        cleaned = humanize_checkup_field(scrub_diagnostic_language(str(n).strip()))
         if cleaned and cleaned not in nutrients:
             nutrients.append(cleaned)
     for f in findings:
