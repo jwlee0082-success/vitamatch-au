@@ -74,6 +74,9 @@ _CHECKUP_STATUS_RANK = {
     "no_vision_key": 10,
 }
 
+# Session cache prefix — bumps invalidate broken v1 labels like "IronBelow range".
+CHECKUP_CACHE_PREFIX = "checkup_v2:"
+
 # Banned diagnostic phrasing (prompt + soft filter on model output).
 _DIAGNOSTIC_BAN = re.compile(
     r"("
@@ -401,24 +404,386 @@ def scrub_diagnostic_language(text: str) -> str:
     return cleaned
 
 
-def humanize_checkup_field(text: str) -> str:
-    """Normalize machine labels (e.g. Ironlow, vitaminD) for UI-safe display."""
+def checkup_cache_key(image_sha: str) -> str:
+    """Versioned session cache key so legacy broken labels are never reused."""
+    sha = (image_sha or "").strip()
+    if not sha:
+        return ""
+    if sha.startswith(CHECKUP_CACHE_PREFIX):
+        return sha
+    return f"{CHECKUP_CACHE_PREFIX}{sha}"
+
+
+def normalize_label(text: str | None) -> str:
+    """Human-readable checkup labels for titles, badges, and body copy.
+
+    Examples:
+      IronBelow → Iron Below
+      Ironlow → Low Iron
+      IronBelow range → Low Iron (Below Reference Range)
+    """
     raw = (text or "").strip()
     if not raw:
         return ""
-    raw = re.sub(r"[\uFFFD\u00D7\u2297\u25A1]+", " ", raw)
-    raw = re.sub(
-        r"(?i)[\s_\-]*(low|high|borderline|noted|belowrange|aboverange)$",
-        "",
-        raw,
-    ).strip() or raw
-    if re.search(r"(?i)omega\s*[- ]?\s*3", raw):
-        return "Omega-3"
+    raw = re.sub(r"[\uFFFD\u00D7\u2297\u25A1\u25FB\u25FC]+", " ", raw)
+    raw = re.sub(r"\s+", " ", raw).strip()
+
+    # Split camelCase / digits first so IronBelow → Iron Below before status peel.
     raw = re.sub(r"([a-z])([A-Z])", r"\1 \2", raw)
     raw = re.sub(r"([A-Za-z])(\d)", r"\1 \2", raw)
+    raw = re.sub(r"(\d)([A-Za-z])", r"\1 \2", raw)
     raw = re.sub(r"[_/]+", " ", raw)
+    raw = re.sub(r"\s+", " ", raw).strip()
+
+    status_code = ""
+    parenthetical = ""
+    # "Iron Below range" / "Iron Above reference range" → status + nutrient.
+    range_match = re.search(
+        r"(?i)\s+(below\s*(?:the\s*)?(?:reference\s*)?range|"
+        r"above\s*(?:the\s*)?(?:reference\s*)?range)\s*$",
+        raw,
+    )
+    if range_match:
+        phrase = re.sub(r"\s+", " ", range_match.group(1)).strip().lower()
+        raw = raw[: range_match.start()].strip()
+        # Drop a trailing camelCase "Below"/"Above" left on the nutrient.
+        raw = re.sub(r"(?i)\s+(below|above)\s*$", "", raw).strip()
+        if phrase.startswith("below"):
+            status_code, parenthetical = "low", "Below Reference Range"
+        else:
+            status_code, parenthetical = "high", "Above Reference Range"
+    else:
+        # Glued lowercase suffix only: Ironlow / VitaminDhigh (no camelCase break).
+        compact = re.sub(r"\s+", "", raw)
+        glued = re.match(r"(?i)^(.+?)(low|high|borderline|noted)$", compact)
+        # Only treat as glued when original had no space before the suffix token
+        # and it wasn't introduced solely by camelCase ("Iron Below" stays plain).
+        if glued and glued.group(1) and " " not in raw.strip():
+            raw = glued.group(1)
+            raw = re.sub(r"([a-z])([A-Z])", r"\1 \2", raw)
+            token = glued.group(2).lower()
+            if token == "low":
+                status_code = "low"
+            elif token == "high":
+                status_code = "high"
+            elif "border" in token:
+                status_code = "borderline"
+            else:
+                status_code = "noted"
+        else:
+            # Explicit spaced status words from the model: "Iron low".
+            trail = re.search(r"(?i)\s+(low|high|borderline|noted)\s*$", raw)
+            if trail:
+                word = trail.group(1).lower()
+                raw = raw[: trail.start()].strip()
+                status_code = (
+                    "borderline"
+                    if "border" in word
+                    else ("noted" if word == "noted" else word)
+                )
+
     raw = re.sub(r"\s+", " ", raw).strip(" .,;:·-–—")
-    return raw
+    if re.search(r"(?i)omega\s*[- ]?\s*3", raw):
+        nutrient = "Omega-3"
+    else:
+        aliases = {
+            "vitamind": "Vitamin D",
+            "vitd": "Vitamin D",
+            "d3": "Vitamin D",
+            "vitaminb12": "Vitamin B12",
+            "b12": "Vitamin B12",
+            "iron": "Iron",
+            "ferritin": "Iron",
+            "omega3": "Omega-3",
+            "magnesium": "Magnesium",
+            "zinc": "Zinc",
+            "folate": "Folate",
+            "folicacid": "Folate",
+        }
+        key = re.sub(r"[^a-z0-9]+", "", raw.lower())
+        if key in aliases:
+            nutrient = aliases[key]
+        else:
+            parts: list[str] = []
+            for token in raw.split(" "):
+                if not token:
+                    continue
+                if re.fullmatch(r"[A-Za-z][A-Za-z0-9\-]*", token):
+                    up = token.upper()
+                    if up in {"B12", "D3", "D2", "ALT", "AST", "GGT", "HDL", "LDL"}:
+                        parts.append(up)
+                    else:
+                        parts.append(token[:1].upper() + token[1:])
+                else:
+                    parts.append(token)
+            nutrient = " ".join(parts).strip() or raw
+
+    if not nutrient:
+        return ""
+    if status_code == "low":
+        label = f"Low {nutrient}"
+        if parenthetical:
+            label = f"{label} ({parenthetical})"
+        return label
+    if status_code == "high":
+        label = f"High {nutrient}"
+        if parenthetical:
+            label = f"{label} ({parenthetical})"
+        return label
+    if status_code == "borderline":
+        return f"{nutrient} (Borderline)"
+    if status_code == "noted":
+        return f"{nutrient} (Noted)" if parenthetical else nutrient
+    return nutrient
+
+
+# Back-compat alias used by older call sites.
+def humanize_checkup_field(text: str) -> str:
+    return normalize_label(text)
+
+
+def _nutrient_family(label: str) -> str:
+    key = re.sub(r"[^a-z0-9]+", "", (label or "").lower())
+    if any(k in key for k in ("iron", "ferritin")):
+        return "iron"
+    if any(k in key for k in ("vitamind", "vitd", "d3")):
+        return "vitamin_d"
+    if any(k in key for k in ("b12", "cobalamin")):
+        return "b12"
+    if "omega" in key or "fishoil" in key:
+        return "omega3"
+    if "magnesium" in key or key == "mg":
+        return "magnesium"
+    if "zinc" in key:
+        return "zinc"
+    if "folate" in key or "folic" in key:
+        return "folate"
+    return "general"
+
+
+def build_finding_detail_sections(
+    finding: CheckupFinding,
+    lang: str = LANG_EN,
+) -> list[tuple[str, str]]:
+    """Four non-diagnostic detail blocks for one checkup finding card."""
+    status = (finding.status or "noted").lower().strip()
+    if status not in {"low", "high", "borderline", "noted"}:
+        status = "noted"
+    nutrient = normalize_label(finding.nutrient) or normalize_label(finding.marker) or "Nutrient"
+    family = _nutrient_family(finding.nutrient or finding.marker or nutrient)
+    blurb = (finding.blurb(lang) or "").strip()
+
+    # Headings
+    if lang == LANG_ZH:
+        h = (
+            "指标意义与参考背景",
+            "饮食与生活检查点",
+            "匹配营养成分与选品标准",
+            "服用注意与专业咨询",
+        )
+    elif lang == LANG_KO:
+        h = (
+            "지표 의미 및 참고 맥락",
+            "식단·생활 체크포인트",
+            "매칭 영양 성분 및 제품 선택 기준",
+            "복용 주의 및 전문가 상담",
+        )
+    else:
+        h = (
+            "What this marker means (reference context)",
+            "Diet & lifestyle checkpoints",
+            "Matching nutrients & product criteria",
+            "Use cautions & professional advice",
+        )
+
+    # Family-specific copy (EN base; ZH/KO variants below).
+    catalog: dict[str, dict[str, tuple[str, str, str, str]]] = {
+        "iron": {
+            "en": (
+                f"{nutrient} is often reviewed against a printed reference interval on panels. "
+                f"A {status} cue here is a nutrition-shopping hint only — not a diagnosis.",
+                "Pair iron-rich foods (lean red meat, legumes, fortified cereals) with vitamin C sources. "
+                "Leave a gap between tea/coffee and iron-containing meals when comparing supplements.",
+                "Shop for Iron; vitamin C can support absorption. Check element form, elemental amount on the label, "
+                "and KR/CN/AU customs rules before packing for travel.",
+                "Iron can interact with some medicines (e.g. thyroid or antibiotic timing). "
+                "Ask a GP or pharmacist before starting or changing any supplement.",
+            ),
+            "zh": (
+                f"{nutrient} 常对照报告上的参考区间阅读。此处「{status}」仅作营养选购参考，不是诊断。",
+                "铁含量较高的食物（瘦红肉、豆类、强化谷物）可搭配维C来源；喝茶/咖啡与补铁餐尽量错开。",
+                "可匹配：铁，维C有助于吸收。选购时看元素形态与含量，并核对 KR/CN/AU 通关要求。",
+                "铁剂可能与部分药物（如甲状腺药、部分抗生素）在服用时间上冲突。开始或调整前请咨询医生/药师。",
+            ),
+            "ko": (
+                f"{nutrient}는 결과지의 참고 구간과 함께 보는 경우가 많습니다. "
+                f"여기 '{status}' 단서는 영양 쇼핑 참고용이며 진단이 아닙니다.",
+                "철이 든 식품(살코기·콩류·강화 시리얼)은 비타민 C와 함께, 차·커피와는 간격을 두면 비교에 도움이 됩니다.",
+                "매칭: 철분, 흡수 보조로 비타민 C. 제형·함량 표기를 확인하고 KR/CN/AU 통관 기준도 체크하세요.",
+                "철분은 일부 약(갑상선약·항생제 등)과 복용 간격이 필요할 수 있습니다. 시작·변경 전 GP·약사와 상담하세요.",
+            ),
+        },
+        "vitamin_d": {
+            "en": (
+                f"{nutrient} status on panels is usually compared to a lab reference range. "
+                f"Treat a {status} cue as a shopping signal, not a medical conclusion.",
+                "Short safe sunlight habits and vitamin D–containing foods (oily fish, eggs, fortified milk) "
+                "are common lifestyle checks when browsing D3 products.",
+                "Match Vitamin D (often D3). Compare IU or µg on the label and confirm destination customs limits.",
+                "High-dose D and some medicines need clinician input. Confirm with a GP/pharmacist before use.",
+            ),
+            "zh": (
+                f"{nutrient} 通常对照实验室参考范围阅读。「{status}」仅供选购参考，非医疗结论。",
+                "可关注安全日照习惯与富含维D食物（深海鱼、蛋、强化乳）；浏览 D3 产品时作生活对照。",
+                "匹配：维生素 D（多为 D3）。比较标签 IU/µg，并确认目的地通关限量。",
+                "高剂量维D及部分药物需专业意见。使用前咨询医生/药师。",
+            ),
+            "ko": (
+                f"{nutrient}는 보통 검사실 참고 범위와 함께 봅니다. '{status}'는 쇼핑 신호일 뿐 의학적 결론이 아닙니다.",
+                "안전한 햇빛 습관과 비타민 D 식품(등푸른 생선·달걀·강화 우유)을 D3 제품 비교 시 참고하세요.",
+                "매칭: 비타민 D(대개 D3). 라벨 IU/µg를 비교하고 목적지 통관 한도를 확인하세요.",
+                "고용량 D와 일부 약물은 전문가 확인이 필요합니다. 사용 전 GP·약사와 상의하세요.",
+            ),
+        },
+        "b12": {
+            "en": (
+                f"{nutrient} appears on many blood panels beside a reference interval. "
+                f"A {status} note guides nutrient comparison only.",
+                "If you eat little animal food, check fortified foods or discuss B12 forms when comparing products.",
+                "Match Vitamin B12 (cyanocobalamin or methylcobalamin). Compare µg strength and customs rules.",
+                "B12 can matter with some prescriptions and absorption conditions — ask a GP/pharmacist first.",
+            ),
+            "zh": (
+                f"{nutrient} 常与参考区间一并出现。此处「{status}」只用于营养对比，不是诊断。",
+                "动物性食物较少时，可关注强化食品，并比较 B12 不同剂型。",
+                "匹配：维生素 B12（氰钴胺/甲钴胺）。比较 µg 含量与通关规则。",
+                "B12 可能与处方药或吸收情况相关 — 使用前咨询医生/药师。",
+            ),
+            "ko": (
+                f"{nutrient}는 참고 구간과 함께 표시되는 경우가 많습니다. '{status}'는 영양 비교용입니다.",
+                "동물성 식품이 적다면 강화식품을 보고, B12 제형을 비교해 보세요.",
+                "매칭: 비타민 B12(시아노/메틸코발라민). µg 함량과 통관 규칙을 확인하세요.",
+                "B12는 처방약·흡수 상태에 따라 달라질 수 있습니다. 사용 전 GP·약사와 상담하세요.",
+            ),
+        },
+        "omega3": {
+            "en": (
+                f"{nutrient} / lipid-related cues are read against printed reference notes. "
+                f"A {status} signal is for product comparison, not treatment claims.",
+                "Oily fish twice weekly is a common diet checkpoint when comparing fish-oil or algae Omega-3.",
+                "Match Omega-3 (EPA/DHA). Compare mg EPA+DHA, freshness dating, and KR/CN/AU bottle limits.",
+                "Omega-3 may affect bleeding risk with some medicines — confirm with a GP/pharmacist.",
+            ),
+            "zh": (
+                f"{nutrient}/血脂相关线索需对照打印参考说明。「{status}」用于产品对比，不作疗效承诺。",
+                "比较鱼油/藻油 Omega-3 时，可对照每周两次深海鱼等饮食习惯。",
+                "匹配：Omega-3（EPA/DHA）。比较 EPA+DHA 毫克数、新鲜度日期与 KR/CN/AU 瓶数限制。",
+                "Omega-3 可能与部分药物的出血风险相关 — 请先咨询医生/药师。",
+            ),
+            "ko": (
+                f"{nutrient}/지질 관련 단서는 인쇄된 참고 설명과 함께 봅니다. '{status}'는 제품 비교용입니다.",
+                "피시오일·조류 오메가3 비교 시 주 2회 등푸른 생선 같은 식습관을 체크하세요.",
+                "매칭: 오메가3(EPA/DHA). EPA+DHA mg·신선도·KR/CN/AU 병수 한도를 확인하세요.",
+                "오메가3는 일부 약과 출혈 위험에 영향할 수 있습니다. GP·약사와 먼저 확인하세요.",
+            ),
+        },
+        "magnesium": {
+            "en": (
+                f"{nutrient} is a common shopping cue beside panel reference text. "
+                f"Interpret {status} as non-diagnostic guidance.",
+                "Nuts, seeds, and leafy greens are everyday diet checks when comparing magnesium forms.",
+                "Match Magnesium (citrate, glycinate, oxide differ). Compare elemental mg and customs packing.",
+                "Magnesium may loosen stools and interact with some drugs — ask a pharmacist/GP.",
+            ),
+            "zh": (
+                f"{nutrient} 常作为报告旁的选购线索。「{status}」为非诊断参考。",
+                "比较镁剂时，可对照坚果、种子、绿叶菜等日常饮食。",
+                "匹配：镁（柠檬酸/甘氨酸/氧化物等形态不同）。比较元素镁毫克与通关打包。",
+                "镁可能引起腹泻，并与部分药物相互影响 — 请咨询药师/医生。",
+            ),
+            "ko": (
+                f"{nutrient}는 결과지 참고 문구 옆의 쇼핑 단서로 자주 쓰입니다. '{status}'는 비진단 안내입니다.",
+                "마그네슘 제형 비교 시 견과·씨앗·녹엽 채소를 일상 체크로 보세요.",
+                "매칭: 마그네슘(시트레이트/글리시네이트/옥사이드 등). 원소 mg과 통관 포장을 확인하세요.",
+                "마그네슘은 설사를 유발하거나 일부 약과 상호작용할 수 있습니다. 약사·GP와 상담하세요.",
+            ),
+        },
+        "zinc": {
+            "en": (
+                f"{nutrient} markers are compared with reference intervals on many reports. "
+                f"Use a {status} cue only for nutrient matching.",
+                "Meat, shellfish, and seeds are common diet anchors when browsing zinc products.",
+                "Match Zinc. Compare elemental mg, avoid megadoses, and check destination customs.",
+                "Long-term high zinc can affect copper balance — discuss with a GP/pharmacist.",
+            ),
+            "zh": (
+                f"{nutrient} 多与参考区间对照。「{status}」仅用于营养匹配。",
+                "浏览锌产品时，可对照肉类、贝类、种子等饮食来源。",
+                "匹配：锌。比较元素锌毫克，避免超大剂量，并核对通关。",
+                "长期高锌可能影响铜平衡 — 请与医生/药师讨论。",
+            ),
+            "ko": (
+                f"{nutrient}는 참고 구간과 함께 보는 경우가 많습니다. '{status}'는 영양 매칭용입니다.",
+                "아연 제품 비교 시 고기·조개류·씨앗을 식단 기준으로 참고하세요.",
+                "매칭: 아연. 원소 mg을 비교하고 과대 용량을 피하며 통관을 확인하세요.",
+                "장기 고아연은 구리 균형에 영향할 수 있습니다. GP·약사와 상의하세요.",
+            ),
+        },
+        "folate": {
+            "en": (
+                f"{nutrient} is listed with reference ranges on many panels. "
+                f"A {status} note supports shopping comparison only.",
+                "Leafy greens and legumes are everyday diet checks alongside folate/folic acid products.",
+                "Match Folate / folic acid; B12 is often compared together. Check µg and customs labels.",
+                "Folate dosing needs care with some medicines — confirm with a GP/pharmacist.",
+            ),
+            "zh": (
+                f"{nutrient} 常与参考范围一并列出。「{status}」只支持选购对比。",
+                "叶酸产品可对照绿叶菜、豆类等日常饮食。",
+                "匹配：叶酸；常与 B12 一并比较。核对 µg 与通关标签。",
+                "叶酸剂量需结合部分药物情况 — 请咨询医生/药师。",
+            ),
+            "ko": (
+                f"{nutrient}는 참고 범위와 함께 표시되는 경우가 많습니다. '{status}'는 쇼핑 비교용입니다.",
+                "엽산 제품은 녹엽·콩류 같은 일상 식단과 함께 체크하세요.",
+                "매칭: 엽산; B12와 함께 비교하는 경우가 많습니다. µg와 통관 표기를 확인하세요.",
+                "엽산 용량은 일부 약과 함께 주의가 필요합니다. GP·약사와 확인하세요.",
+            ),
+        },
+        "general": {
+            "en": (
+                f"{nutrient} is shown beside printed reference cues on this redacted panel. "
+                f"A {status} signal is general nutrition information — not a diagnosis.",
+                "Review everyday meals, sleep, and activity as lifestyle checkpoints while comparing related nutrients.",
+                f"Match {nutrient} and related co-nutrients. Compare label strength, form, and KR/CN/AU customs packing.",
+                "Supplements can interact with prescriptions. Speak with a GP or pharmacist before use.",
+            ),
+            "zh": (
+                f"{nutrient} 出现在已打码报告的参考线索旁。「{status}」为一般营养信息，不是诊断。",
+                "比较相关营养素时，可对照日常饮食、睡眠与活动等生活检查点。",
+                f"匹配：{nutrient} 及相关协同营养素。比较含量、剂型与 KR/CN/AU 通关打包。",
+                "营养补充可能与处方药相互影响。使用前请咨询医生或药师。",
+            ),
+            "ko": (
+                f"{nutrient}는 가린 결과지의 참고 단서 옆에 표시됩니다. '{status}'는 일반 영양 정보이며 진단이 아닙니다.",
+                "관련 영양소를 비교할 때 일상 식사·수면·활동을 생활 체크포인트로 보세요.",
+                f"매칭: {nutrient} 및 관련 보조 영양소. 함량·제형·KR/CN/AU 통관 포장을 비교하세요.",
+                "영양제는 처방약과 상호작용할 수 있습니다. 사용 전 GP·약사와 상담하세요.",
+            ),
+        },
+    }
+    lang_key = "zh" if lang == LANG_ZH else ("ko" if lang == LANG_KO else "en")
+    bodies = catalog.get(family, catalog["general"]).get(lang_key) or catalog["general"]["en"]
+    # Optionally prepend model blurb into section 1 when it adds non-empty context.
+    meaning = bodies[0]
+    if blurb and blurb.lower() not in meaning.lower():
+        meaning = f"{blurb} {meaning}".strip()
+    return [
+        (h[0], meaning),
+        (h[1], bodies[1]),
+        (h[2], bodies[2]),
+        (h[3], bodies[3]),
+    ]
 
 
 def checkup_vision_prompt(lang: str = LANG_EN) -> str:
@@ -456,15 +821,11 @@ def _result_from_vision_json(data: dict[str, Any], source: str) -> CheckupResult
     for raw in data.get("findings") or []:
         if not isinstance(raw, dict):
             continue
-        nutrient = humanize_checkup_field(
-            scrub_diagnostic_language(str(raw.get("nutrient") or "").strip())
-        )
-        if not nutrient:
-            continue
+        nutrient_raw = scrub_diagnostic_language(str(raw.get("nutrient") or "").strip())
+        # Keep bare nutrient for matching; strip glued status for the stored field.
         status = str(raw.get("status") or "noted").lower().strip()
         status = re.sub(r"[^a-z]", "", status)
         if status not in {"low", "borderline", "high", "noted"}:
-            # Peel glued forms like "ironlow" left in the status field.
             if status.endswith("low"):
                 status = "low"
             elif status.endswith("high"):
@@ -473,10 +834,21 @@ def _result_from_vision_json(data: dict[str, Any], source: str) -> CheckupResult
                 status = "borderline"
             else:
                 status = "noted"
+        # If nutrient still embeds status (Ironlow), peel into clean nutrient + status.
+        nutrient_norm = normalize_label(nutrient_raw)
+        if nutrient_norm.lower().startswith(("low ", "high ")):
+            # Extract nutrient after status word for storage; status already set.
+            nutrient = re.sub(r"(?i)^(low|high)\s+", "", nutrient_norm)
+            nutrient = re.sub(r"\s*\([^)]*\)\s*$", "", nutrient).strip() or nutrient_norm
+        else:
+            nutrient = re.sub(r"\s*\([^)]*\)\s*$", "", nutrient_norm).strip() or nutrient_norm
+        if not nutrient:
+            continue
 
         def _short(text: str, n: int = 80) -> str:
             blob = scrub_diagnostic_language(re.sub(r"\s+", " ", text).strip())
             blob = re.sub(r"[\uFFFD\u00D7\u2297\u25A1]+", "", blob).strip()
+            blob = normalize_label(blob) if len(blob.split()) <= 4 else blob
             if len(blob) <= n:
                 return blob
             cut = blob[: n - 1]
@@ -486,7 +858,7 @@ def _result_from_vision_json(data: dict[str, Any], source: str) -> CheckupResult
 
         findings.append(
             CheckupFinding(
-                marker=humanize_checkup_field(
+                marker=normalize_label(
                     scrub_diagnostic_language(str(raw.get("marker") or "Marker"))
                 )[:64]
                 or "Marker",
@@ -501,7 +873,9 @@ def _result_from_vision_json(data: dict[str, Any], source: str) -> CheckupResult
             break
     nutrients: list[str] = []
     for n in data.get("suggested_nutrients") or []:
-        cleaned = humanize_checkup_field(scrub_diagnostic_language(str(n).strip()))
+        cleaned = normalize_label(scrub_diagnostic_language(str(n).strip()))
+        cleaned = re.sub(r"(?i)^(low|high)\s+", "", cleaned)
+        cleaned = re.sub(r"\s*\([^)]*\)\s*$", "", cleaned).strip()
         if cleaned and cleaned not in nutrients:
             nutrients.append(cleaned)
     for f in findings:
@@ -1097,7 +1471,8 @@ def analyze_checkup_upload(
         return None, "compress_fail", cache
 
     image_sha = sha256_bytes(compressed)
-    cached = cache_get_result(cache, image_sha)
+    cache_key = checkup_cache_key(image_sha)
+    cached = cache_get_result(cache, cache_key)
     if cached is not None:
         cached.discarded_upload = True
         compressed = b""
@@ -1126,7 +1501,8 @@ def analyze_checkup_upload(
         raw_for_retry = None  # type: ignore[assignment]
         if retry_bytes:
             retry_sha = sha256_bytes(retry_bytes)
-            cached_retry = cache_get_result(cache, retry_sha)
+            retry_key = checkup_cache_key(retry_sha)
+            cached_retry = cache_get_result(cache, retry_key)
             if cached_retry is not None:
                 cached_retry.discarded_upload = True
                 retry_bytes = b""
@@ -1134,6 +1510,7 @@ def analyze_checkup_upload(
             result, status = _run_vision_once(retry_bytes, retry_mime, lang)
             if result is not None:
                 image_sha = retry_sha
+                cache_key = retry_key
             retry_bytes = b""
         else:
             status = "compress_fail"
@@ -1173,7 +1550,7 @@ def analyze_checkup_upload(
         return None, "unreadable", cache
 
     result.discarded_upload = True
-    cache = cache_put_result(cache, image_sha, result)
+    cache = cache_put_result(cache, cache_key, result)
     return result, result.source, cache
 
 

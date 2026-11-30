@@ -964,9 +964,9 @@ UI: dict[str, dict[str, str]] = {
      'ko': '주요 참고 상태',
  },
  'checkup_section_lifestyle': {
-     'zh': '生活与营养参考要点',
-     'en': 'Lifestyle & nutrition notes',
-     'ko': '생활·영양 참고 포인트',
+     'zh': '各指标详细参考（意义·饮食·选品·咨询）',
+     'en': 'Per-marker detail (meaning · diet · product · advice)',
+     'ko': '지표별 상세 참고 (의미·식단·성분·상담)',
  },
  'checkup_section_match': {
      'zh': '可匹配的营养成分',

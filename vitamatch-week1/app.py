@@ -3933,33 +3933,94 @@ st.markdown(
     line-clamp: 2;
     overflow: hidden;
   }
+  /* Checkup results — single vertical column, dock clearance, no overflow */
+  .checkup-results-wrap {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    padding-bottom: 96px !important;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    min-width: 0;
+  }
+  .checkup-results-wrap .checkup-hero,
+  .checkup-results-wrap .checkup-finding,
+  .checkup-results-wrap .checkup-pick-wrap,
+  .checkup-results-wrap .checkup-redflag,
+  .checkup-hero,
+  .checkup-finding,
+  .checkup-pick-wrap,
+  .checkup-redflag {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 16px 18px !important;
+    margin: 0 0 12px !important;
+    border-radius: 16px !important;
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
   .finding-overview {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    display: flex;
+    flex-direction: column;
     gap: 8px;
     margin: 12px 0 0;
+    width: 100%;
+    max-width: 100%;
     min-width: 0;
+    box-sizing: border-box;
   }
   .finding-overview .fo-item {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: 6px;
+    width: 100%;
+    max-width: 100%;
     min-width: 0;
-    padding: 10px 10px 11px;
+    padding: 12px 14px;
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 12px;
     box-sizing: border-box;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .finding-overview .fo-name,
+  .finding-overview .fo-status,
+  .checkup-finding .mk,
+  .checkup-finding .finding-status,
+  .checkup-finding .finding-body,
+  .checkup-finding .detail-title,
+  .checkup-finding .detail-body,
+  .checkup-finding li,
+  .checkup-hero,
+  .checkup-hero h2,
+  .checkup-hero p,
+  .checkup-hero .vm-panel-title,
+  .checkup-hero .vm-panel-sub,
+  .checkup-pick-wrap,
+  .checkup-pick-wrap h2,
+  .checkup-pick-wrap p,
+  .checkup-section-label,
+  .checkup-redflag {
+    box-sizing: border-box !important;
+    max-width: 100% !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+    white-space: normal !important;
   }
   .finding-overview .fo-name {
     margin: 0;
     color: #0f172a;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 750;
-    line-height: 1.25;
-    overflow-wrap: anywhere;
-    word-break: break-word;
+    line-height: 1.35;
   }
   .finding-overview .fo-bar {
     display: block;
@@ -3983,46 +4044,24 @@ st.markdown(
   }
   .finding-overview .fo-status {
     margin: 0;
-    padding: 0.15rem 0.5rem;
+    padding: 0.2rem 0.55rem;
     border-radius: 999px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 750;
     letter-spacing: 0.01em;
-    text-transform: none;
-    line-height: 1.2;
-    white-space: normal;
-    overflow-wrap: break-word;
-    word-break: break-word;
-    max-width: 100%;
-    box-sizing: border-box;
+    line-height: 1.25;
   }
   .finding-overview .fo-status.low,
   .finding-overview .fo-status.high { background: #FFF7ED; color: #9A3412; }
   .finding-overview .fo-status.borderline { background: #FFFBEB; color: #B45309; }
   .finding-overview .fo-status.noted { background: #F1F5F9; color: #475569; }
-  @media (max-width: 380px) {
-    .finding-overview { gap: 6px; grid-template-columns: 1fr; }
-    .finding-overview .fo-item { padding: 10px 12px; }
-    .finding-overview .fo-name { font-size: 12px; }
-  }
   .checkup-finding {
     display: flex !important;
     flex-direction: column !important;
-    gap: 8px !important;
-    padding: 14px 16px !important;
-    margin: 0 0 14px !important;
-    border-radius: 16px !important;
-    background: #ffffff !important;
-    border: 1px solid #e2e8f0 !important;
-    box-sizing: border-box !important;
+    gap: 10px !important;
     position: relative;
     z-index: 1;
     clear: both;
-    min-width: 0;
-    max-width: 100%;
-    overflow: hidden;
-    overflow-wrap: break-word;
-    word-break: break-word;
   }
   .checkup-finding .finding-head {
     display: flex;
@@ -4035,25 +4074,18 @@ st.markdown(
     box-sizing: border-box;
   }
   .checkup-finding .mk {
-    display: inline-block;
+    display: block;
     flex: 1 1 auto;
     margin: 0;
     padding: 0;
-    font-size: clamp(14px, 3.8vw, 16px) !important;
+    font-size: clamp(15px, 4vw, 17px) !important;
     font-weight: 750;
     letter-spacing: 0;
-    text-transform: none;
     color: #0f172a;
-    line-height: 1.45 !important;
-    overflow-wrap: break-word !important;
-    word-break: break-word !important;
+    line-height: 1.4 !important;
     min-width: 0;
-    max-width: 100%;
-    white-space: normal;
-    box-sizing: border-box;
   }
   .checkup-finding .finding-sep { display: none !important; }
-  /* Never use class name "st" — it collides with Streamlit and glues labels. */
   .checkup-finding .finding-status {
     display: inline-flex;
     flex: 0 1 auto;
@@ -4066,39 +4098,53 @@ st.markdown(
     font-size: 0.72rem;
     font-weight: 750;
     letter-spacing: 0.01em;
-    text-transform: none;
-    white-space: normal;
     line-height: 1.25;
-    max-width: 100%;
-    overflow-wrap: break-word;
-    word-break: break-word;
-    box-sizing: border-box;
   }
   .checkup-finding .finding-status.low,
   .checkup-finding .finding-status.high { background: #FFF7ED; color: #9A3412; }
   .checkup-finding .finding-status.borderline { background: #FFFBEB; color: #B45309; }
   .checkup-finding .finding-status.noted { background: #F1F5F9; color: #475569; }
+  .checkup-finding .finding-detail {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .checkup-finding .finding-detail li {
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #f8fafc;
+    border: 1px solid #eef2f7;
+    box-sizing: border-box;
+    max-width: 100%;
+  }
+  .checkup-finding .detail-title {
+    display: block;
+    margin: 0 0 4px;
+    color: #0F766E;
+    font-size: 0.78rem;
+    font-weight: 750;
+    line-height: 1.35;
+  }
+  .checkup-finding .detail-body,
   .checkup-finding .finding-body,
   .checkup-finding p {
     margin: 0 !important;
     color: #475569 !important;
     font-size: clamp(13px, 3.5vw, 14px) !important;
-    line-height: 1.45 !important;
+    line-height: 1.5 !important;
     font-weight: 500 !important;
-    white-space: normal !important;
-    overflow: visible !important;
-    text-overflow: clip !important;
-    word-break: break-word !important;
-    overflow-wrap: break-word !important;
     display: block !important;
     min-width: 0 !important;
-    max-width: 100% !important;
-    box-sizing: border-box !important;
-    -webkit-line-clamp: unset !important;
-    line-clamp: unset !important;
   }
   .checkup-section-label {
-    margin: 0.85rem 0 0.45rem !important;
+    margin: 0.55rem 0 0.4rem !important;
     padding: 0 2px;
     color: #0F766E;
     font-family: var(--font-ui) !important;
@@ -4106,40 +4152,27 @@ st.markdown(
     font-weight: 750 !important;
     letter-spacing: 0.02em;
     line-height: 1.35;
-    overflow-wrap: break-word;
-    word-break: break-word;
   }
-  .checkup-hero,
-  .checkup-finding,
-  .checkup-pick-wrap,
-  .finding-overview .fo-item,
-  .checkup-redflag {
-    box-sizing: border-box !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    overflow-wrap: break-word !important;
-    word-break: break-word !important;
-  }
-  /* Hide empty / broken decorative icons & empty media in checkup results */
   .checkup-hero img[src=""],
   .checkup-finding img[src=""],
   .checkup-hero img:not([src]),
   .checkup-finding img:not([src]),
   .checkup-hero [data-testid="stIconMaterial"]:empty,
   .checkup-finding [data-testid="stIconMaterial"]:empty,
-  .checkup-hero .stIconMaterial:empty,
-  .checkup-finding span[aria-hidden="true"]:empty {
+  .checkup-finding span[aria-hidden="true"]:empty,
+  .checkup-results-wrap .stSpinner:empty {
     display: none !important;
   }
-  /* Nutrient match pick tags — keep clear of neighboring cards/buttons */
   div[data-testid="stElementContainer"]:has(.checkup-pick-mark),
   .checkup-pick-wrap {
-    margin: 0 0 14px !important;
-    padding: 14px 16px !important;
-    border-radius: 14px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 0 12px !important;
+    padding: 16px 18px !important;
+    border-radius: 16px !important;
     background: #ffffff;
     border: 1px solid #e2e8f0;
-    box-sizing: border-box;
+    box-sizing: border-box !important;
   }
   div[data-testid="stMultiSelect"] {
     margin-bottom: 14px !important;
@@ -4655,45 +4688,12 @@ def humanize_checkup_status(status: str | None, lang: str) -> str:
 
 
 def humanize_checkup_label(text: str | None) -> str:
-    """Turn machine strings like 'Ironlow' / 'vitaminD' into readable labels."""
-    raw = (text or "").strip()
-    if not raw:
-        return ""
-    # Drop broken replacement / decorative glyphs that show as tofu/⊗.
-    raw = re.sub(r"[\uFFFD\u00D7\u2297\u22C6\u25A1\u25FB\u25FC\uFFFD]+", " ", raw)
-    raw = re.sub(r"\s+", " ", raw).strip()
-    # Peel glued status suffixes before splitting.
-    peeled = re.sub(
-        r"(?i)[\s_\-]*(low|high|borderline|noted|belowrange|aboverange)$",
-        "",
-        raw,
-    ).strip() or raw
-    if re.search(r"(?i)omega\s*[- ]?\s*3", peeled):
-        return "Omega-3"
-    # Split camelCase / digit boundaries.
-    peeled = re.sub(r"([a-z])([A-Z])", r"\1 \2", peeled)
-    peeled = re.sub(r"([A-Za-z])(\d)", r"\1 \2", peeled)
-    peeled = re.sub(r"(\d)([A-Za-z])", r"\1 \2", peeled)
-    peeled = re.sub(r"[_/]+", " ", peeled)
-    peeled = re.sub(r"\s+", " ", peeled).strip(" .,;:·-–—")
-    key = re.sub(r"[^a-z0-9]+", "", peeled.lower())
-    if key in _CHECKUP_NUTRIENT_ALIASES:
-        return _CHECKUP_NUTRIENT_ALIASES[key]
-    # Title-case Latin tokens; keep CJK as-is.
-    parts: list[str] = []
-    for token in peeled.split(" "):
-        if not token:
-            continue
-        if re.fullmatch(r"[A-Za-z][A-Za-z0-9\-]*", token):
-            if token.upper() in {"B12", "D3", "D2", "A1C", "ALT", "AST", "GGT", "HDL", "LDL"}:
-                parts.append(token.upper() if len(token) <= 4 else token)
-            elif token.lower() in {"vitamin", "omega"}:
-                parts.append(token.capitalize())
-            else:
-                parts.append(token[:1].upper() + token[1:])
-        else:
-            parts.append(token)
-    return " ".join(parts).strip() or peeled
+    """UI helper — delegates to checkup_scan.normalize_label (cache v2 labels)."""
+    try:
+        from checkup_scan import normalize_label as _normalize_label
+    except Exception:  # noqa: BLE001
+        return re.sub(r"\s+", " ", (text or "").strip())
+    return _normalize_label(text)
 
 
 def vm_summary_panel(
@@ -4704,6 +4704,7 @@ def vm_summary_panel(
     chips: list[str] | None = None,
     extra_html: str = "",
     css_class: str = "vm-panel",
+    body_max_chars: int = 96,
 ) -> str:
     """White round summary box matching deal / solution card hierarchy."""
     chip_html = ""
@@ -4716,7 +4717,7 @@ def vm_summary_panel(
         if bits:
             chip_html = f'<div class="vm-chip-row">{bits}</div>'
     body_html = (
-        f'<p class="vm-panel-sub">{esc(clip_copy(body, max_chars=96))}</p>'
+        f'<p class="vm-panel-sub">{esc(clip_copy(body, max_chars=body_max_chars))}</p>'
         if (body or "").strip()
         else ""
     )
@@ -8197,7 +8198,9 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
     from checkup_scan import (
         CheckupResult,
         analyze_checkup_upload,
+        build_finding_detail_sections,
         merge_red_flags,
+        normalize_label,
     )
 
     lang = current_lang()
@@ -8418,40 +8421,39 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
             st.session_state.pop(pick_key, None)
         return
 
+    st.markdown(
+        '<div class="checkup-results-wrap">',
+        unsafe_allow_html=True,
+    )
     flags = merge_red_flags(result, rx_checked=bool(rx_checked))
     for flag in flags:
+        flag_text = ""
         if flag == "liver":
-            st.markdown(
-                f'<div class="checkup-redflag">{esc(t("checkup_redflag_liver", lang))}</div>',
-                unsafe_allow_html=True,
-            )
+            flag_text = t("checkup_redflag_liver", lang)
         elif flag == "kidney":
-            st.markdown(
-                f'<div class="checkup-redflag">{esc(t("checkup_redflag_kidney", lang))}</div>',
-                unsafe_allow_html=True,
-            )
+            flag_text = t("checkup_redflag_kidney", lang)
         elif flag == "rx":
+            flag_text = t("checkup_redflag_rx", lang)
+        if flag_text.strip():
             st.markdown(
-                f'<div class="checkup-redflag">{esc(t("checkup_redflag_rx", lang))}</div>',
+                f'<div class="checkup-redflag">{esc(flag_text)}</div>',
                 unsafe_allow_html=True,
             )
 
     status_title = clip_copy(
-        humanize_checkup_label(result.title(lang)) or result.title(lang),
-        max_chars=78,
+        normalize_label(result.title(lang)) or result.title(lang),
+        max_chars=90,
     )
-    # (a) Key marker/status summary chips
     overview_bits: list[str] = []
-    for finding in result.findings[:4]:
+    for finding in result.findings[:5]:
         status = normalize_checkup_status(finding.status)
-        nutrient = humanize_checkup_label(finding.nutrient or finding.marker or "")
+        nutrient = normalize_label(finding.nutrient or finding.marker or "")
         if not nutrient:
             continue
-        short_name = clip_copy(nutrient, max_chars=22)
         status_label = humanize_checkup_status(status, lang)
         overview_bits.append(
             '<div class="fo-item">'
-            f'<span class="fo-name">{esc(short_name)}</span>'
+            f'<span class="fo-name">{esc(clip_copy(nutrient, max_chars=48))}</span>'
             f'<span class="fo-bar {esc(status)}" aria-hidden="true"></span>'
             f'<span class="fo-status {esc(status)}">{esc(status_label)}</span>'
             "</div>"
@@ -8461,99 +8463,126 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         if overview_bits
         else ""
     )
-    st.markdown(
-        f'<p class="checkup-section-label">{esc(t("checkup_section_summary", lang))}</p>',
-        unsafe_allow_html=True,
-    )
-    st.markdown(
-        vm_summary_panel(
-            kicker=t("checkup_status_label", lang),
-            title=status_title,
-            body=t("checkup_findings", lang),
-            css_class="checkup-hero",
-            extra_html=overview_html,
-        ),
-        unsafe_allow_html=True,
-    )
+    if status_title or overview_html:
+        st.markdown(
+            f'<p class="checkup-section-label">{esc(t("checkup_section_summary", lang))}</p>',
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            vm_summary_panel(
+                kicker=t("checkup_status_label", lang),
+                title=status_title or t("checkup_findings", lang),
+                body=t("checkup_findings", lang),
+                css_class="checkup-hero",
+                extra_html=overview_html,
+            ),
+            unsafe_allow_html=True,
+        )
 
-    # (b) Lifestyle / nutrition reference notes — one card per finding
-    st.markdown(
-        f'<p class="checkup-section-label">{esc(t("checkup_section_lifestyle", lang))}</p>',
-        unsafe_allow_html=True,
-    )
-    rendered_findings = 0
+    finding_cards: list[str] = []
     for finding in result.findings:
         status = normalize_checkup_status(finding.status)
-        nutrient = humanize_checkup_label(finding.nutrient or "")
-        marker = humanize_checkup_label(finding.marker or "")
+        nutrient = normalize_label(finding.nutrient or "")
+        marker = normalize_label(finding.marker or "")
         point_title = nutrient or marker
-        detail = clip_copy(finding.blurb(lang), max_chars=120)
-        detail = re.sub(r"[\uFFFD\u2297\u00D7\u25A1]+", "", detail or "").strip()
-        if not point_title and not detail:
-            continue
         if not point_title:
-            point_title = marker or "Marker"
+            continue
         status_label = humanize_checkup_status(status, lang)
-        st.markdown(
+        sections = build_finding_detail_sections(finding, lang)
+        detail_items = []
+        for heading, body in sections:
+            # Do not re-normalize long section titles (ZH/KO/EN prose headings).
+            if heading and len(heading.split()) <= 4 and re.fullmatch(
+                r"[A-Za-z0-9 ,\-()]+", heading or ""
+            ):
+                heading = normalize_label(heading)
+            body = re.sub(r"[\uFFFD\u2297\u00D7\u25A1]+", "", body or "").strip()
+            if not (heading or "").strip() or not body:
+                continue
+            detail_items.append(
+                "<li>"
+                f'<span class="detail-title">{esc(heading)}</span>'
+                f'<span class="detail-body">{esc(body)}</span>'
+                "</li>"
+            )
+        if not detail_items:
+            continue
+        finding_cards.append(
             '<div class="checkup-finding">'
             '<div class="finding-head">'
             f'<span class="mk">{esc(point_title)}</span>'
             f'<span class="finding-status {esc(status)}">{esc(status_label)}</span>'
             "</div>"
-            + (f'<p class="finding-body">{esc(detail)}</p>' if detail else "")
-            + "</div>",
+            f'<ul class="finding-detail">{"".join(detail_items)}</ul>'
+            "</div>"
+        )
+    if finding_cards:
+        st.markdown(
+            f'<p class="checkup-section-label">{esc(t("checkup_section_lifestyle", lang))}</p>',
             unsafe_allow_html=True,
         )
-        rendered_findings += 1
-    if rendered_findings == 0:
-        st.caption(t("checkup_findings", lang))
+        for card_html in finding_cards:
+            st.markdown(card_html, unsafe_allow_html=True)
 
-    # (c) Matching nutrients + selection criteria
     raw_options = list(result.suggested_nutrients) or [
         f.nutrient for f in result.findings if f.nutrient
     ]
     options: list[str] = []
     for n in raw_options:
-        label = humanize_checkup_label(n)
+        label = normalize_label(n)
+        label = re.sub(r"(?i)^(low|high)\s+", "", label)
+        label = re.sub(r"\s*\([^)]*\)\s*$", "", label).strip()
         if label and label not in options:
             options.append(label)
-    # Keep session picks aligned with humanized labels when possible.
     prev_sel = st.session_state.get("checkup_selected_nutrients") or []
-    mapped_prev = [humanize_checkup_label(n) for n in prev_sel]
-    st.markdown(
-        f'<p class="checkup-section-label">{esc(t("checkup_section_match", lang))}</p>',
-        unsafe_allow_html=True,
-    )
-    st.markdown(
-        vm_summary_panel(
-            kicker=t("checkup_section_match", lang),
-            title=t("checkup_pick_nutrients", lang),
-            body=t("checkup_section_match_help", lang),
-            css_class="vm-panel checkup-pick-wrap",
-        ),
-        unsafe_allow_html=True,
-    )
-    st.markdown(
-        '<div class="checkup-pick-mark" aria-hidden="true" '
-        'style="height:0;margin:0;padding:0;overflow:hidden;"></div>',
-        unsafe_allow_html=True,
-    )
-    default_sel = [n for n in mapped_prev if n in options] or list(options)
-    if pick_key not in st.session_state:
-        st.session_state[pick_key] = default_sel
+    mapped_prev = []
+    for n in prev_sel:
+        label = normalize_label(n)
+        label = re.sub(r"(?i)^(low|high)\s+", "", label)
+        label = re.sub(r"\s*\([^)]*\)\s*$", "", label).strip()
+        if label:
+            mapped_prev.append(label)
+    if options:
+        st.markdown(
+            f'<p class="checkup-section-label">{esc(t("checkup_section_match", lang))}</p>',
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            vm_summary_panel(
+                kicker=t("checkup_section_match", lang),
+                title=t("checkup_pick_nutrients", lang),
+                body=t("checkup_section_match_help", lang),
+                css_class="vm-panel checkup-pick-wrap",
+                body_max_chars=220,
+            ),
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            '<div class="checkup-pick-mark" aria-hidden="true" '
+            'style="height:0;margin:0;padding:0;overflow:hidden;"></div>',
+            unsafe_allow_html=True,
+        )
+        default_sel = [n for n in mapped_prev if n in options] or list(options)
+        if pick_key not in st.session_state:
+            st.session_state[pick_key] = default_sel
+        else:
+            cur = []
+            for n in st.session_state.get(pick_key) or []:
+                label = normalize_label(n)
+                label = re.sub(r"(?i)^(low|high)\s+", "", label)
+                label = re.sub(r"\s*\([^)]*\)\s*$", "", label).strip()
+                if label in options:
+                    cur.append(label)
+            st.session_state[pick_key] = cur or default_sel
+        picked = st.multiselect(
+            t("checkup_pick_nutrients", lang),
+            options=options,
+            key=pick_key,
+            label_visibility="collapsed",
+        )
     else:
-        # Drop stale machine labels that no longer match options.
-        cur = [
-            humanize_checkup_label(n)
-            for n in (st.session_state.get(pick_key) or [])
-        ]
-        st.session_state[pick_key] = [n for n in cur if n in options] or default_sel
-    picked = st.multiselect(
-        t("checkup_pick_nutrients", lang),
-        options=options,
-        key=pick_key,
-        label_visibility="collapsed",
-    )
+        picked = []
+
     c1, c2 = st.columns(2)
     with c1:
         if st.button(
@@ -8588,6 +8617,8 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
             st.session_state.get("checkup_selected_nutrients") or picked or []
         )
         render_checkup_nutrient_deals(names, key_prefix=f"{key_prefix}_deals")
+
+    st.markdown("</div>", unsafe_allow_html=True)
 
 
 def render_checkup_mode() -> None:
