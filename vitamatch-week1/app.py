@@ -1113,6 +1113,8 @@ st.markdown(
   }
 
   /* ---- Fixed bottom dock: optional sheet + 3-tab nav ---- */
+  /* pointer-events:none on the fixed shell so Analyse CTA under the
+     transparent dock chrome still receives taps; nav/sheet re-enable hits. */
   div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .vm-bottom-dock) {
     position: fixed !important;
     left: 0 !important;
@@ -1128,6 +1130,7 @@ st.markdown(
     box-shadow: none !important;
     box-sizing: border-box !important;
     overflow-x: hidden !important;
+    pointer-events: none !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-sheet) {
     position: relative !important;
@@ -1140,6 +1143,7 @@ st.markdown(
     box-shadow: 0 -10px 28px rgba(15, 118, 110, 0.1) !important;
     box-sizing: border-box !important;
     max-width: 100% !important;
+    pointer-events: auto !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-sheet) > div[data-testid="stColumn"] {
     flex: 1 1 0 !important;
@@ -1168,6 +1172,7 @@ st.markdown(
     max-width: 100% !important;
     overflow: hidden !important;
     color: #0F766E !important;
+    pointer-events: auto !important;
   }
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) > div[data-testid="stColumn"] {
     flex: 1 1 0 !important;
@@ -2391,7 +2396,7 @@ st.markdown(
   }
   .checkup-analyze-wrap {
     position: relative !important;
-    z-index: 20 !important;
+    z-index: 30 !important;
     pointer-events: auto !important;
     margin-top: 14px !important;
     margin-bottom: 20px !important;
@@ -2401,7 +2406,7 @@ st.markdown(
   div[data-testid="stElementContainer"]:has(.checkup-analyze-mark),
   div[data-testid="stElementContainer"]:has(.checkup-analyze-wrap) {
     position: relative !important;
-    z-index: 20 !important;
+    z-index: 30 !important;
     pointer-events: auto !important;
     margin-top: 14px !important;
     margin-bottom: 20px !important;
@@ -2414,14 +2419,16 @@ st.markdown(
   div[data-testid="stVerticalBlock"]:has(.checkup-analyze-mark) .stButton > button[kind="primary"],
   div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap) .stButton > button[kind="primary"],
   div[data-testid="stVerticalBlock"]:has(.checkup-analyze-mark) button[data-testid="stBaseButton-primary"],
-  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap) button[data-testid="stBaseButton-primary"] {
+  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap) button[data-testid="stBaseButton-primary"],
+  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap) button {
     position: relative !important;
-    z-index: 20 !important;
+    z-index: 30 !important;
     pointer-events: auto !important;
     margin-top: 14px !important;
     margin-bottom: 20px !important;
     width: 100% !important;
     touch-action: manipulation !important;
+    -webkit-tap-highlight-color: rgba(15, 118, 110, 0.25) !important;
   }
   /* Generic compress iframes stay under Analyse (dock remains higher for nav) */
   div[data-testid="stElementContainer"]:has(iframe) {
@@ -6392,11 +6399,15 @@ def _sync_checkup_compressed_from_capture(
     return b64
 
 
-def _arm_checkup_analyze_click() -> None:
-    """Button on_click: flip CTA to Analysing and queue Vision on next run."""
-    st.session_state["_checkup_analyzing"] = True
-    st.session_state["_checkup_analyze_show_loading"] = True
-    st.session_state["_checkup_analyze_run"] = True
+def _clear_checkup_analyze_locks() -> None:
+    """Always unlock Analyse CTA after success, error, or interrupted runs."""
+    st.session_state["_checkup_analyzing"] = False
+    for k in (
+        "_checkup_analyze_run",
+        "_checkup_analyze_show_loading",
+        "_checkup_analyze_pending",
+    ):
+        st.session_state.pop(k, None)
 
 
 def render_compress_capture(
@@ -8107,23 +8118,20 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
             has_pdf = pdf_file is not None
             ready = bool(has_image or has_pdf)
 
-            show_loading = bool(
-                st.session_state.pop("_checkup_analyze_show_loading", False)
-            )
-            run_now = bool(st.session_state.pop("_checkup_analyze_run", False))
-            # Drop stale locks from interrupted runs so Ready never leaves CTA dead.
-            if (
-                st.session_state.get("_checkup_analyzing")
-                and not show_loading
-                and not run_now
-                and not st.session_state.get("_checkup_analyze_show_loading")
-                and not st.session_state.get("_checkup_analyze_run")
-            ):
-                st.session_state["_checkup_analyzing"] = False
-            analyzing = bool(st.session_state.get("_checkup_analyzing"))
             err_key = st.session_state.pop("_checkup_analyze_err", None)
             if isinstance(err_key, str) and err_key:
                 st.warning(t(err_key, lang))
+            ok_flash = st.session_state.pop("_checkup_analyze_ok", None)
+            if ok_flash == "cache":
+                st.success(t("checkup_status_cache", lang))
+            elif ok_flash == "ok":
+                st.success(t("checkup_status_ok", lang))
+
+            # Single lock flag — multi-phase on_click/run flags were swallowing clicks.
+            analyzing = bool(st.session_state.get("_checkup_analyzing"))
+            if analyzing and not ready:
+                _clear_checkup_analyze_locks()
+                analyzing = False
 
             st.markdown(
                 '<div class="checkup-analyze-mark" aria-hidden="true"></div>'
@@ -8131,40 +8139,33 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                 unsafe_allow_html=True,
             )
             analyze_label = (
-                t("checkup_analyzing", lang)
-                if (analyzing or show_loading or run_now)
-                else t("checkup_analyze", lang)
+                t("checkup_analyzing", lang) if analyzing else t("checkup_analyze", lang)
             )
-            busy = bool(analyzing or show_loading or run_now)
+            # Return-value click only (no on_click) — matches working bottle Analyse path.
             clicked = st.button(
                 analyze_label,
                 key=f"{key_prefix}_analyze_btn",
                 type="primary",
                 use_container_width=True,
-                disabled=(busy or not ready),
-                on_click=_arm_checkup_analyze_click if (ready and not busy) else None,
+                disabled=(not ready or analyzing),
             )
-            if clicked and not busy:
+
+            if clicked and not analyzing:
                 if not ready:
                     st.warning(t("checkup_analyze_need_file", lang))
+                    _clear_checkup_analyze_locks()
                 else:
-                    # Immediate "Analysing report..." on next frame, then Vision.
-                    _arm_checkup_analyze_click()
+                    # Next frame: label → Analysing report..., then Vision runs.
+                    st.session_state["_checkup_analyzing"] = True
                     st.rerun()
 
-            if show_loading and not run_now:
-                st.session_state["_checkup_analyzing"] = True
-                st.session_state["_checkup_analyze_run"] = True
-                st.rerun()
-
-            if run_now:
+            if analyzing and ready:
                 raw: bytes | None = None
                 mime = "image/jpeg"
                 fname = ""
                 status = "empty"
                 result = None
                 source_kind = "upload"
-                st.session_state["_checkup_analyzing"] = True
                 try:
                     with st.spinner(t("checkup_analyzing", lang)):
                         b64 = st.session_state.get("checkup_compressed_b64")
@@ -8186,17 +8187,22 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                                 getattr(pdf_file, "type", None) or "application/pdf"
                             )
                             raw = pdf_file.getvalue()
-                        cache = st.session_state.get("checkup_vision_cache")
-                        if not isinstance(cache, dict):
-                            cache = {}
-                        result, status, cache = analyze_checkup_upload(
-                            raw,
-                            mime=mime,
-                            lang=lang,
-                            filename=fname,
-                            session_cache=cache,
-                        )
-                        st.session_state.checkup_vision_cache = cache
+                        else:
+                            result = None
+                            status = "empty"
+                            raw = None
+                        if raw is not None:
+                            cache = st.session_state.get("checkup_vision_cache")
+                            if not isinstance(cache, dict):
+                                cache = {}
+                            result, status, cache = analyze_checkup_upload(
+                                raw,
+                                mime=mime,
+                                lang=lang,
+                                filename=fname,
+                                session_cache=cache,
+                            )
+                            st.session_state.checkup_vision_cache = cache
                 except Exception as exc:  # noqa: BLE001
                     import logging
 
@@ -8207,10 +8213,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                     status = "vision_error"
                 finally:
                     raw = None
-                    st.session_state["_checkup_analyzing"] = False
-                    st.session_state.pop("_checkup_analyze_run", None)
-                    st.session_state.pop("_checkup_analyze_show_loading", None)
-                    st.session_state.pop("_checkup_analyze_pending", None)
+                    _clear_checkup_analyze_locks()
 
                 if result is None:
                     fail_key = {
@@ -8224,7 +8227,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                         "vision_error": "checkup_status_vision_error",
                         "unreadable": "checkup_status_unreadable",
                     }.get(status, "checkup_status_fail")
-                    # Keep JPEG in session for retry; unlock CTA on next frame.
+                    # Keep JPEG in session for retry; rerun so CTA is enabled again.
                     st.session_state["_checkup_analyze_err"] = fail_key
                     st.rerun()
                 else:
@@ -8255,14 +8258,9 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                     else:
                         st.session_state["_checkup_analyze_ok"] = "ok"
                     st.rerun()
-
-            ok_flash = st.session_state.pop("_checkup_analyze_ok", None)
-            if ok_flash == "cache":
-                st.success(t("checkup_status_cache", lang))
-            elif ok_flash == "ok":
-                st.success(t("checkup_status_ok", lang))
         else:
             st.caption(t("checkup_consent_need", lang))
+            _clear_checkup_analyze_locks()
 
     pick_key = f"{key_prefix}_nutrient_pick"
     result = CheckupResult.from_session_dict(st.session_state.get("checkup_result"))
