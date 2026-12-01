@@ -688,6 +688,77 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
+# Impact.com site verification — token must appear in the top-level <head>.
+IMPACT_SITE_VERIFICATION = "3997665e-44c6-4071-9961-e0a684f74a3c"
+_IMPACT_META_PATCHED = False
+
+
+def _patch_streamlit_index_impact_meta() -> None:
+    """Write Impact meta into Streamlit's static index.html once (crawler-visible)."""
+    global _IMPACT_META_PATCHED
+    if _IMPACT_META_PATCHED:
+        return
+    _IMPACT_META_PATCHED = True
+    try:
+        import streamlit as streamlit_pkg
+
+        index = Path(streamlit_pkg.__file__).resolve().parent / "static" / "index.html"
+        if not index.is_file():
+            return
+        html_text = index.read_text(encoding="utf-8")
+        if "impact-site-verification" in html_text:
+            return
+        meta = (
+            f'<meta name="impact-site-verification" '
+            f'value="{IMPACT_SITE_VERIFICATION}">'
+        )
+        if "</head>" not in html_text:
+            return
+        index.write_text(
+            html_text.replace("</head>", f"    {meta}\n</head>", 1),
+            encoding="utf-8",
+        )
+    except Exception:  # noqa: BLE001
+        # Read-only images still get the runtime JS inject below.
+        pass
+
+
+def _inject_impact_site_verification() -> None:
+    """Ensure Impact verification meta exists in the live document <head>."""
+    _patch_streamlit_index_impact_meta()
+    components.html(
+        f"""
+<script>
+(function () {{
+  var NAME = "impact-site-verification";
+  var VALUE = {json.dumps(IMPACT_SITE_VERIFICATION)};
+  var docs = [];
+  try {{ docs.push(document); }} catch (e) {{}}
+  try {{
+    if (window.parent && window.parent.document) docs.push(window.parent.document);
+  }} catch (e) {{}}
+  try {{
+    if (window.top && window.top.document) docs.push(window.top.document);
+  }} catch (e) {{}}
+  docs.forEach(function (doc) {{
+    try {{
+      if (!doc || !doc.head) return;
+      if (doc.querySelector('meta[name="' + NAME + '"]')) return;
+      var m = doc.createElement("meta");
+      m.setAttribute("name", NAME);
+      m.setAttribute("value", VALUE);
+      doc.head.appendChild(m);
+    }} catch (e) {{}}
+  }});
+}})();
+</script>
+""",
+        height=0,
+    )
+
+
+_patch_streamlit_index_impact_meta()
+
 CAPSULE_LOGO_SVG = (
     '<svg class="vm-logo" width="44" height="44" viewBox="4 4 56 56" fill="none" '
     'xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
@@ -9385,6 +9456,8 @@ def render_privacy_footer() -> None:
 
 
 def main() -> None:
+    # Keep Impact verification meta in the live top-level <head> every run.
+    _inject_impact_site_verification()
     init_state()
     # Per-run locks / deferred clears (must not survive into the next script run).
     st.session_state.pop("_loc_panel_rendered", None)
