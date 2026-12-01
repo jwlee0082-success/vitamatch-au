@@ -2407,7 +2407,7 @@ st.markdown(
     z-index: 1 !important;
     max-height: 460px !important;
   }
-  /* Checkup Analyse report — one-tap above compress iframe; clear of dock */
+  /* Checkup Analyse — above compress iframe, below fixed dock (z-index 99999) */
   .checkup-analyze-mark,
   .checkup-analyze-wrap {
     display: block !important;
@@ -2420,40 +2420,55 @@ st.markdown(
   }
   .checkup-analyze-wrap {
     position: relative !important;
-    z-index: 50 !important;
+    z-index: 20 !important;
     pointer-events: auto !important;
     touch-action: manipulation !important;
     margin-top: 14px !important;
-    margin-bottom: 24px !important;
+    margin-bottom: 28px !important;
+    padding-bottom: 8px !important;
   }
   div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .checkup-analyze-mark),
   div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap),
   div[data-testid="stElementContainer"]:has(.checkup-analyze-mark),
-  div[data-testid="stElementContainer"]:has(.checkup-analyze-wrap) {
+  div[data-testid="stElementContainer"]:has(.checkup-analyze-wrap),
+  div[data-testid="stForm"]:has(.checkup-analyze-wrap) {
     position: relative !important;
-    z-index: 50 !important;
+    z-index: 20 !important;
+    pointer-events: auto !important;
+    touch-action: manipulation !important;
+    margin-top: 14px !important;
+    margin-bottom: 28px !important;
+  }
+  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-mark) .stButton,
+  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap) .stButton,
+  div[data-testid="stForm"]:has(.checkup-analyze-wrap) .stButton,
+  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-mark) .stButton > button,
+  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap) .stButton > button,
+  div[data-testid="stForm"]:has(.checkup-analyze-wrap) .stButton > button,
+  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-mark) .stButton > button[kind="primary"],
+  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap) .stButton > button[kind="primary"],
+  div[data-testid="stForm"]:has(.checkup-analyze-wrap) .stButton > button[kind="primary"],
+  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-mark) button[data-testid="stBaseButton-primary"],
+  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap) button[data-testid="stBaseButton-primary"],
+  div[data-testid="stForm"]:has(.checkup-analyze-wrap) button[data-testid="stBaseButton-primary"],
+  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap) button,
+  div[data-testid="stForm"]:has(.checkup-analyze-wrap) button {
+    position: relative !important;
+    z-index: 20 !important;
     pointer-events: auto !important;
     touch-action: manipulation !important;
     margin-top: 14px !important;
     margin-bottom: 24px !important;
-  }
-  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-mark) .stButton,
-  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap) .stButton,
-  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-mark) .stButton > button,
-  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap) .stButton > button,
-  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-mark) .stButton > button[kind="primary"],
-  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap) .stButton > button[kind="primary"],
-  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-mark) button[data-testid="stBaseButton-primary"],
-  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap) button[data-testid="stBaseButton-primary"],
-  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap) button {
-    position: relative !important;
-    z-index: 50 !important;
-    pointer-events: auto !important;
-    touch-action: manipulation !important;
-    margin-top: 14px !important;
-    margin-bottom: 20px !important;
     width: 100% !important;
     -webkit-tap-highlight-color: rgba(15, 118, 110, 0.25) !important;
+  }
+  /* Compress iframe must never steal taps meant for Analyse */
+  div[data-testid="stVerticalBlock"]:has(.checkup-compress-mark) iframe {
+    pointer-events: auto !important;
+    max-height: 420px !important;
+  }
+  div[data-testid="stVerticalBlock"]:has(.checkup-analyze-wrap) {
+    isolation: isolate;
   }
   /* Generic compress iframes stay under Analyse (dock remains higher for nav) */
   div[data-testid="stElementContainer"]:has(iframe) {
@@ -6570,6 +6585,8 @@ def _consume_compress_component_value(value: Any, *, prefix: str = "scan") -> bo
 
     Re-syncs when the component still returns a payload but session b64 was cleared
     (e.g. after unlock/remount), so Ready UI and Analyse stay aligned.
+    Same b64 / same ts never counts as new — prevents a compress re-emit from
+    calling st.rerun() and swallowing the Analyse button click in the same run.
     """
     if not isinstance(value, dict):
         return False
@@ -6580,7 +6597,10 @@ def _consume_compress_component_value(value: Any, *, prefix: str = "scan") -> bo
     ts_key = f"_{prefix}_compress_ts"
     existing = st.session_state.get(f"{prefix}_compressed_b64")
     same_ts = ts is not None and ts == st.session_state.get(ts_key)
-    if same_ts and isinstance(existing, str) and len(existing) >= 32:
+    same_b64 = isinstance(existing, str) and existing == b64
+    if same_b64 or (same_ts and isinstance(existing, str) and len(existing) >= 32):
+        if ts is not None:
+            st.session_state[ts_key] = ts
         return False
     st.session_state[ts_key] = ts
     st.session_state[f"{prefix}_compressed_b64"] = b64
@@ -6639,8 +6659,125 @@ def _clear_checkup_analyze_locks() -> None:
         "_checkup_analyze_run",
         "_checkup_analyze_show_loading",
         "_checkup_analyze_pending",
+        "_checkup_analyze_click",
     ):
         st.session_state.pop(k, None)
+
+
+def _checkup_has_analyze_input(pdf_file: Any = None) -> bool:
+    """True when session JPEG or a PDF upload is ready for Vision."""
+    b64 = st.session_state.get("checkup_compressed_b64")
+    if isinstance(b64, str) and len(b64) >= 32:
+        return True
+    return pdf_file is not None
+
+
+def _execute_checkup_analyse(
+    *,
+    lang: str,
+    pdf_file: Any = None,
+) -> None:
+    """Run checkup Vision in the same script run as the Analyse click.
+
+    Reads ``checkup_compressed_b64`` or the PDF upload immediately — no second
+    click / pending-flag stage. Always clears ``_checkup_analyzing`` in finally.
+    """
+    from checkup_scan import analyze_checkup_upload
+
+    # Duplicate-click guard for this run only (cleared in finally).
+    if st.session_state.get("_checkup_analyzing"):
+        return
+    st.session_state["_checkup_analyzing"] = True
+
+    raw: bytes | None = None
+    mime = "image/jpeg"
+    fname = ""
+    status = "empty"
+    result = None
+    source_kind = "upload"
+    try:
+        with st.spinner(t("checkup_analyzing", lang)):
+            b64 = st.session_state.get("checkup_compressed_b64")
+            if isinstance(b64, str) and len(b64) >= 32:
+                source_kind = "compress"
+                fname = str(
+                    st.session_state.get("checkup_compressed_name") or "checkup.jpg"
+                )
+                mime = str(
+                    st.session_state.get("checkup_compressed_mime") or "image/jpeg"
+                )
+                raw = base64.b64decode(b64)
+            elif pdf_file is not None:
+                source_kind = "pdf"
+                fname = getattr(pdf_file, "name", "") or "report.pdf"
+                mime = getattr(pdf_file, "type", None) or "application/pdf"
+                raw = pdf_file.getvalue()
+            if raw is not None:
+                cache = st.session_state.get("checkup_vision_cache")
+                if not isinstance(cache, dict):
+                    cache = {}
+                result, status, cache = analyze_checkup_upload(
+                    raw,
+                    mime=mime,
+                    lang=lang,
+                    filename=fname,
+                    session_cache=cache,
+                )
+                st.session_state.checkup_vision_cache = cache
+            else:
+                status = "empty"
+    except Exception as exc:  # noqa: BLE001
+        import logging
+
+        logging.getLogger("checkup_ui").exception(
+            "checkup analyze crashed: %s", exc
+        )
+        result = None
+        status = "vision_error"
+    finally:
+        raw = None
+        _clear_checkup_analyze_locks()
+
+    if result is None:
+        fail_key = {
+            "too_large": "checkup_status_large",
+            "no_vision_key": "checkup_status_no_key",
+            "empty": "checkup_status_empty",
+            "compress_fail": "checkup_status_compress",
+            "vision_http_error": "checkup_status_vision_http",
+            "timeout": "checkup_status_vision_http",
+            "vision_parse_error": "checkup_status_vision_parse",
+            "vision_error": "checkup_status_vision_error",
+            "unreadable": "checkup_status_unreadable",
+        }.get(status, "checkup_status_fail")
+        st.session_state["_checkup_analyze_err"] = fail_key
+        st.rerun()
+        return
+
+    # Success — discard upload bytes (Zero-Retention) then show result.
+    for k in (
+        "checkup_compressed_b64",
+        "checkup_compressed_name",
+        "checkup_compressed_mime",
+        "checkup_compressed_meta",
+        "_checkup_compress_ts",
+    ):
+        st.session_state.pop(k, None)
+    st.session_state.checkup_result = result.to_session_dict()
+    st.session_state.checkup_selected_nutrients = list(result.suggested_nutrients)
+    st.session_state.checkup_show_deals = False
+    log_funnel_event(
+        "checkup_analyze",
+        source=result.source,
+        status=status,
+        lang=lang,
+        discarded=True,
+        input_kind=source_kind,
+    )
+    st.session_state["_checkup_analyze_ok"] = (
+        "cache" if status == "cache_hit" else "ok"
+    )
+    st.rerun()
 
 
 def render_compress_capture(
@@ -6680,6 +6817,9 @@ def render_compress_capture(
         key=key,
         default=None,
     )
+    # Persist new JPEG into session. Same-photo re-emits return False from
+    # _consume_compress_component_value so Analyse clicks are not swallowed by
+    # an extra st.rerun() in the same script run.
     if _consume_compress_component_value(payload, prefix=prefix):
         st.rerun()
     b64 = st.session_state.get(f"{prefix}_compressed_b64")
@@ -8265,7 +8405,6 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
     """
     from checkup_scan import (
         CheckupResult,
-        analyze_checkup_upload,
         build_finding_detail_sections,
         merge_red_flags,
         normalize_label,
@@ -8346,11 +8485,9 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                 key=f"{key_prefix}_pdf_upload",
                 label_visibility="collapsed",
             )
-            # Ready UI (iframe/caption) must match session JPEG or PDF for Analyse.
-            b64_ready = _sync_checkup_compressed_from_capture(compressed)
-            has_image = isinstance(b64_ready, str) and len(b64_ready) >= 32
-            has_pdf = pdf_file is not None
-            ready = bool(has_image or has_pdf)
+            # Keep session JPEG aligned with compress-capture (Ready ↔ Analyse).
+            _sync_checkup_compressed_from_capture(compressed)
+            ready = _checkup_has_analyze_input(pdf_file)
 
             err_key = st.session_state.pop("_checkup_analyze_err", None)
             if isinstance(err_key, str) and err_key:
@@ -8361,124 +8498,38 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
             elif ok_flash == "ok":
                 st.success(t("checkup_status_ok", lang))
 
-            # Drop any leftover lock from older multi-phase click paths so the
-            # button never stays stuck waiting for a second stage.
-            _clear_checkup_analyze_locks()
+            # Drop leftover multi-phase locks so the CTA never stays stuck.
+            if not st.session_state.get("_checkup_analyzing"):
+                _clear_checkup_analyze_locks()
 
+            # Fixed key — never vary with key_prefix (avoids click loss on remount).
+            ANALYSE_BTN_KEY = "checkup_analyze_btn"
             st.markdown(
                 '<div class="checkup-analyze-mark" aria-hidden="true"></div>'
                 '<div class="checkup-analyze-wrap" aria-hidden="true"></div>',
                 unsafe_allow_html=True,
             )
-            # One click → same-run Vision. Disabled only when no JPEG/PDF.
+            # Never disable when JPEG/PDF is present — disabled flicker ate taps.
+            # When not ready, still allow the click so we can show a clear warning
+            # instead of silently ignoring touches on a greyed-out control.
             clicked = st.button(
                 t("checkup_analyze", lang),
-                key=f"{key_prefix}_analyze_btn",
+                key=ANALYSE_BTN_KEY,
                 type="primary",
                 use_container_width=True,
-                disabled=not ready,
+                disabled=False,
             )
 
-            if clicked and not ready:
-                st.warning(t("checkup_analyze_need_file", lang))
-            elif clicked and ready:
-                st.session_state["_checkup_analyzing"] = True
-                raw: bytes | None = None
-                mime = "image/jpeg"
-                fname = ""
-                status = "empty"
-                result = None
-                source_kind = "upload"
-                try:
-                    with st.spinner(t("checkup_analyzing", lang)):
-                        b64 = st.session_state.get("checkup_compressed_b64")
-                        if isinstance(b64, str) and len(b64) >= 32:
-                            source_kind = "compress"
-                            fname = str(
-                                st.session_state.get("checkup_compressed_name")
-                                or "checkup.jpg"
-                            )
-                            mime = str(
-                                st.session_state.get("checkup_compressed_mime")
-                                or "image/jpeg"
-                            )
-                            raw = base64.b64decode(b64)
-                        elif pdf_file is not None:
-                            source_kind = "pdf"
-                            fname = getattr(pdf_file, "name", "") or "report.pdf"
-                            mime = (
-                                getattr(pdf_file, "type", None) or "application/pdf"
-                            )
-                            raw = pdf_file.getvalue()
-                        if raw is not None:
-                            cache = st.session_state.get("checkup_vision_cache")
-                            if not isinstance(cache, dict):
-                                cache = {}
-                            result, status, cache = analyze_checkup_upload(
-                                raw,
-                                mime=mime,
-                                lang=lang,
-                                filename=fname,
-                                session_cache=cache,
-                            )
-                            st.session_state.checkup_vision_cache = cache
-                        else:
-                            status = "empty"
-                except Exception as exc:  # noqa: BLE001
-                    import logging
-
-                    logging.getLogger("checkup_ui").exception(
-                        "checkup analyze crashed: %s", exc
-                    )
-                    result = None
-                    status = "vision_error"
-                finally:
-                    raw = None
-                    # Always unlock — success, failure, or exception.
+            if clicked:
+                st.session_state["_checkup_analyze_click"] = True
+                # Re-sync in the click branch — do not wait for another rerender.
+                _sync_checkup_compressed_from_capture(compressed)
+                if not _checkup_has_analyze_input(pdf_file):
+                    st.warning(t("checkup_analyze_need_file", lang))
                     _clear_checkup_analyze_locks()
-
-                if result is None:
-                    fail_key = {
-                        "too_large": "checkup_status_large",
-                        "no_vision_key": "checkup_status_no_key",
-                        "empty": "checkup_status_empty",
-                        "compress_fail": "checkup_status_compress",
-                        "vision_http_error": "checkup_status_vision_http",
-                        "timeout": "checkup_status_vision_http",
-                        "vision_parse_error": "checkup_status_vision_parse",
-                        "vision_error": "checkup_status_vision_error",
-                        "unreadable": "checkup_status_unreadable",
-                    }.get(status, "checkup_status_fail")
-                    st.session_state["_checkup_analyze_err"] = fail_key
-                    st.rerun()
                 else:
-                    # Success — discard upload bytes (Zero-Retention) then show result.
-                    for k in (
-                        "checkup_compressed_b64",
-                        "checkup_compressed_name",
-                        "checkup_compressed_mime",
-                        "checkup_compressed_meta",
-                        "_checkup_compress_ts",
-                    ):
-                        st.session_state.pop(k, None)
-                    st.session_state.checkup_result = result.to_session_dict()
-                    st.session_state.checkup_selected_nutrients = list(
-                        result.suggested_nutrients
-                    )
-                    st.session_state.checkup_show_deals = False
-                    log_funnel_event(
-                        "checkup_analyze",
-                        source=result.source,
-                        status=status,
-                        lang=lang,
-                        discarded=True,
-                        input_kind=source_kind,
-                    )
-                    if status == "cache_hit":
-                        st.session_state["_checkup_analyze_ok"] = "cache"
-                    else:
-                        st.session_state["_checkup_analyze_ok"] = "ok"
-                    st.rerun()
+                    # Same-run Vision — no pending flag / second click.
+                    _execute_checkup_analyse(lang=lang, pdf_file=pdf_file)
         else:
             st.caption(t("checkup_consent_need", lang))
             _clear_checkup_analyze_locks()
