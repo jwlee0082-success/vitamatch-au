@@ -691,15 +691,24 @@ st.set_page_config(
 # Impact.com site verification — token must appear in Streamlit's static <head>.
 try:
     from ensure_impact_meta import (
+        IMPACT_META_TAG as IMPACT_SITE_VERIFICATION_TAG,
         IMPACT_META_VALUE as IMPACT_SITE_VERIFICATION,
         ensure_impact_meta as _ensure_impact_meta_file,
+        find_streamlit_index_html_paths as _find_streamlit_index_paths,
     )
 except Exception:  # noqa: BLE001
     IMPACT_SITE_VERIFICATION = "3997665e-44c6-4071-9961-e0a684f74a3c"
+    IMPACT_SITE_VERIFICATION_TAG = (
+        "<meta name='impact-site-verification' "
+        f"value='{IMPACT_SITE_VERIFICATION}'>"
+    )
 
     def _ensure_impact_meta_file(*, strict: bool = False) -> bool:  # type: ignore[misc]
         print("[impact-meta] WARN: ensure_impact_meta import failed", flush=True)
         return False
+
+    def _find_streamlit_index_paths() -> list:  # type: ignore[misc]
+        return []
 
 
 def _inject_impact_site_verification() -> None:
@@ -710,6 +719,30 @@ def _inject_impact_site_verification() -> None:
         f"(value={IMPACT_SITE_VERIFICATION})",
         flush=True,
     )
+    # Re-read every discovered index.html and log whether the exact tag string exists.
+    for path in _find_streamlit_index_paths():
+        try:
+            text = path.read_text(encoding="utf-8")
+        except Exception as exc:  # noqa: BLE001
+            print(f"[impact-meta] app VERIFY FAIL read {path}: {exc}", flush=True)
+            continue
+        present = IMPACT_SITE_VERIFICATION_TAG in text or (
+            "impact-site-verification" in text and IMPACT_SITE_VERIFICATION in text
+        )
+        print(
+            f"[impact-meta] app VERIFY {'PASS' if present else 'FAIL'}: {path}",
+            flush=True,
+        )
+        if present:
+            line = next(
+                (
+                    ln.strip()
+                    for ln in text.splitlines()
+                    if "impact-site-verification" in ln
+                ),
+                IMPACT_SITE_VERIFICATION_TAG,
+            )
+            print(f"[impact-meta] app VERIFY LINE: {line}", flush=True)
     components.html(
         f"""
 <script>

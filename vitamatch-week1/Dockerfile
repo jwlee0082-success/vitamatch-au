@@ -12,18 +12,20 @@ COPY ensure_impact_meta.py .
 # Impact partner verification — must live in Streamlit's packaged <head>
 # so crawlers see it on the initial HTML response (not only via JS).
 RUN python ensure_impact_meta.py --strict \
- && python -c "from ensure_impact_meta import find_streamlit_index_html, _meta_present; \
-p=find_streamlit_index_html(); assert p and _meta_present(p.read_text(encoding='utf-8')); \
-print('[impact-meta] DOCKER BUILD VERIFY PASS:', p)"
+ && python -c "from ensure_impact_meta import find_streamlit_index_html_paths, IMPACT_META_TAG; \
+ps=find_streamlit_index_html_paths(); assert ps; \
+assert all(IMPACT_META_TAG in p.read_text(encoding='utf-8') for p in ps); \
+print('[impact-meta] DOCKER BUILD VERIFY PASS:', *(str(p) for p in ps))"
 
 COPY . .
 
 # Re-run after full COPY in case the image layer order changes Streamlit path;
 # still fails the build if the meta is missing.
 RUN python ensure_impact_meta.py --strict \
- && python -c "from ensure_impact_meta import find_streamlit_index_html, _meta_present; \
-p=find_streamlit_index_html(); assert p and _meta_present(p.read_text(encoding='utf-8')); \
-print('[impact-meta] DOCKER FINAL VERIFY PASS:', p)"
+ && python -c "from ensure_impact_meta import find_streamlit_index_html_paths, IMPACT_META_TAG; \
+ps=find_streamlit_index_html_paths(); assert ps; \
+assert all(IMPACT_META_TAG in p.read_text(encoding='utf-8') for p in ps); \
+print('[impact-meta] DOCKER FINAL VERIFY PASS:', *(str(p) for p in ps))"
 
 EXPOSE 8501
 
