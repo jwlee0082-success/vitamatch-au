@@ -962,7 +962,7 @@ st.markdown(
     margin: 0 auto !important;
     padding-top: 0.35rem !important;
     /* Clear fixed bottom dock (Symptoms / Scan / Language) so CTAs never overlap */
-    padding-bottom: 92px !important;
+    padding-bottom: 96px !important;
     padding-left: 0.85rem !important;
     padding-right: 0.85rem !important;
   }
@@ -1116,10 +1116,10 @@ st.markdown(
   /* ---- Fixed bottom dock: optional sheet + 3-tab nav (never covered) ---- */
   div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .vm-bottom-dock) {
     position: fixed !important;
+    bottom: 0 !important;
     left: 0 !important;
     right: 0 !important;
-    bottom: 0 !important;
-    z-index: 9999 !important;
+    z-index: 99999 !important;
     height: auto !important;
     width: 100% !important;
     max-width: 100% !important;
@@ -3371,6 +3371,17 @@ st.markdown(
     text-align: center !important;
     box-shadow: 0 4px 12px rgba(15, 118, 110, 0.22) !important;
     box-sizing: border-box !important;
+    position: relative !important;
+    z-index: 1 !important;
+  }
+  /* Keep View Lowest Price / deal CTAs under the fixed bottom dock */
+  .deal-card,
+  .deal-card .stButton,
+  .deal-card .stButton > button,
+  div[data-testid="stVerticalBlock"]:has(.deals-flow-mark) .stButton > button,
+  div[data-testid="stVerticalBlock"]:has(.deal-card) .stButton > button {
+    position: relative !important;
+    z-index: 1 !important;
   }
   .deal-cta-open:hover,
   a.deal-cta:hover,
@@ -3952,7 +3963,7 @@ st.markdown(
     width: 100% !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
-    padding-bottom: 92px !important;
+    padding-bottom: 96px !important;
     display: flex;
     flex-direction: column;
     gap: 0;
@@ -4438,7 +4449,7 @@ st.markdown(
       padding-left: 0.7rem !important;
       padding-right: 0.7rem !important;
       padding-top: 0.2rem !important;
-      padding-bottom: 92px !important;
+      padding-bottom: 96px !important;
     }
     .vm-header {
       margin-left: -0.7rem;
@@ -6301,8 +6312,7 @@ def nearest_store_html(nearest: NearestStore | None, retailer: str) -> str:
         "text-transform:uppercase;color:#059669;white-space:nowrap;display:block;"
     )
     if nearest is None:
-        # Only shown when user_location has no coords yet (matching always returns
-        # a store once lat/lng exist). Avoid the misleading "No mapped … branch" copy.
+        # No coords, or closest same-retailer branch is >50 km away.
         meta = t("location_need_fix", lang)
         return (
             f'<div class="nearest-box" style="{box}">'
@@ -7033,12 +7043,11 @@ def render_recommend_step() -> None:
         for idx, row in enumerate(deal_rows):
             rank = idx + 1
             nlabel = labels[idx] if idx < len(labels) else ""
-            # Always re-resolve from live coords so NEARBY never stays empty
-            # after the user sets GPS / suburb (ignore stale null attachments).
+            # Live coords only — never reuse a stale interstate attachment.
             nearest = (
                 find_nearest_store(row.best_retailer or "Store", origin)
                 if origin.has_coords
-                else nearest_from_recommendation(row)
+                else None
             )
             try:
                 st.markdown(
@@ -8099,7 +8108,7 @@ def render_checkup_nutrient_deals(selected_names: list[str], *, key_prefix: str 
             nearest = (
                 find_nearest_store(row.best_retailer or "Store", origin)
                 if origin.has_coords
-                else nearest_from_recommendation(row)
+                else None
             )
             st.markdown(
                 '<div class="deals-flow-mark" aria-hidden="true"></div>'
@@ -8805,7 +8814,7 @@ def render_scan_result(scan) -> None:
             nearest = (
                 find_nearest_store(row.best_retailer or "Store", origin)
                 if origin.has_coords
-                else nearest_from_recommendation(row)
+                else None
             )
             st.markdown(
                 render_deal_card(rank, row, nearest=nearest),

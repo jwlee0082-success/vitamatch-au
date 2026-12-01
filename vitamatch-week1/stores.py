@@ -16,9 +16,39 @@ CANONICAL_RETAILERS = ("Chemist Warehouse", "Coles", "Woolworths")
 WALK_KMH = 4.8
 DRIVE_KMH = 28.0  # urban average for short hops
 
-# Known suburbs / postcodes → lat,lng (VIC + a few interstate anchors).
-# Intentionally includes SE Melbourne (Casey / Narre Warren / Berwick / Clayton).
+# Never surface interstate "nearby" stores beyond this radius.
+MAX_NEARBY_KM = 50.0
+
+# Known suburbs / postcodes → lat,lng (AU-wide). No silent VIC default origin.
 ORIGIN_COORDS: dict[str, tuple[float, float]] = {
+    # —— Sydney / NSW ——
+    "sydney nsw 2000": (-33.8688, 151.2093),
+    "sydney 2000": (-33.8688, 151.2093),
+    "sydney cbd nsw 2000": (-33.8688, 151.2093),
+    "sydney cbd": (-33.8688, 151.2093),
+    "sydney": (-33.8688, 151.2093),
+    "2000": (-33.8688, 151.2093),
+    "surry hills nsw 2010": (-33.8830, 151.2115),
+    "surry hills": (-33.8830, 151.2115),
+    "2010": (-33.8830, 151.2115),
+    "bondi nsw 2026": (-33.8915, 151.2767),
+    "bondi": (-33.8915, 151.2767),
+    "2026": (-33.8915, 151.2767),
+    "parramatta nsw 2150": (-33.8151, 151.0011),
+    "parramatta": (-33.8151, 151.0011),
+    "2150": (-33.8151, 151.0011),
+    "chatswood nsw 2067": (-33.7969, 151.1830),
+    "chatswood": (-33.7969, 151.1830),
+    "2067": (-33.7969, 151.1830),
+    "newtown nsw 2042": (-33.8978, 151.1795),
+    "newtown": (-33.8978, 151.1795),
+    "2042": (-33.8978, 151.1795),
+    # —— Brisbane / QLD ——
+    "brisbane qld 4000": (-27.4698, 153.0251),
+    "brisbane 4000": (-27.4698, 153.0251),
+    "brisbane": (-27.4698, 153.0251),
+    "4000": (-27.4698, 153.0251),
+    # —— Melbourne / VIC ——
     # Melbourne CBD / inner
     "melbourne cbd vic 3000": (-37.8136, 144.9631),
     "melbourne cbd 3000": (-37.8136, 144.9631),
@@ -95,59 +125,54 @@ ORIGIN_COORDS: dict[str, tuple[float, float]] = {
     "fountain gate vic 3805": (-38.0188, 145.3048),
     "fountain gate": (-38.0188, 145.3048),
     "casey central": (-38.0458, 145.3115),
-    # Interstate
-    "sydney nsw 2000": (-33.8688, 151.2093),
-    "sydney": (-33.8688, 151.2093),
-    "2000": (-33.8688, 151.2093),
-    "brisbane qld 4000": (-27.4698, 153.0251),
-    "brisbane": (-27.4698, 153.0251),
-    "4000": (-27.4698, 153.0251),
 }
 
-# Quick-pick labels shown in the location UI (canonical suburb/postcode strings).
+# Quick-pick labels — major cities first (never default to a VIC SE suburb).
 QUICK_SUBURBS: list[str] = [
-    "Narre Warren South VIC 3805",
-    "Narre Warren VIC 3805",
-    "Berwick VIC 3806",
-    "Clayton VIC 3168",
-    "Dandenong VIC 3175",
-    "Cranbourne VIC 3977",
-    "Pakenham VIC 3810",
-    "Oakleigh VIC 3166",
-    "Box Hill VIC 3128",
+    "Sydney NSW 2000",
+    "Surry Hills NSW 2010",
+    "Parramatta NSW 2150",
+    "Bondi NSW 2026",
+    "Chatswood NSW 2067",
+    "Brisbane QLD 4000",
     "Melbourne CBD VIC 3000",
     "Docklands VIC 3008",
     "Southbank VIC 3006",
     "Carlton VIC 3053",
-    "Fitzroy VIC 3065",
     "Richmond VIC 3121",
-    "South Melbourne VIC 3205",
     "St Kilda VIC 3182",
-    "Brunswick VIC 3056",
+    "Box Hill VIC 3128",
+    "Clayton VIC 3168",
+    "Dandenong VIC 3175",
+    "Narre Warren VIC 3805",
+    "Narre Warren South VIC 3805",
+    "Berwick VIC 3806",
+    "Cranbourne VIC 3977",
     "Footscray VIC 3011",
-    "Sydney NSW 2000",
-    "Brisbane QLD 4000",
 ]
 
 # Human-readable suburb names used only for GPS reverse-ish labelling (unique coords).
 _SUBURB_LABEL_COORDS: list[tuple[str, tuple[float, float]]] = [
-    ("Narre Warren South VIC 3805", (-38.0435, 145.3055)),
-    ("Narre Warren VIC 3805", (-38.0175, 145.3040)),
-    ("Berwick VIC 3806", (-38.0305, 145.3450)),
-    ("Clayton VIC 3168", (-37.9150, 145.1220)),
-    ("Dandenong VIC 3175", (-37.9870, 145.2150)),
-    ("Cranbourne VIC 3977", (-38.0995, 145.2835)),
-    ("Pakenham VIC 3810", (-38.0720, 145.4850)),
-    ("Oakleigh VIC 3166", (-37.8995, 145.0905)),
-    ("Box Hill VIC 3128", (-37.8190, 145.1215)),
+    ("Sydney NSW 2000", (-33.8688, 151.2093)),
+    ("Surry Hills NSW 2010", (-33.8830, 151.2115)),
+    ("Parramatta NSW 2150", (-33.8151, 151.0011)),
+    ("Bondi NSW 2026", (-33.8915, 151.2767)),
+    ("Chatswood NSW 2067", (-33.7969, 151.1830)),
+    ("Newtown NSW 2042", (-33.8978, 151.1795)),
+    ("Brisbane QLD 4000", (-27.4698, 153.0251)),
     ("Melbourne CBD VIC 3000", (-37.8136, 144.9631)),
     ("Docklands VIC 3008", (-37.8149, 144.9460)),
     ("Carlton VIC 3053", (-37.8001, 144.9671)),
     ("Richmond VIC 3121", (-37.8197, 145.0021)),
     ("St Kilda VIC 3182", (-37.8676, 144.9810)),
+    ("Box Hill VIC 3128", (-37.8190, 145.1215)),
+    ("Clayton VIC 3168", (-37.9150, 145.1220)),
+    ("Dandenong VIC 3175", (-37.9870, 145.2150)),
+    ("Narre Warren VIC 3805", (-38.0175, 145.3040)),
+    ("Narre Warren South VIC 3805", (-38.0435, 145.3055)),
+    ("Berwick VIC 3806", (-38.0305, 145.3450)),
+    ("Cranbourne VIC 3977", (-38.0995, 145.2835)),
     ("Footscray VIC 3011", (-37.7997, 144.8996)),
-    ("Sydney NSW 2000", (-33.8688, 151.2093)),
-    ("Brisbane QLD 4000", (-27.4698, 153.0251)),
 ]
 
 # Sentinel — never a real place. UI shows this until GPS / suburb is chosen.
@@ -508,12 +533,97 @@ STORES: list[dict[str, float | str]] = [
         "lat": -37.9885,
         "lng": 145.2155,
     },
+    # —— Sydney / NSW ——
+    {
+        "retailer": "Coles",
+        "name": "Coles Sydney CBD",
+        "address": "388 George St, Sydney NSW 2000",
+        "lat": -33.8695,
+        "lng": 151.2070,
+    },
+    {
+        "retailer": "Coles",
+        "name": "Coles World Square",
+        "address": "644 George St, Sydney NSW 2000",
+        "lat": -33.8775,
+        "lng": 151.2065,
+    },
+    {
+        "retailer": "Coles",
+        "name": "Coles Bondi Junction",
+        "address": "500 Oxford St, Bondi Junction NSW 2022",
+        "lat": -33.8918,
+        "lng": 151.2505,
+    },
+    {
+        "retailer": "Coles",
+        "name": "Coles Parramatta",
+        "address": "159 Church St, Parramatta NSW 2150",
+        "lat": -33.8165,
+        "lng": 151.0035,
+    },
+    {
+        "retailer": "Woolworths",
+        "name": "Woolworths Metro Pitt Street",
+        "address": "55 Pitt St, Sydney NSW 2000",
+        "lat": -33.8668,
+        "lng": 151.2088,
+    },
+    {
+        "retailer": "Woolworths",
+        "name": "Woolworths Town Hall",
+        "address": "436 Kent St, Sydney NSW 2000",
+        "lat": -33.8732,
+        "lng": 151.2055,
+    },
+    {
+        "retailer": "Woolworths",
+        "name": "Woolworths Bondi Junction",
+        "address": "500 Oxford St, Bondi Junction NSW 2022",
+        "lat": -33.8925,
+        "lng": 151.2498,
+    },
+    {
+        "retailer": "Woolworths",
+        "name": "Woolworths Parramatta",
+        "address": "159 Church St, Parramatta NSW 2150",
+        "lat": -33.8158,
+        "lng": 151.0028,
+    },
     {
         "retailer": "Chemist Warehouse",
         "name": "Chemist Warehouse Sydney CBD",
         "address": "70 Pitt St, Sydney NSW 2000",
         "lat": -33.8675,
         "lng": 151.2085,
+    },
+    {
+        "retailer": "Chemist Warehouse",
+        "name": "Chemist Warehouse Bondi Junction",
+        "address": "480 Oxford St, Bondi Junction NSW 2022",
+        "lat": -33.8912,
+        "lng": 151.2512,
+    },
+    {
+        "retailer": "Chemist Warehouse",
+        "name": "Chemist Warehouse Parramatta",
+        "address": "178 Church St, Parramatta NSW 2150",
+        "lat": -33.8162,
+        "lng": 151.0042,
+    },
+    {
+        "retailer": "Coles",
+        "name": "Coles Brisbane City",
+        "address": "140 Ann St, Brisbane City QLD 4000",
+        "lat": -27.4685,
+        "lng": 153.0265,
+    },
+    {
+        "retailer": "Woolworths",
+        "name": "Woolworths Brisbane CBD",
+        "address": "210 Queen St, Brisbane City QLD 4000",
+        "lat": -27.4692,
+        "lng": 153.0248,
     },
     {
         "retailer": "Chemist Warehouse",
@@ -792,12 +902,12 @@ def retailers_match(a: str | None, b: str | None) -> bool:
     return ca == cb or ca in cb or cb in ca
 
 
-def _closest_store(
+def _stores_sorted_by_distance(
     origin_coords: tuple[float, float],
     candidates: Iterable[dict[str, float | str]],
-) -> tuple[dict[str, float | str], float] | None:
-    best: dict[str, float | str] | None = None
-    best_km = float("inf")
+) -> list[tuple[float, dict[str, float | str]]]:
+    """Return (distance_km, store) pairs sorted ascending by Haversine distance."""
+    scored: list[tuple[float, dict[str, float | str]]] = []
     for store in candidates:
         try:
             lat = float(store["lat"])
@@ -805,10 +915,22 @@ def _closest_store(
         except (KeyError, TypeError, ValueError):
             continue
         km = haversine_km(origin_coords, (lat, lng))
-        if km < best_km:
-            best_km = km
-            best = store
-    if best is None:
+        scored.append((km, store))
+    scored.sort(key=lambda item: item[0])
+    return scored
+
+
+def _closest_store(
+    origin_coords: tuple[float, float],
+    candidates: Iterable[dict[str, float | str]],
+    *,
+    max_km: float | None = MAX_NEARBY_KM,
+) -> tuple[dict[str, float | str], float] | None:
+    ranked = _stores_sorted_by_distance(origin_coords, candidates)
+    if not ranked:
+        return None
+    best_km, best = ranked[0]
+    if max_km is not None and best_km > float(max_km):
         return None
     return best, best_km
 
@@ -819,11 +941,13 @@ def find_nearest_store(
     *,
     origin_text: str | None = None,
     catalog: Iterable[dict[str, float | str]] | None = None,
+    max_km: float | None = MAX_NEARBY_KM,
 ) -> NearestStore | None:
-    """Pick the closest branch for a retailer (no max-distance cutoff).
+    """Pick the closest same-retailer branch within ``max_km`` (default 50 km).
 
-    When the user has real lat/lng, always returns ≥1 store if the catalog is
-    non-empty: prefer the matching brand, otherwise the nearest store of any brand.
+    Sorts every matching branch by Haversine ``distance_km`` ascending and returns
+    only the minimum. Returns None when coords are missing or the closest branch
+    is farther than ``max_km`` — never invents a VIC fallback for interstate users.
     """
     if origin is None and origin_text is not None:
         origin = origin_text
@@ -847,10 +971,11 @@ def find_nearest_store(
             if compact_wanted and (compact_wanted in compact or compact in compact_wanted):
                 brand_hits.append(s)
 
-    picked = _closest_store(user.coords, brand_hits) if brand_hits else None
-    if picked is None:
-        # Always fall back to the geographically nearest store of any brand.
-        picked = _closest_store(user.coords, pool)
+    # Same-retailer only — never fall back to another brand hundreds of km away.
+    if not brand_hits:
+        return None
+
+    picked = _closest_store(user.coords, brand_hits, max_km=max_km)
     if picked is None:
         return None
 

@@ -836,18 +836,39 @@ def scrub_recommendation_image(
 
 
 def nearest_from_recommendation(row: Recommendation) -> NearestStore | None:
-    """Rebuild a NearestStore from fields already attached to a Recommendation."""
+    """Rebuild a NearestStore from fields already attached to a Recommendation.
+
+    Drops stale interstate attachments (>50 km) so Sydney never keeps a VIC card.
+    """
+    from stores import MAX_NEARBY_KM
+
     if not row.nearest_store_name or row.nearest_distance_km is None:
+        return None
+    try:
+        km = float(row.nearest_distance_km)
+    except (TypeError, ValueError):
+        return None
+    if km > float(MAX_NEARBY_KM):
         return None
     return NearestStore(
         retailer=row.best_retailer or "Store",
         name=row.nearest_store_name,
         address=row.nearest_store_address or "",
-        distance_km=float(row.nearest_distance_km),
+        distance_km=km,
         walk_minutes=int(row.nearest_walk_minutes or 1),
         drive_minutes=int(row.nearest_drive_minutes or 1),
         maps_url=row.nearest_maps_url or "",
     )
+
+
+def _clear_nearest_fields(row: Recommendation) -> Recommendation:
+    row.nearest_store_name = None
+    row.nearest_store_address = None
+    row.nearest_distance_km = None
+    row.nearest_walk_minutes = None
+    row.nearest_drive_minutes = None
+    row.nearest_maps_url = None
+    return row
 
 
 def attach_nearest_store(
@@ -856,7 +877,7 @@ def attach_nearest_store(
     *,
     cache: dict[str, NearestStore | None] | None = None,
 ) -> Recommendation:
-    """Attach the closest real branch for this deal's retailer to the recommendation."""
+    """Attach the closest same-retailer branch within 50 km (or clear stale fields)."""
     resolve_user_location(user_location)  # validate / normalize
     retailer_key = row.best_retailer or "Store"
     nearest: NearestStore | None
@@ -867,7 +888,7 @@ def attach_nearest_store(
         if cache is not None:
             cache[retailer_key] = nearest
     if nearest is None:
-        return row
+        return _clear_nearest_fields(row)
     row.nearest_store_name = nearest.name
     row.nearest_store_address = nearest.address
     row.nearest_distance_km = nearest.distance_km
