@@ -8757,9 +8757,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         else:
             cur = []
             for n in st.session_state.get(pick_key) or []:
-                label = normalize_label(n)
-                label = re.sub(r"(?i)^(low|high)\s+", "", label)
-                label = re.sub(r"\s*\([^)]*\)\s*$", "", label).strip()
+                label = _clean_nutrient_title(n)
                 if label in options:
                     cur.append(label)
             st.session_state[pick_key] = cur or default_sel
