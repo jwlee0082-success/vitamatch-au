@@ -1,22 +1,21 @@
 #!/usr/bin/env python3
-"""Patch every Streamlit packaged index.html with Impact verification meta.
+"""Locate the Streamlit-served index.html, patch Impact meta into <head>, verify.
 
-Searches:
-  - <streamlit_package>/static/index.html
-  - site-packages/**/streamlit/**/static/**/index.html
-  - sys.path / importlib roots for any static/index.html under streamlit
+Railway / Docker containers must put this exact tag in the HTML shell browsers
+download for https://vitamatch.com.au:
 
-Inserts exactly once inside <head>:
   <meta name='impact-site-verification' value='3997665e-44c6-4071-9961-e0a684f74a3c'>
 
-Prints verification logs (path + whether the exact string is in the file).
-Exit codes (CLI):
-  0 = at least one index.html verified with the meta string
-  1 = could not locate / patch / verify
+Steps:
+  1. Resolve the path Streamlit actually serves via file_util.get_static_dir().
+  2. Search the container for other index.html copies (site-packages/static/app).
+  3. Insert the meta into <head> when missing.
+  4. Re-read the file and log whether the exact string is present.
 """
 
 from __future__ import annotations
 
+import os
 import re
 import site
 import sys
@@ -28,140 +27,169 @@ IMPACT_META_TAG = (
     f"<meta name='{IMPACT_META_NAME}' value='{IMPACT_META_VALUE}'>"
 )
 
-# Markers that identify Streamlit's shell HTML (avoid random index.html hits).
-_STREAMLIT_INDEX_MARKERS = (
-    "streamlit",
-    "stApp",
-    "root",
-)
+_STREAMLIT_INDEX_MARKERS = ("streamlit", "stapp", "data-testid", "root")
 
 
-def _looks_like_streamlit_index(path: Path) -> bool:
+def served_streamlit_index_html() -> Path | None:
+    """Return the index.html path Streamlit's web server serves to browsers."""
     try:
-        sample = path.read_text(encoding="utf-8", errors="ignore")[:8000].lower()
+        from streamlit.file_util import get_static_dir
+
+        static_dir = Path(get_static_dir()).resolve()
+        index = static_dir / "index.html"
+        print(
+            f"[impact-meta] Streamlit get_static_dir() => {static_dir}",
+            flush=True,
+        )
+        if index.is_file():
+            print(
+                f"[impact-meta] SERVED index.html (browser shell) => {index}",
+                flush=True,
+            )
+            return index
+        print(
+            f"[impact-meta] WARN: get_static_dir index missing: {index}",
+            flush=True,
+        )
+    except Exception as exc:  # noqa: BLE001
+        print(f"[impact-meta] WARN: get_static_dir failed ({exc})", flush=True)
+
+    # Fallback: imported streamlit package static folder.
+    try:
+        import streamlit
+
+        index = Path(streamlit.__file__).resolve().parent / "static" / "index.html"
+        print(f"[impact-meta] fallback package index => {index}", flush=True)
+        if index.is_file():
+            print(
+                f"[impact-meta] SERVED index.html (fallback) => {index}",
+                flush=True,
+            )
+            return index
+    except Exception as exc:  # noqa: BLE001
+        print(f"[impact-meta] WARN: streamlit import failed ({exc})", flush=True)
+    return None
+
+
+def _unique_files(paths: list[Path]) -> list[Path]:
+    seen: set[str] = set()
+    out: list[Path] = []
+    for raw in paths:
+        try:
+            path = raw.resolve()
+        except Exception:  # noqa: BLE001
+            path = raw
+        key = str(path)
+        if key in seen or not path.is_file():
+            continue
+        seen.add(key)
+        out.append(path)
+    return out
+
+
+def _scan_roots() -> list[Path]:
+    roots: list[Path] = []
+    for entry in (
+        list(site.getsitepackages())
+        + [site.getusersitepackages()]
+        + list(sys.path)
+        + [
+            os.environ.get("VIRTUAL_ENV", ""),
+            "/app",
+            "/usr/local/lib",
+            "/usr/lib",
+            str(Path.cwd()),
+            str(Path(__file__).resolve().parent),
+        ]
+    ):
+        if not entry:
+            continue
+        p = Path(entry)
+        try:
+            p = p.resolve()
+        except Exception:  # noqa: BLE001
+            pass
+        if p.is_dir():
+            roots.append(p)
+        # If sys.path points at a .py file's parent already handled; if venv root,
+        # also consider lib/python*/site-packages.
+        if p.is_dir():
+            for child in p.glob("lib/python*/site-packages"):
+                if child.is_dir():
+                    roots.append(child)
+    # De-dupe dirs
+    seen: set[str] = set()
+    out: list[Path] = []
+    for root in roots:
+        key = str(root)
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(root)
+    return out
+
+
+def _looks_like_streamlit_shell(path: Path) -> bool:
+    try:
+        sample = path.read_text(encoding="utf-8", errors="ignore")[:12000].lower()
     except Exception:  # noqa: BLE001
         return False
     if "<head" not in sample or "</head>" not in sample:
         return False
-    return any(marker.lower() in sample for marker in _STREAMLIT_INDEX_MARKERS) or (
-        "streamlit" in str(path).lower()
-    )
+    if "streamlit" in str(path).lower():
+        return True
+    return any(marker in sample for marker in _STREAMLIT_INDEX_MARKERS)
 
 
-def _unique_existing(paths: list[Path]) -> list[Path]:
-    seen: set[str] = set()
-    out: list[Path] = []
-    for raw in paths:
-        try:
-            path = raw.resolve()
-        except Exception:  # noqa: BLE001
-            path = raw
-        key = str(path)
-        if key in seen:
-            continue
-        seen.add(key)
-        if path.is_file():
-            out.append(path)
-    return out
+def find_all_index_html() -> list[Path]:
+    """Search container roots for index.html files and log each hit."""
+    found: list[Path] = []
+    for root in _scan_roots():
+        print(f"[impact-meta] scan root: {root}", flush=True)
+        patterns = (
+            "**/streamlit/static/index.html",
+            "**/streamlit/**/static/index.html",
+            "**/static/index.html",
+            "**/index.html",
+        )
+        for pattern in patterns:
+            try:
+                matches = root.glob(pattern)
+            except Exception:  # noqa: BLE001
+                continue
+            for match in matches:
+                # Bound overly broad **/index.html to streamlit-ish paths.
+                if pattern == "**/index.html" and "streamlit" not in str(match).lower():
+                    continue
+                if pattern == "**/static/index.html" and "streamlit" not in str(match).lower():
+                    # Still log non-streamlit static shells under /app (rare).
+                    if "/app" not in str(match):
+                        continue
+                found.append(match)
 
-
-def _site_package_roots() -> list[Path]:
-    roots: list[Path] = []
-    for entry in list(site.getsitepackages()) + [site.getusersitepackages()]:
-        if entry:
-            roots.append(Path(entry))
-    for entry in sys.path:
-        if not entry:
-            continue
-        p = Path(entry)
-        name = p.name.lower()
-        if name in {"site-packages", "dist-packages"} or "site-packages" in str(p):
-            roots.append(p)
-    # Also walk parents of the imported streamlit module when available.
-    try:
-        import streamlit
-
-        roots.append(Path(streamlit.__file__).resolve().parent)
-        roots.append(Path(streamlit.__file__).resolve().parents[1])
-    except Exception:  # noqa: BLE001
-        pass
-    return _unique_existing_dirs(roots)
-
-
-def _unique_existing_dirs(paths: list[Path]) -> list[Path]:
-    seen: set[str] = set()
-    out: list[Path] = []
-    for raw in paths:
-        try:
-            path = raw.resolve()
-        except Exception:  # noqa: BLE001
-            path = raw
-        key = str(path)
-        if key in seen:
-            continue
-        seen.add(key)
-        if path.is_dir():
-            out.append(path)
-    return out
+    files = _unique_files(found)
+    print(f"[impact-meta] discovered {len(files)} index.html candidate(s)", flush=True)
+    for path in files:
+        kind = "streamlit-shell" if _looks_like_streamlit_shell(path) else "other"
+        print(f"[impact-meta] candidate [{kind}]: {path}", flush=True)
+    return files
 
 
 def find_streamlit_index_html_paths() -> list[Path]:
-    """Find all Streamlit static index.html candidates under site-packages/static."""
-    candidates: list[Path] = []
-
-    # 1) Canonical import path.
-    try:
-        import streamlit
-
-        package_root = Path(streamlit.__file__).resolve().parent
-        candidates.extend(
-            [
-                package_root / "static" / "index.html",
-                package_root / "static" / "index.htm",
-            ]
-        )
-        print(f"[impact-meta] streamlit package root: {package_root}", flush=True)
-    except Exception as exc:  # noqa: BLE001
-        print(f"[impact-meta] WARN: cannot import streamlit ({exc})", flush=True)
-
-    # 2) Broad search: site-packages + sys.path roots for streamlit/**/static/index.html
-    for root in _site_package_roots():
-        print(f"[impact-meta] scan root: {root}", flush=True)
-        # Prefer explicit streamlit package layouts first.
-        for pattern in (
-            "streamlit/static/index.html",
-            "streamlit/**/static/index.html",
-            "**/streamlit/static/index.html",
-            "**/streamlit/**/static/**/index.html",
-            "**/static/index.html",
-        ):
-            try:
-                matches = list(root.glob(pattern))
-            except Exception:  # noqa: BLE001
-                matches = []
-            for match in matches:
-                # Keep searches bounded to streamlit-ish paths when using broad static glob.
-                if pattern == "**/static/index.html" and "streamlit" not in str(match).lower():
-                    continue
-                candidates.append(match)
-
-    existing = _unique_existing(candidates)
-    verified: list[Path] = []
-    for path in existing:
-        print(f"[impact-meta] probe: {path}", flush=True)
-        if _looks_like_streamlit_index(path):
-            print(f"[impact-meta] found streamlit index: {path}", flush=True)
-            verified.append(path)
-        else:
-            print(f"[impact-meta] skip (not streamlit shell): {path}", flush=True)
-
-    if not verified:
-        print("[impact-meta] FAIL: no Streamlit index.html found in site-packages/static", flush=True)
-    return verified
+    """Streamlit shell index.html files, served path first."""
+    served = served_streamlit_index_html()
+    shells: list[Path] = []
+    if served is not None:
+        shells.append(served)
+    for path in find_all_index_html():
+        if served is not None and path.resolve() == served.resolve():
+            continue
+        if _looks_like_streamlit_shell(path):
+            shells.append(path)
+    return _unique_files(shells)
 
 
 def find_streamlit_index_html() -> Path | None:
-    """Backward-compatible helper: primary (first) Streamlit index.html."""
     paths = find_streamlit_index_html_paths()
     return paths[0] if paths else None
 
@@ -195,79 +223,89 @@ def _insert_meta_in_head(html: str) -> str | None:
     )
 
 
-def _verify_file_contains_meta(path: Path) -> bool:
+def _verify_file_contains_meta(path: Path, *, role: str) -> bool:
     try:
         text = path.read_text(encoding="utf-8")
     except Exception as exc:  # noqa: BLE001
-        print(f"[impact-meta] VERIFY FAIL: cannot re-read {path} ({exc})", flush=True)
+        print(f"[impact-meta] VERIFY FAIL ({role}): cannot read {path} ({exc})", flush=True)
         return False
-    ok = IMPACT_META_TAG in text or _meta_present(text)
-    if ok:
-        # Show the exact matching line for Railway logs.
+    present = IMPACT_META_TAG in text or _meta_present(text)
+    if present:
         line = next(
             (ln.strip() for ln in text.splitlines() if IMPACT_META_NAME in ln),
             IMPACT_META_TAG,
         )
+        print(f"[impact-meta] VERIFY OK ({role}): string present in {path}", flush=True)
+        print(f"[impact-meta] VERIFY LINE ({role}): {line}", flush=True)
+        # Exact-string check called out explicitly for Railway logs.
+        exact = IMPACT_META_TAG in text
         print(
-            f"[impact-meta] VERIFY OK: string present in {path}",
+            f"[impact-meta] VERIFY EXACT_TAG ({role}): {'YES' if exact else 'NO'}",
             flush=True,
         )
-        print(f"[impact-meta] VERIFY LINE: {line}", flush=True)
         return True
-    print(
-        f"[impact-meta] VERIFY FAIL: expected tag missing in {path}",
-        flush=True,
-    )
+    print(f"[impact-meta] VERIFY FAIL ({role}): tag missing in {path}", flush=True)
     print(f"[impact-meta] EXPECTED: {IMPACT_META_TAG}", flush=True)
     return False
 
 
+def _patch_one(path: Path, *, role: str) -> bool:
+    try:
+        html = path.read_text(encoding="utf-8")
+    except Exception as exc:  # noqa: BLE001
+        print(f"[impact-meta] FAIL ({role}): cannot read {path} ({exc})", flush=True)
+        return False
+
+    if _meta_present(html):
+        print(f"[impact-meta] OK ({role}): already present in {path}", flush=True)
+        return _verify_file_contains_meta(path, role=role)
+
+    updated = _insert_meta_in_head(html)
+    if updated is None:
+        print(f"[impact-meta] FAIL ({role}): no </head> in {path}", flush=True)
+        return False
+
+    try:
+        path.write_text(updated, encoding="utf-8")
+    except Exception as exc:  # noqa: BLE001
+        print(f"[impact-meta] FAIL ({role}): cannot write {path} ({exc})", flush=True)
+        return False
+
+    print(f"[impact-meta] OK ({role}): inserted into {path}", flush=True)
+    print(f"[impact-meta] INSERTED TAG ({role}): {IMPACT_META_TAG}", flush=True)
+    return _verify_file_contains_meta(path, role=role)
+
+
 def ensure_impact_meta(*, strict: bool = False) -> bool:
-    """Insert Impact meta into every Streamlit index.html <head> and verify."""
-    paths = find_streamlit_index_html_paths()
-    if not paths:
+    """Patch the served Streamlit index.html (and other shells) then verify."""
+    served = served_streamlit_index_html()
+    if served is None:
+        print("[impact-meta] FAIL: could not resolve served Streamlit index.html", flush=True)
         if strict:
             raise SystemExit(1)
         return False
 
-    any_ok = False
-    for index in paths:
-        try:
-            html = index.read_text(encoding="utf-8")
-        except Exception as exc:  # noqa: BLE001
-            print(f"[impact-meta] FAIL: cannot read {index} ({exc})", flush=True)
+    # Always log full candidate scan for Railway debugging.
+    _ = find_all_index_html()
+
+    ok_served = _patch_one(served, role="SERVED")
+    # Also patch any additional streamlit shells discovered.
+    for path in find_streamlit_index_html_paths():
+        if path.resolve() == served.resolve():
             continue
+        _patch_one(path, role="COPY")
 
-        if _meta_present(html):
-            print(
-                f"[impact-meta] OK: already present in {index}",
-                flush=True,
-            )
-            if _verify_file_contains_meta(index):
-                any_ok = True
-            continue
-
-        updated = _insert_meta_in_head(html)
-        if updated is None:
-            print(f"[impact-meta] FAIL: no </head> in {index}", flush=True)
-            continue
-
-        try:
-            index.write_text(updated, encoding="utf-8")
-            print(f"[impact-meta] OK: inserted into {index}", flush=True)
-            print(f"[impact-meta] INSERTED TAG: {IMPACT_META_TAG}", flush=True)
-        except Exception as exc:  # noqa: BLE001
-            print(f"[impact-meta] FAIL: cannot write {index} ({exc})", flush=True)
-            continue
-
-        if _verify_file_contains_meta(index):
-            any_ok = True
-
-    if any_ok:
-        print("[impact-meta] VERIFY PASS (at least one Streamlit index.html)", flush=True)
+    if ok_served:
+        print(
+            f"[impact-meta] VERIFY PASS: browser-served file is {served}",
+            flush=True,
+        )
         return True
 
-    print("[impact-meta] VERIFY FAIL (no index.html contains Impact meta)", flush=True)
+    print(
+        f"[impact-meta] VERIFY FAIL: browser-served file missing meta: {served}",
+        flush=True,
+    )
     if strict:
         raise SystemExit(1)
     return False
