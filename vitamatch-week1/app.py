@@ -688,44 +688,28 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-# Impact.com site verification — token must appear in the top-level <head>.
-IMPACT_SITE_VERIFICATION = "3997665e-44c6-4071-9961-e0a684f74a3c"
-_IMPACT_META_PATCHED = False
+# Impact.com site verification — token must appear in Streamlit's static <head>.
+try:
+    from ensure_impact_meta import (
+        IMPACT_META_VALUE as IMPACT_SITE_VERIFICATION,
+        ensure_impact_meta as _ensure_impact_meta_file,
+    )
+except Exception:  # noqa: BLE001
+    IMPACT_SITE_VERIFICATION = "3997665e-44c6-4071-9961-e0a684f74a3c"
 
-
-def _patch_streamlit_index_impact_meta() -> None:
-    """Write Impact meta into Streamlit's static index.html once (crawler-visible)."""
-    global _IMPACT_META_PATCHED
-    if _IMPACT_META_PATCHED:
-        return
-    _IMPACT_META_PATCHED = True
-    try:
-        import streamlit as streamlit_pkg
-
-        index = Path(streamlit_pkg.__file__).resolve().parent / "static" / "index.html"
-        if not index.is_file():
-            return
-        html_text = index.read_text(encoding="utf-8")
-        if "impact-site-verification" in html_text:
-            return
-        meta = (
-            f'<meta name="impact-site-verification" '
-            f'value="{IMPACT_SITE_VERIFICATION}">'
-        )
-        if "</head>" not in html_text:
-            return
-        index.write_text(
-            html_text.replace("</head>", f"    {meta}\n</head>", 1),
-            encoding="utf-8",
-        )
-    except Exception:  # noqa: BLE001
-        # Read-only images still get the runtime JS inject below.
-        pass
+    def _ensure_impact_meta_file(*, strict: bool = False) -> bool:  # type: ignore[misc]
+        print("[impact-meta] WARN: ensure_impact_meta import failed", flush=True)
+        return False
 
 
 def _inject_impact_site_verification() -> None:
-    """Ensure Impact verification meta exists in the live document <head>."""
-    _patch_streamlit_index_impact_meta()
+    """Patch Streamlit index.html (crawler-visible) and mirror into live <head>."""
+    ok = _ensure_impact_meta_file(strict=False)
+    print(
+        f"[impact-meta] app startup patch={'OK' if ok else 'FAIL'} "
+        f"(value={IMPACT_SITE_VERIFICATION})",
+        flush=True,
+    )
     components.html(
         f"""
 <script>
@@ -757,7 +741,8 @@ def _inject_impact_site_verification() -> None:
     )
 
 
-_patch_streamlit_index_impact_meta()
+# Patch as early as import time so the next HTML shell fetch includes the meta.
+_ensure_impact_meta_file(strict=False)
 
 CAPSULE_LOGO_SVG = (
     '<svg class="vm-logo" width="44" height="44" viewBox="4 4 56 56" fill="none" '
