@@ -131,7 +131,7 @@
   <body>
     <div id="wrap">
       <div class="guide" id="guide" aria-hidden="true">
-        <img id="preview" class="preview" alt="" />
+        <img id="preview" class="preview" alt="" hidden />
         <div class="frame" id="frame"></div>
         <div class="guide-hint" id="guideHint">Align the label inside the frame</div>
       </div>
@@ -366,6 +366,7 @@
         const dataUrl = await blobToDataUrl(blob);
         const b64 = dataUrl.split(",")[1] || "";
         preview.src = dataUrl;
+        preview.hidden = false;
         preview.classList.add("on");
         frame.style.opacity = "0.35";
         setProgress(100, labels.ready, "ok");

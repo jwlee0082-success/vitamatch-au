@@ -962,7 +962,7 @@ st.markdown(
     margin: 0 auto !important;
     padding-top: 0.35rem !important;
     /* Clear fixed bottom dock (Symptoms / Scan / Language) so CTAs never overlap */
-    padding-bottom: 96px !important;
+    padding-bottom: 100px !important;
     padding-left: 0.85rem !important;
     padding-right: 0.85rem !important;
   }
@@ -1175,12 +1175,12 @@ st.markdown(
     display: flex !important;
     flex-direction: row !important;
     align-items: stretch !important;
-    gap: 0.2rem !important;
+    gap: 0.1rem !important;
     margin: 0 !important;
-    height: 64px !important;
-    min-height: 64px !important;
-    max-height: 64px !important;
-    padding: 0 0.45rem env(safe-area-inset-bottom, 0px) !important;
+    height: 52px !important;
+    min-height: 52px !important;
+    max-height: 52px !important;
+    padding: 0 0.3rem env(safe-area-inset-bottom, 0px) !important;
     background: #ffffff !important;
     border-top: 1px solid #e5e7eb !important;
     box-shadow: none !important;
@@ -1202,11 +1202,11 @@ st.markdown(
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.18rem;
-    min-height: 64px;
-    height: 64px;
-    padding: 0.35rem 0.15rem;
-    border-radius: 14px;
+    gap: 0.08rem;
+    min-height: 52px;
+    height: 52px;
+    padding: 0.2rem 0.1rem;
+    border-radius: 10px;
     pointer-events: none;
     user-select: none;
     box-sizing: border-box;
@@ -1214,11 +1214,11 @@ st.markdown(
   }
   .vm-nav-face.on {
     background: rgba(13, 148, 136, 0.12);
-    box-shadow: inset 0 0 0 1.5px #14B8A6;
+    box-shadow: inset 0 0 0 1px #14B8A6;
   }
   .vm-nav-ico {
     display: block;
-    font-size: 1.15rem;
+    font-size: 1rem;
     line-height: 1;
     color: #0F766E;
   }
@@ -1226,7 +1226,7 @@ st.markdown(
   .vm-nav-lbl {
     display: block;
     font-family: var(--font-ui) !important;
-    font-size: 0.62rem;
+    font-size: 0.58rem;
     font-weight: 750;
     letter-spacing: 0.01em;
     line-height: 1.1;
@@ -1256,9 +1256,9 @@ st.markdown(
   div[data-testid="stHorizontalBlock"]:has(.vm-bottom-nav) .stButton > button,
   div[data-testid="stColumn"]:has(.vm-nav-face) .stButton > button {
     width: 100% !important;
-    min-height: 64px !important;
-    height: 64px !important;
-    border-radius: 14px !important;
+    min-height: 52px !important;
+    height: 52px !important;
+    border-radius: 10px !important;
     border: none !important;
     box-shadow: none !important;
     background: transparent !important;
@@ -3995,11 +3995,38 @@ st.markdown(
     width: 100% !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
-    padding-bottom: 112px !important;
+    padding-bottom: 100px !important;
     display: flex;
     flex-direction: column;
     gap: 0;
     min-width: 0;
+  }
+  /* Hide marker-only containers — empty white cards / broken ⊗ icons */
+  .checkup-pick-mark,
+  div[data-testid="stElementContainer"]:has(> div .checkup-pick-mark),
+  div[data-testid="stElementContainer"]:has(.checkup-pick-mark) {
+    display: none !important;
+    height: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    overflow: hidden !important;
+    visibility: hidden !important;
+  }
+  .checkup-results-wrap img[src=""],
+  .checkup-results-wrap img:not([src]),
+  .checkup-results-wrap img[src="#"],
+  .checkup-results-wrap img[alt=""]:not([src^="data:"]),
+  div[data-testid="stElementContainer"]:has(.checkup-pick-wrap) img[src=""],
+  div[data-testid="stMultiSelect"] img[src=""],
+  div[data-testid="stMultiSelect"] img:not([src]) {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+    visibility: hidden !important;
   }
   .checkup-results-wrap .checkup-hero,
   .checkup-results-wrap .checkup-finding,
@@ -4344,16 +4371,43 @@ st.markdown(
     padding: 0 !important;
     border: none !important;
   }
-  div[data-testid="stElementContainer"]:has(.checkup-pick-mark),
   .checkup-pick-wrap {
     width: 100% !important;
     max-width: 100% !important;
     margin: 0 0 12px !important;
-    padding: 16px 18px !important;
-    border-radius: 16px !important;
+    padding: 18px 20px !important;
+    border-radius: 14px !important;
     background: #ffffff;
-    border: 1px solid #e2e8f0;
+    border: 1px solid rgba(15, 23, 42, 0.08);
     box-sizing: border-box !important;
+  }
+  .checkup-guide-card {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 18px 20px !important;
+    margin: 0 0 14px !important;
+    border-radius: 14px !important;
+    background: #ffffff !important;
+    border: 1px solid rgba(15, 23, 42, 0.08) !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  }
+  .checkup-guide-card .mk {
+    display: block !important;
+    margin: 0 0 8px !important;
+    color: #0f172a !important;
+    font-size: clamp(16px, 4vw, 18px) !important;
+    font-weight: 700 !important;
+    line-height: 1.3 !important;
+  }
+  .checkup-guide-card .detail-body {
+    display: block !important;
+    margin: 0 !important;
+    color: #475569 !important;
+    font-size: clamp(14px, 3.6vw, 15px) !important;
+    line-height: 1.6 !important;
+    font-weight: 400 !important;
+    white-space: normal !important;
   }
   div[data-testid="stMultiSelect"] {
     margin-bottom: 14px !important;
@@ -4563,7 +4617,7 @@ st.markdown(
       padding-left: 0.7rem !important;
       padding-right: 0.7rem !important;
       padding-top: 0.2rem !important;
-      padding-bottom: 96px !important;
+      padding-bottom: 100px !important;
     }
     .vm-header {
       margin-left: -0.7rem;
@@ -4872,7 +4926,7 @@ def humanize_checkup_status(status: str | None, lang: str) -> str:
 
 
 def humanize_checkup_label(text: str | None) -> str:
-    """UI helper — delegates to checkup_scan.normalize_label (cache v5 labels)."""
+    """UI helper — delegates to checkup_scan.normalize_label (cache v6 labels)."""
     try:
         from checkup_scan import normalize_label as _normalize_label
     except Exception:  # noqa: BLE001
@@ -5251,7 +5305,10 @@ def apply_lang_from_query_params() -> None:
 
 def current_lang() -> str:
     lang = st.session_state.get("lang") or DEFAULT_LANG
-    return lang if lang in SUPPORTED_LANGS else DEFAULT_LANG
+    if lang not in SUPPORTED_LANGS:
+        lang = DEFAULT_LANG
+        st.session_state.lang = lang
+    return lang
 
 
 def set_lang(lang: str) -> None:
@@ -5260,12 +5317,17 @@ def set_lang(lang: str) -> None:
     if lang == st.session_state.get("lang"):
         return
     st.session_state.lang = lang
+    st.session_state.lang_seg = lang
+    # Persist in the URL so refresh / share keeps the selected UI language.
+    try:
+        st.query_params["lang"] = lang
+    except Exception:  # noqa: BLE001
+        pass
+    st.session_state._lang_query_applied = lang
     # Keep destination in sync with language unless the shopper overrode it.
     if not st.session_state.get("customs_destination_manual"):
         st.session_state.customs_destination = default_destination_for_lang(lang)
     # Re-run typewriter in the new language.
-    # Do not write lang_seg here — the segmented_control widget owns that key
-    # after it is instantiated; it already holds the selected value.
     typed = set(st.session_state.get("typed_keys") or [])
     st.session_state.typed_keys = {k for k in typed if not str(k).startswith("step")}
 
@@ -8520,6 +8582,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         normalize_label,
     )
 
+    # Always resolve live UI language so dock EN/ZH/KO switches re-render this panel.
     lang = current_lang()
     unlocked = checkup_is_unlocked()
 
@@ -8651,6 +8714,9 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
             st.session_state.pop(pick_key, None)
         return
 
+    # Re-read language at report render time (dock Language sheet may have changed it).
+    lang = current_lang()
+
     st.markdown(
         '<div class="checkup-results-wrap">',
         unsafe_allow_html=True,
@@ -8672,6 +8738,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
 
     def _clean_nutrient_title(raw: str) -> str:
         label = normalize_label(raw or "")
+        label = re.sub(r"[\uFFFD\u2297\u00D7\u25A1⊗]+", "", label)
         label = re.sub(r"(?i)^(low|high)\s+", "", label)
         label = re.sub(r"\s*\([^)]*\)\s*$", "", label).strip()
         # Drop leftover OCR glue words.
@@ -8725,27 +8792,24 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         for card_html in focus_cards:
             st.markdown(card_html, unsafe_allow_html=True)
 
-    # ---- Section 2: DETAILED ACTION GUIDE (single shared card; no per-finding dup) ----
+    # ---- Section 2: DETAILED ACTION GUIDE (one white card per item) ----
     guide_items = (
         ("checkup_guide_timing_title", "checkup_guide_timing_body"),
         ("checkup_guide_select_title", "checkup_guide_select_body"),
         ("checkup_guide_gp_title", "checkup_guide_gp_body"),
     )
-    guide_blocks = "".join(
-        '<div class="detail-block">'
-        f'<p class="detail-title">{esc(t(title_key, lang))}</p>'
-        f'<p class="detail-body">{esc(t(body_key, lang))}</p>'
-        "</div>"
-        for title_key, body_key in guide_items
-    )
     st.markdown(
         f'<p class="checkup-section-label">{esc(t("checkup_section_lifestyle", lang))}</p>',
         unsafe_allow_html=True,
     )
-    st.markdown(
-        f'<div class="checkup-guide">{guide_blocks}</div>',
-        unsafe_allow_html=True,
-    )
+    for title_key, body_key in guide_items:
+        st.markdown(
+            '<div class="checkup-finding checkup-guide-card">'
+            f'<div class="mk">{esc(t(title_key, lang))}</div>'
+            f'<p class="detail-body">{esc(t(body_key, lang))}</p>'
+            "</div>",
+            unsafe_allow_html=True,
+        )
 
     # ---- Section 3: CUSTOM STACK & BEST PRICE (full copy; no ellipsis) ----
     raw_options = list(result.suggested_nutrients) or [
@@ -8787,11 +8851,6 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                 body_max_chars=0,
                 extra_html=value_html,
             ),
-            unsafe_allow_html=True,
-        )
-        st.markdown(
-            '<div class="checkup-pick-mark" aria-hidden="true" '
-            'style="height:0;margin:0;padding:0;overflow:hidden;"></div>',
             unsafe_allow_html=True,
         )
         default_sel = [n for n in mapped_prev if n in options] or list(options)

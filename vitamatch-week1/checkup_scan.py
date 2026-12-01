@@ -75,7 +75,7 @@ _CHECKUP_STATUS_RANK = {
 }
 
 # Session cache prefix — bumps invalidate broken OCR/log-style labels.
-CHECKUP_CACHE_PREFIX = "checkup_v5:"
+CHECKUP_CACHE_PREFIX = "checkup_v6:"
 
 # Banned diagnostic phrasing (prompt + soft filter on model output).
 _DIAGNOSTIC_BAN = re.compile(
@@ -812,12 +812,28 @@ def build_finding_detail_sections(
 
     lang_key = "zh" if lang == LANG_ZH else ("ko" if lang == LANG_KO else "en")
     meaning = focus.get(family, focus["general"]).get(lang_key) or focus["general"]["en"]
-    if blurb and blurb.lower() not in meaning.lower():
-        # Prefer a clean model blurb when it adds reference-range context.
-        if re.search(r"\d", blurb) or any(
-            w in blurb.lower() for w in ("range", "mg/dl", "iu", "µg", "参考", "참고")
-        ):
-            meaning = blurb if len(blurb) >= 24 else f"{blurb} {meaning}".strip()
+
+    def _blurb_matches_lang(text: str, key: str) -> bool:
+        """Reject cross-language model blurbs so EN OCR never overrides KO/ZH UI."""
+        if not text:
+            return False
+        has_hangul = bool(re.search(r"[\uac00-\ud7a3]", text))
+        has_han = bool(re.search(r"[\u4e00-\u9fff]", text))
+        if key == "ko":
+            return has_hangul
+        if key == "zh":
+            return has_han and not has_hangul
+        # EN: allow latin/digits; block if mostly CJK/Hangul.
+        return not has_hangul and not has_han
+
+    # Polished chromium copy is authoritative — never replace with Vision blurbs.
+    if family != "chromium" and blurb and _blurb_matches_lang(blurb, lang_key):
+        if blurb.lower() not in meaning.lower():
+            if re.search(r"\d", blurb) or any(
+                w in blurb.lower()
+                for w in ("range", "mg/dl", "iu", "µg", "参考", "참고")
+            ):
+                meaning = blurb if len(blurb) >= 24 else f"{blurb} {meaning}".strip()
 
     return [
         (h[0], meaning),
