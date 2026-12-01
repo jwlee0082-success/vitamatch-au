@@ -25,6 +25,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${display.variable} ${body.variable} h-full antialiased`}
     >
+      <head>
+        <meta
+          name="impact-site-verification"
+          {...{ value: "3997665e-44c6-4071-9961-e0a684f74a3c" }}
+        />
+      </head>
       <body className="min-h-full flex flex-col font-[family-name:var(--font-body)]">
         {children}
       </body>
