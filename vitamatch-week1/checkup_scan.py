@@ -75,7 +75,7 @@ _CHECKUP_STATUS_RANK = {
 }
 
 # Session cache prefix — bumps invalidate broken OCR/log-style labels.
-CHECKUP_CACHE_PREFIX = "checkup_v4:"
+CHECKUP_CACHE_PREFIX = "checkup_v5:"
 
 # Banned diagnostic phrasing (prompt + soft filter on model output).
 _DIAGNOSTIC_BAN = re.compile(
@@ -682,22 +682,22 @@ def build_finding_detail_sections(
     if lang == LANG_ZH:
         h = (
             "核心关注与参考",
-            "服用与生活节奏",
-            "营养成分与产品选择",
-            "医生/药师核对要点",
+            "服用时机与习惯",
+            "科学选品建议",
+            "医生/药师确认",
         )
     elif lang == LANG_KO:
         h = (
             "핵심 체크 요약",
-            "복용·생활 타이밍",
-            "영양 성분·제품 선택",
-            "GP / 약사 확인 사항",
+            "복용 타이밍 & 생활 루틴",
+            "중복 없는 제품 선택",
+            "의료진·약사 확인",
         )
     else:
         h = (
-            "Key Focus & Reference",
+            "KEY FOCUS & REFERENCE",
             "Timing & Daily Habits",
-            "Nutrient & Product Selection",
+            "Smart Product Selection",
             "GP / Pharmacist Checkpoints",
         )
 
@@ -713,7 +713,7 @@ def build_finding_detail_sections(
     select = {
         "en": (
             "Match target nutrients and co-factors. Compare active strength per serve, "
-            "form, and AU/KR/CN purchase or customs rules."
+            "ingredient form, and AU/KR/CN purchase or customs rules."
         ),
         "zh": "围绕目标营养素与协同成分对比，重点看单份有效含量、剂型，以及澳洲/韩国/中国购买与携带规则。",
         "ko": "핵심 영양소와 연관 성분을 기준으로 1회 섭취량당 함량, 형태, 호주·한국·중국 구매/반입 조건을 비교하세요.",
@@ -721,10 +721,10 @@ def build_finding_detail_sections(
     gp = {
         "en": (
             "Ask your GP or pharmacist about possible interactions with current "
-            "prescriptions before starting a supplement."
+            "prescriptions or flagged markers before starting."
         ),
-        "zh": "开始补充前，请向医生或药师确认是否与现有处方药存在相互作用。",
-        "ko": "처방약 복용 중이라면 섭취 전 의사나 약사에게 상호작용 여부를 꼭 확인하세요.",
+        "zh": "开始补充前，或存在指标提示/用药情况时，请向医生或药师确认相互作用。",
+        "ko": "처방약 복용 중이거나 주의 지표가 있다면 섭취 전 의사나 약사에게 상호작용 여부를 꼭 확인하세요.",
     }
 
     # Family-specific focus copy — natural, non-diagnostic.
@@ -732,7 +732,7 @@ def build_finding_detail_sections(
         "chromium": {
             "en": (
                 "Fasting glucose reference range is 70–99 mg/dL. A note related to chromium "
-                "appeared on your scan—use this as general nutrition context alongside your "
+                "appeared on your scan—review this as general nutrition context with your "
                 "GP or pharmacist."
             ),
             "zh": (
@@ -1596,7 +1596,10 @@ def analyze_checkup_upload(
 
 
 def merge_red_flags(result: CheckupResult, *, rx_checked: bool) -> list[str]:
-    flags = list(result.red_flags)
-    if rx_checked and "rx" not in flags:
-        flags.append("rx")
-    return flags
+    """One banner per flag kind — liver / kidney / rx — no duplicates."""
+    ordered: list[str] = []
+    for flag in list(result.red_flags) + (["rx"] if rx_checked else []):
+        key = str(flag or "").strip().lower()
+        if key in {"liver", "kidney", "rx"} and key not in ordered:
+            ordered.append(key)
+    return ordered
