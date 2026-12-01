@@ -74,8 +74,8 @@ _CHECKUP_STATUS_RANK = {
     "no_vision_key": 10,
 }
 
-# Session cache prefix — bumps invalidate broken v1/v2 labels like "IronBelow range".
-CHECKUP_CACHE_PREFIX = "checkup_v3:"
+# Session cache prefix — bumps invalidate broken OCR/log-style labels.
+CHECKUP_CACHE_PREFIX = "checkup_v4:"
 
 # Banned diagnostic phrasing (prompt + soft filter on model output).
 _DIAGNOSTIC_BAN = re.compile(
@@ -518,6 +518,12 @@ def normalize_label(text: str | None) -> str:
             "zinc": "Zinc",
             "folate": "Folate",
             "folicacid": "Folate",
+            "chromium": "Chromium",
+            "cr": "Chromium",
+            "glucose": "Blood Sugar",
+            "fastingglucose": "Blood Sugar",
+            "bloodsugar": "Blood Sugar",
+            "bloodglucose": "Blood Sugar",
         }
         key = re.sub(r"[^a-z0-9]+", "", raw.lower())
         if key in aliases:
@@ -571,239 +577,253 @@ def _nutrient_family(label: str) -> str:
         return "zinc"
     if "folate" in key or "folic" in key:
         return "folate"
+    if "chromium" in key or key == "cr":
+        return "chromium"
+    if any(k in key for k in ("glucose", "bloodsugar", "metabolic")):
+        return "chromium"
     return "general"
+
+
+def _bare_nutrient_name(label: str) -> str:
+    """Strip Low/High/(Noted) wrappers for readable card titles."""
+    text = normalize_label(label) or (label or "").strip()
+    text = re.sub(r"(?i)^(low|high)\s+", "", text)
+    text = re.sub(r"\s*\([^)]*\)\s*$", "", text).strip()
+    return text or "Nutrient"
+
+
+def _scrub_model_blurb(text: str) -> str:
+    """Drop OCR/log phrasing so UI never shows Detected cue / redacted panel."""
+    raw = (text or "").strip()
+    if not raw:
+        return ""
+    banned = (
+        r"detected\s*cue",
+        r"redacted\s*panel",
+        r"printed\s*reference\s*notes",
+        r"marked\s+(low|high|borderline|noted)\b",
+        r"\bOCR\b",
+        r"log\s*string",
+    )
+    low = raw.lower()
+    if any(re.search(p, low) for p in banned):
+        return ""
+    raw = re.sub(r"[\uFFFD⊗\u2297\u00D7]+", "", raw).strip()
+    return raw
+
+
+def finding_focus_label(finding: CheckupFinding, lang: str = LANG_EN) -> str:
+    """Short topic label under the nutrient title (EN/ZH/KO)."""
+    family = _nutrient_family(finding.nutrient or finding.marker or "")
+    labels = {
+        "iron": {
+            "en": "Iron & Energy Cue",
+            "zh": "铁与精力参考提示",
+            "ko": "철분·에너지 참고 신호",
+        },
+        "vitamin_d": {
+            "en": "Vitamin D & Bone Cue",
+            "zh": "维生素 D 与骨骼参考提示",
+            "ko": "비타민 D·뼈 건강 참고 신호",
+        },
+        "b12": {
+            "en": "Vitamin B12 Cue",
+            "zh": "维生素 B12 参考提示",
+            "ko": "비타민 B12 참고 신호",
+        },
+        "omega3": {
+            "en": "Omega-3 & Heart Cue",
+            "zh": "Omega-3 与心血管参考提示",
+            "ko": "오메가3·심혈관 참고 신호",
+        },
+        "magnesium": {
+            "en": "Magnesium & Recovery Cue",
+            "zh": "镁与恢复参考提示",
+            "ko": "마그네슘·회복 참고 신호",
+        },
+        "zinc": {
+            "en": "Zinc & Immune Cue",
+            "zh": "锌与免疫参考提示",
+            "ko": "아연·면역 참고 신호",
+        },
+        "folate": {
+            "en": "Folate Cue",
+            "zh": "叶酸参考提示",
+            "ko": "엽산 참고 신호",
+        },
+        "chromium": {
+            "en": "Blood Sugar & Metabolic Cue",
+            "zh": "血糖与代谢参考提示",
+            "ko": "혈당·대사 참고 신호",
+        },
+        "general": {
+            "en": "Nutrition Reference Cue",
+            "zh": "营养参考提示",
+            "ko": "영양 참고 신호",
+        },
+    }
+    lang_key = "zh" if lang == LANG_ZH else ("ko" if lang == LANG_KO else "en")
+    return labels.get(family, labels["general"]).get(lang_key) or labels["general"]["en"]
 
 
 def build_finding_detail_sections(
     finding: CheckupFinding,
     lang: str = LANG_EN,
 ) -> list[tuple[str, str]]:
-    """Four non-diagnostic detail blocks for one checkup finding card."""
-    status = (finding.status or "noted").lower().strip()
-    if status not in {"low", "high", "borderline", "noted"}:
-        status = "noted"
-    nutrient = normalize_label(finding.nutrient) or normalize_label(finding.marker) or "Nutrient"
-    family = _nutrient_family(finding.nutrient or finding.marker or nutrient)
-    blurb = (finding.blurb(lang) or "").strip()
+    """Four polished non-diagnostic blocks for one checkup finding card.
 
-    # Headings — paid-report style 4-section structure (never glue into body copy).
+    Structure: key focus → timing/habits → product selection → GP/pharmacist.
+    Never emits OCR/log phrasing like "Detected cue" or "redacted panel".
+    """
+    nutrient = _bare_nutrient_name(finding.nutrient or finding.marker or "Nutrient")
+    family = _nutrient_family(finding.nutrient or finding.marker or nutrient)
+    blurb = _scrub_model_blurb(finding.blurb(lang) or "")
+
     if lang == LANG_ZH:
         h = (
-            "Panel & Cue Overview · 指标与参考信号总览",
-            "Nutrition & Timing Checklist · 饮食与服用时机清单",
-            "Nutrient & Product Selection Guide · 营养成分与选品指南",
-            "GP / Pharmacist Checkpoints · 医生/药师核对要点",
+            "核心关注与参考",
+            "服用与生活节奏",
+            "营养成分与产品选择",
+            "医生/药师核对要点",
         )
     elif lang == LANG_KO:
         h = (
-            "Panel & Cue Overview · 지표·참고 신호 요약",
-            "Nutrition & Timing Checklist · 식단·섭취 타이밍 체크리스트",
-            "Nutrient & Product Selection Guide · 영양 성분·제품 선택 가이드",
-            "GP / Pharmacist Checkpoints · GP·약사 확인 포인트",
+            "핵심 체크 요약",
+            "복용·생활 타이밍",
+            "영양 성분·제품 선택",
+            "GP / 약사 확인 사항",
         )
     else:
         h = (
-            "Panel & Cue Overview",
-            "Nutrition & Timing Checklist",
-            "Nutrient & Product Selection Guide",
+            "Key Focus & Reference",
+            "Timing & Daily Habits",
+            "Nutrient & Product Selection",
             "GP / Pharmacist Checkpoints",
         )
 
-    # Family-specific copy (EN base; ZH/KO variants below).
-    catalog: dict[str, dict[str, tuple[str, str, str, str]]] = {
-        "iron": {
+    # Shared timing / GP copy (guide C/B).
+    timing = {
+        "en": (
+            "Pair nutrient choices with steady meals, sleep, and daily activity. "
+            "Follow label serving gaps when stacking supplements."
+        ),
+        "zh": "结合规律三餐、睡眠与日常活动调整，多款补充剂搭配时注意标签说明与服用间隔。",
+        "ko": "식사·수면·활동 패턴과 함께 점검하고, 여러 제품을 함께 섭취할 때는 라벨 기준 복용 간격을 지키세요.",
+    }
+    select = {
+        "en": (
+            "Match target nutrients and co-factors. Compare active strength per serve, "
+            "form, and AU/KR/CN purchase or customs rules."
+        ),
+        "zh": "围绕目标营养素与协同成分对比，重点看单份有效含量、剂型，以及澳洲/韩国/中国购买与携带规则。",
+        "ko": "핵심 영양소와 연관 성분을 기준으로 1회 섭취량당 함량, 형태, 호주·한국·중국 구매/반입 조건을 비교하세요.",
+    }
+    gp = {
+        "en": (
+            "Ask your GP or pharmacist about possible interactions with current "
+            "prescriptions before starting a supplement."
+        ),
+        "zh": "开始补充前，请向医生或药师确认是否与现有处方药存在相互作用。",
+        "ko": "처방약 복용 중이라면 섭취 전 의사나 약사에게 상호작용 여부를 꼭 확인하세요.",
+    }
+
+    # Family-specific focus copy — natural, non-diagnostic.
+    focus: dict[str, dict[str, str]] = {
+        "chromium": {
             "en": (
-                f"Detected cue: {nutrient} marked {status} versus the printed reference interval. "
-                "This is a non-diagnostic nutrition-shopping signal for comparing products — not a medical diagnosis.",
-                "Food pairing: iron-rich meals (lean red meat, legumes, fortified cereals) with vitamin C. "
-                "Timing: leave a gap between tea/coffee and iron-containing meals or supplements.",
-                "Match Iron; vitamin C can support absorption. Check elemental form and amount on the label, "
-                "and confirm KR/CN/AU customs packing before travel.",
-                "Ask a GP/pharmacist: thyroid or antibiotic timing with iron? Any interaction with current prescriptions? "
-                "Confirm before starting or changing any iron supplement.",
+                "Fasting glucose reference range is 70–99 mg/dL. A note related to chromium "
+                "appeared on your scan—use this as general nutrition context alongside your "
+                "GP or pharmacist."
             ),
             "zh": (
-                f"参考信号：{nutrient} 相对打印参考区间呈「{status}」。仅供营养选购对照，不是诊断。",
-                "饮食：高铁食物（瘦红肉、豆类、强化谷物）搭配维C；喝茶/咖啡与补铁餐错开间隔。",
-                "选品：铁 + 维C 吸收辅助。核对元素形态与含量，并确认 KR/CN/AU 通关打包。",
-                "医生/药师核对：甲状腺药或抗生素与铁剂的服用时间？是否与现有处方冲突？开始或调整前务必确认。",
+                "空腹血糖参考范围为 70–99 mg/dL。您的扫描结果中出现了与铬相关的提示，"
+                "可作为日常营养参考，具体请结合医生或药师建议。"
             ),
             "ko": (
-                f"참고 신호: {nutrient}가 인쇄 참고 구간 대비 '{status}'. 영양 쇼핑 비교용이며 진단이 아닙니다.",
-                "식단: 철이 든 식사(살코기·콩류·강화 시리얼) + 비타민 C. 타이밍: 차·커피와 철분 식사/영양제 간격을 두세요.",
-                "매칭: 철분(+흡수 보조 비타민 C). 원소 제형·함량을 확인하고 KR/CN/AU 통관 포장을 점검하세요.",
-                "GP·약사 확인: 갑상선약·항생제와 철분 복용 간격? 현재 처방과 상호작용? 시작·변경 전 반드시 상담하세요.",
+                "공복혈당 참고 범위는 70–99 mg/dL입니다. 스캔 결과에서 크롬(Chromium) 관련 "
+                "메모가 확인되었으며, 진료·복약 상담 시 참고용 영양 정보로 활용하세요."
             ),
+        },
+        "iron": {
+            "en": (
+                f"{nutrient} often appears beside a printed reference interval. Use this as "
+                "general shopping context for iron (and vitamin C pairing)—not a diagnosis."
+            ),
+            "zh": f"{nutrient} 常与打印参考区间一并出现。可作为铁（及维C搭配）选购参考，不是诊断。",
+            "ko": f"{nutrient}는 인쇄 참고 구간과 함께 보는 경우가 많습니다. 철분(및 비타민 C 조합) 쇼핑 참고용이며 진단이 아닙니다.",
         },
         "vitamin_d": {
             "en": (
-                f"Detected cue: {nutrient} marked {status} beside the lab reference range. "
-                "Treat as a shopping signal for D3 comparison — not a medical conclusion.",
-                "Lifestyle: short safe sunlight habits; foods like oily fish, eggs, fortified milk. "
-                "Timing: take D with a meal containing some fat when comparing products.",
-                "Match Vitamin D (often D3). Compare IU or µg on the label and confirm destination customs limits (KR/CN/AU).",
-                "Ask a GP/pharmacist: high-dose D with current medicines? Bone/kidney history to review before use?",
+                f"{nutrient} is commonly compared with a lab reference range. Treat this as a "
+                "shopping signal for D3 strength (IU/µg)—not a medical conclusion."
             ),
-            "zh": (
-                f"参考信号：{nutrient} 相对实验室参考范围为「{status}」。仅供 D3 选购对照，非医疗结论。",
-                "生活：安全日照；深海鱼、蛋、强化乳。时机：与含脂肪餐同服便于比较吸收习惯。",
-                "选品：维生素 D（多为 D3）。比较 IU/µg，并确认 KR/CN/AU 通关限量。",
-                "医生/药师核对：高剂量维D 与现有药物？使用前是否需回顾骨骼/肾脏相关病史？",
-            ),
-            "ko": (
-                f"참고 신호: {nutrient}가 검사실 참고 범위 대비 '{status}'. D3 쇼핑 신호이며 의학적 결론이 아닙니다.",
-                "생활: 안전한 햇빛 습관; 등푸른 생선·달걀·강화 우유. 타이밍: 지방이 있는 식사와 함께 비교하세요.",
-                "매칭: 비타민 D(대개 D3). 라벨 IU/µg 비교 및 KR/CN/AU 통관 한도를 확인하세요.",
-                "GP·약사 확인: 고용량 D와 현재 약? 사용 전 뼈·신장 관련 이력을 검토할지?",
-            ),
+            "zh": f"{nutrient} 通常对照实验室参考范围阅读。可作为 D3 含量（IU/µg）选购信号，非医疗结论。",
+            "ko": f"{nutrient}는 검사실 참고 범위와 함께 보는 경우가 많습니다. D3 함량(IU/µg) 비교용이며 의학적 결론이 아닙니다.",
         },
         "b12": {
             "en": (
-                f"Detected cue: {nutrient} marked {status} next to the printed reference interval. "
-                "Use for nutrient comparison only — not a diagnosis.",
-                "Diet: if animal foods are limited, check fortified foods. "
-                "Timing: note daily vs weekly B12 product patterns when comparing labels.",
-                "Match Vitamin B12 (cyanocobalamin or methylcobalamin). Compare µg strength and KR/CN/AU customs rules.",
-                "Ask a GP/pharmacist: prescriptions or absorption conditions that change B12 needs? Confirm before use.",
+                f"{nutrient} appears on many panels next to a reference interval. Use it to "
+                "compare B12 forms and µg strength only."
             ),
-            "zh": (
-                f"参考信号：{nutrient} 相对参考区间为「{status}」。仅用于营养对比，不是诊断。",
-                "饮食：动物性食物较少时关注强化食品。时机：比较日服/周服等标签用法。",
-                "选品：维生素 B12（氰钴胺/甲钴胺）。比较 µg 与 KR/CN/AU 通关规则。",
-                "医生/药师核对：处方药或吸收情况是否改变 B12 需求？使用前确认。",
-            ),
-            "ko": (
-                f"참고 신호: {nutrient}가 인쇄 참고 구간 대비 '{status}'. 영양 비교용이며 진단이 아닙니다.",
-                "식단: 동물성 식품이 적다면 강화식품을 확인. 타이밍: 일일/주간 복용 표기를 비교하세요.",
-                "매칭: 비타민 B12(시아노/메틸코발라민). µg 함량과 KR/CN/AU 통관 규칙을 확인하세요.",
-                "GP·약사 확인: 처방약·흡수 상태가 B12 필요량에 영향하는지? 사용 전 상담하세요.",
-            ),
+            "zh": f"{nutrient} 常与参考区间一并出现。仅用于比较 B12 剂型与 µg 含量。",
+            "ko": f"{nutrient}는 참고 구간과 함께 표시되는 경우가 많습니다. B12 제형·µg 비교용입니다.",
         },
         "omega3": {
             "en": (
-                f"Detected cue: {nutrient} / lipid-related {status} signal beside printed reference notes. "
-                "For product comparison only — not a treatment claim.",
-                "Diet: oily fish about twice weekly is a common checkpoint. "
-                "Timing: take with food; note fridge storage habits for fish-oil freshness.",
-                "Match Omega-3 (EPA/DHA). Compare mg EPA+DHA, freshness dating, and KR/CN/AU bottle limits.",
-                "Ask a GP/pharmacist: bleeding risk or blood-thinning medicines with Omega-3? Confirm before use.",
+                f"{nutrient} cues support product comparison of EPA/DHA mg and freshness—not "
+                "treatment claims."
             ),
-            "zh": (
-                f"参考信号：{nutrient}/血脂相关「{status}」线索。仅供产品对比，不作疗效承诺。",
-                "饮食：每周约两次深海鱼。时机：随餐；注意鱼油冷藏与新鲜度习惯。",
-                "选品：Omega-3（EPA/DHA）。比较 EPA+DHA 毫克、新鲜度日期与 KR/CN/AU 瓶数限制。",
-                "医生/药师核对：出血风险或抗凝药与 Omega-3？使用前确认。",
-            ),
-            "ko": (
-                f"참고 신호: {nutrient}/지질 관련 '{status}' 단서. 제품 비교용이며 치료 주장이 아닙니다.",
-                "식단: 주 2회 정도 등푸른 생선. 타이밍: 식사와 함께; 피시오일 냉장·신선도 습관을 체크하세요.",
-                "매칭: 오메가3(EPA/DHA). EPA+DHA mg·신선도·KR/CN/AU 병수 한도를 확인하세요.",
-                "GP·약사 확인: 출혈 위험·항응고제와 오메가3? 사용 전 확인하세요.",
-            ),
+            "zh": f"{nutrient} 提示可用于比较 EPA/DHA 毫克与新鲜度，不作疗效承诺。",
+            "ko": f"{nutrient} 단서는 EPA/DHA mg·신선도 비교용이며 치료 주장이 아닙니다.",
         },
         "magnesium": {
             "en": (
-                f"Detected cue: {nutrient} marked {status} beside panel reference text. "
-                "Non-diagnostic guidance for comparing magnesium forms.",
-                "Diet: nuts, seeds, leafy greens. Timing: evening use is common when comparing products; "
-                "note stool changes as a lifestyle checkpoint.",
-                "Match Magnesium (citrate, glycinate, oxide differ). Compare elemental mg and KR/CN/AU customs packing.",
-                "Ask a GP/pharmacist: loose stools or medicine interactions with magnesium? Confirm before use.",
+                f"{nutrient} notes help compare magnesium forms and elemental mg as general "
+                "nutrition information."
             ),
-            "zh": (
-                f"参考信号：{nutrient} 相对报告参考为「{status}」。比较镁剂形态的非诊断参考。",
-                "饮食：坚果、种子、绿叶菜。时机：晚间服用较常见；留意大便变化作为生活检查点。",
-                "选品：镁（柠檬酸/甘氨酸/氧化物等）。比较元素镁毫克与 KR/CN/AU 通关打包。",
-                "医生/药师核对：腹泻或药物与镁的相互影响？使用前确认。",
-            ),
-            "ko": (
-                f"참고 신호: {nutrient}가 결과지 참고 대비 '{status}'. 마그네슘 제형 비교용 비진단 안내입니다.",
-                "식단: 견과·씨앗·녹엽. 타이밍: 저녁 복용이 흔함; 배변 변화를 생활 체크포인트로 보세요.",
-                "매칭: 마그네슘(시트레이트/글리시네이트/옥사이드 등). 원소 mg과 KR/CN/AU 통관 포장을 확인하세요.",
-                "GP·약사 확인: 설사나 약과의 상호작용? 사용 전 상담하세요.",
-            ),
+            "zh": f"{nutrient} 提示可用于比较镁剂形态与元素镁毫克，属一般营养信息。",
+            "ko": f"{nutrient} 메모는 마그네슘 제형·원소 mg 비교용 일반 영양 정보입니다.",
         },
         "zinc": {
             "en": (
-                f"Detected cue: {nutrient} marked {status} versus reference intervals. "
-                "Use only for nutrient matching — not a diagnosis.",
-                "Diet: meat, shellfish, seeds. Timing: avoid taking with high-phytate meals when comparing absorption habits.",
-                "Match Zinc. Compare elemental mg, avoid megadoses, and check KR/CN/AU destination customs.",
-                "Ask a GP/pharmacist: long-term high zinc and copper balance? Confirm before extended use.",
+                f"{nutrient} markers support zinc product matching by elemental mg—avoid "
+                "megadoses without advice."
             ),
-            "zh": (
-                f"参考信号：{nutrient} 相对参考区间为「{status}」。仅用于营养匹配，不是诊断。",
-                "饮食：肉类、贝类、种子。时机：比较吸收时避免与高植酸餐同服。",
-                "选品：锌。比较元素锌毫克，避免超大剂量，并核对 KR/CN/AU 通关。",
-                "医生/药师核对：长期高锌与铜平衡？延长使用前确认。",
-            ),
-            "ko": (
-                f"참고 신호: {nutrient}가 참고 구간 대비 '{status}'. 영양 매칭용이며 진단이 아닙니다.",
-                "식단: 고기·조개류·씨앗. 타이밍: 흡수 비교 시 피틴산이 많은 식사와 동시 복용을 피하세요.",
-                "매칭: 아연. 원소 mg 비교, 과대 용량 금지, KR/CN/AU 통관 확인.",
-                "GP·약사 확인: 장기 고아연과 구리 균형? 장기간 사용 전 상담하세요.",
-            ),
+            "zh": f"{nutrient} 可用于按元素锌毫克匹配产品，避免在无建议时超大剂量。",
+            "ko": f"{nutrient}는 원소 mg 기준 아연 제품 비교용입니다. 상담 없이 과대 용량은 피하세요.",
         },
         "folate": {
             "en": (
-                f"Detected cue: {nutrient} marked {status} with printed reference ranges. "
-                "Supports shopping comparison only — not a diagnosis.",
-                "Diet: leafy greens and legumes. Timing: note daily folic acid patterns when comparing labels.",
-                "Match Folate / folic acid; B12 is often compared together. Check µg and KR/CN/AU customs labels.",
-                "Ask a GP/pharmacist: medicines that need folate dosing care? Confirm before use.",
+                f"{nutrient} is often listed with reference ranges. Compare folate/folic acid "
+                "µg (and B12) as shopping context only."
             ),
-            "zh": (
-                f"参考信号：{nutrient} 相对打印参考范围为「{status}」。仅支持选购对比，不是诊断。",
-                "饮食：绿叶菜、豆类。时机：比较标签上的日服叶酸用法。",
-                "选品：叶酸；常与 B12 一并比较。核对 µg 与 KR/CN/AU 通关标签。",
-                "医生/药师核对：哪些药物需特别注意叶酸剂量？使用前确认。",
-            ),
-            "ko": (
-                f"참고 신호: {nutrient}가 인쇄 참고 범위 대비 '{status}'. 쇼핑 비교용이며 진단이 아닙니다.",
-                "식단: 녹엽·콩류. 타이밍: 라벨의 일일 엽산 복용 표기를 비교하세요.",
-                "매칭: 엽산; B12와 함께 비교하는 경우가 많습니다. µg와 KR/CN/AU 통관 표기를 확인하세요.",
-                "GP·약사 확인: 엽산 용량에 주의가 필요한 약? 사용 전 확인하세요.",
-            ),
+            "zh": f"{nutrient} 常与参考范围一并列出。比较叶酸 µg（及 B12）仅作选购参考。",
+            "ko": f"{nutrient}는 참고 범위와 함께 표시되는 경우가 많습니다. 엽산 µg(및 B12) 쇼핑 참고용입니다.",
         },
         "general": {
             "en": (
-                f"Detected cue: {nutrient} marked {status} beside printed reference notes on this redacted panel. "
-                "General nutrition information only — not a diagnosis.",
-                "Lifestyle checkpoints: everyday meals, sleep, and activity while comparing related nutrients. "
-                "Timing: follow label serving gaps when stacking products.",
-                f"Match {nutrient} and related co-nutrients. Compare label strength, form, and KR/CN/AU customs packing.",
-                "Ask a GP/pharmacist: any prescription interactions with this nutrient? Confirm before starting a supplement.",
+                f"A note related to {nutrient} appeared beside printed reference cues. "
+                "Use this as general nutrition context with your GP or pharmacist—not a diagnosis."
             ),
-            "zh": (
-                f"参考信号：{nutrient} 在已打码报告上相对参考说明为「{status}」。一般营养信息，不是诊断。",
-                "生活检查点：日常饮食、睡眠与活动。时机：叠加产品时按标签留出服用间隔。",
-                f"选品：{nutrient} 及相关协同营养素。比较含量、剂型与 KR/CN/AU 通关打包。",
-                "医生/药师核对：该营养素与处方药是否相互作用？开始补充前确认。",
-            ),
-            "ko": (
-                f"참고 신호: {nutrient}가 가린 결과지 참고 설명 대비 '{status}'. 일반 영양 정보이며 진단이 아닙니다.",
-                "생활 체크포인트: 일상 식사·수면·활동. 타이밍: 제품을 함께 볼 때 라벨 복용 간격을 지키세요.",
-                f"매칭: {nutrient} 및 관련 보조 영양소. 함량·제형·KR/CN/AU 통관 포장을 비교하세요.",
-                "GP·약사 확인: 이 영양소와 처방약 상호작용? 영양제 시작 전 상담하세요.",
-            ),
+            "zh": f"扫描中出现了与{nutrient}相关的参考提示。可作为日常营养参考，请结合医生或药师建议，不是诊断。",
+            "ko": f"스캔에서 {nutrient} 관련 참고 메모가 확인되었습니다. 진료·복약 상담과 함께 쓰는 일반 영양 정보이며 진단이 아닙니다.",
         },
     }
+
     lang_key = "zh" if lang == LANG_ZH else ("ko" if lang == LANG_KO else "en")
-    bodies = catalog.get(family, catalog["general"]).get(lang_key) or catalog["general"]["en"]
-    # Optionally prepend model blurb into section 1 when it adds real context.
-    meaning = bodies[0]
-    if (
-        blurb
-        and len(blurb) >= 12
-        and blurb.lower() not in meaning.lower()
-        and not re.search(r"[\uFFFD⊗\u2297\u00D7]", blurb)
-    ):
-        meaning = f"{blurb.strip()} {meaning}".strip()
+    meaning = focus.get(family, focus["general"]).get(lang_key) or focus["general"]["en"]
+    if blurb and blurb.lower() not in meaning.lower():
+        # Prefer a clean model blurb when it adds reference-range context.
+        if re.search(r"\d", blurb) or any(
+            w in blurb.lower() for w in ("range", "mg/dl", "iu", "µg", "参考", "참고")
+        ):
+            meaning = blurb if len(blurb) >= 24 else f"{blurb} {meaning}".strip()
+
     return [
         (h[0], meaning),
-        (h[1], bodies[1]),
-        (h[2], bodies[2]),
-        (h[3], bodies[3]),
+        (h[1], timing[lang_key]),
+        (h[2], select[lang_key]),
+        (h[3], gp[lang_key]),
     ]
 
 

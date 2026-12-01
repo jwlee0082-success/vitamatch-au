@@ -4064,9 +4064,52 @@ st.markdown(
   .finding-overview .fo-name {
     margin: 0;
     color: #0f172a;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 750;
     line-height: 1.35;
+  }
+  .finding-overview .fo-focus,
+  .checkup-finding .finding-focus {
+    display: block !important;
+    margin: 0 0 2px !important;
+    color: #0F766E !important;
+    font-size: 0.78rem !important;
+    font-weight: 650 !important;
+    line-height: 1.4 !important;
+    max-width: 100% !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+    white-space: normal !important;
+  }
+  .checkup-finding .finding-focus {
+    margin: 0 0 8px !important;
+  }
+  .checkup-value-list {
+    list-style: none;
+    margin: 12px 0 0 !important;
+    padding: 0 !important;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .checkup-value-list li {
+    margin: 0 !important;
+    padding: 10px 12px !important;
+    border-radius: 12px;
+    background: #F0FDFA;
+    border: 1px solid #CCFBF1;
+    color: #0F766E;
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.4;
+    box-sizing: border-box;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    white-space: normal;
   }
   .finding-overview .fo-bar {
     display: block;
@@ -4189,13 +4232,17 @@ st.markdown(
     margin: 0 0 8px !important;
     padding: 0 !important;
     color: #0F766E !important;
-    font-size: 0.78rem !important;
+    font-size: 0.82rem !important;
     font-weight: 750 !important;
     line-height: 1.35 !important;
     box-sizing: border-box !important;
     overflow-wrap: anywhere !important;
     word-break: break-word !important;
     white-space: normal !important;
+  }
+  .checkup-finding .mk {
+    font-size: clamp(16px, 4.2vw, 18px) !important;
+    font-weight: 780 !important;
   }
   .checkup-finding .detail-body,
   .checkup-finding .finding-body,
@@ -4773,7 +4820,7 @@ def humanize_checkup_status(status: str | None, lang: str) -> str:
 
 
 def humanize_checkup_label(text: str | None) -> str:
-    """UI helper — delegates to checkup_scan.normalize_label (cache v3 labels)."""
+    """UI helper — delegates to checkup_scan.normalize_label (cache v4 labels)."""
     try:
         from checkup_scan import normalize_label as _normalize_label
     except Exception:  # noqa: BLE001
@@ -8406,6 +8453,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
     from checkup_scan import (
         CheckupResult,
         build_finding_detail_sections,
+        finding_focus_label,
         merge_red_flags,
         normalize_label,
     )
@@ -8560,20 +8608,28 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                 unsafe_allow_html=True,
             )
 
-    status_title = clip_copy(
-        normalize_label(result.title(lang)) or result.title(lang),
-        max_chars=90,
-    )
+    def _clean_nutrient_title(raw: str) -> str:
+        label = normalize_label(raw or "")
+        label = re.sub(r"(?i)^(low|high)\s+", "", label)
+        label = re.sub(r"\s*\([^)]*\)\s*$", "", label).strip()
+        # Drop leftover OCR glue words.
+        label = re.sub(
+            r"(?i)\b(detected|cue|redacted|panel|marked)\b", "", label
+        ).strip(" -–—")
+        return re.sub(r"\s+", " ", label).strip()
+
     overview_bits: list[str] = []
     for finding in result.findings[:5]:
         status = normalize_checkup_status(finding.status)
-        nutrient = normalize_label(finding.nutrient or finding.marker or "")
+        nutrient = _clean_nutrient_title(finding.nutrient or finding.marker or "")
         if not nutrient:
             continue
+        focus = finding_focus_label(finding, lang)
         status_label = humanize_checkup_status(status, lang)
         overview_bits.append(
             '<div class="fo-item">'
             f'<span class="fo-name">{esc(clip_copy(nutrient, max_chars=48))}</span>'
+            f'<span class="fo-focus">{esc(clip_copy(focus, max_chars=64))}</span>'
             f'<span class="fo-bar {esc(status)}" aria-hidden="true"></span>'
             f'<span class="fo-status {esc(status)}">{esc(status_label)}</span>'
             "</div>"
@@ -8583,7 +8639,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         if overview_bits
         else ""
     )
-    if status_title or overview_html:
+    if overview_html:
         st.markdown(
             f'<p class="checkup-section-label">{esc(t("checkup_section_summary", lang))}</p>',
             unsafe_allow_html=True,
@@ -8591,10 +8647,11 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         st.markdown(
             vm_summary_panel(
                 kicker=t("checkup_status_label", lang),
-                title=status_title or t("checkup_findings", lang),
+                title=t("checkup_section_summary", lang),
                 body=t("checkup_findings", lang),
                 css_class="checkup-hero",
                 extra_html=overview_html,
+                body_max_chars=120,
             ),
             unsafe_allow_html=True,
         )
@@ -8602,32 +8659,29 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
     finding_cards: list[str] = []
     for finding in result.findings:
         status = normalize_checkup_status(finding.status)
-        nutrient = normalize_label(finding.nutrient or "")
-        marker = normalize_label(finding.marker or "")
-        # Prefer bare nutrient for card title (status lives in the badge).
-        point_title = re.sub(
-            r"(?i)^(low|high)\s+",
-            "",
-            nutrient or marker,
+        point_title = _clean_nutrient_title(
+            finding.nutrient or finding.marker or ""
         )
-        point_title = re.sub(r"\s*\([^)]*\)\s*$", "", point_title).strip() or nutrient or marker
         if not point_title:
             continue
         status_label = humanize_checkup_status(status, lang)
+        focus = finding_focus_label(finding, lang)
         sections = build_finding_detail_sections(finding, lang)
         detail_blocks: list[str] = []
         for heading, body in sections:
-            # Never run normalize_label on section titles — prevents title/body glue.
             heading = re.sub(r"[\uFFFD\u2297\u00D7\u25A1⊗]+", "", heading or "").strip()
             body = re.sub(r"[\uFFFD\u2297\u00D7\u25A1⊗]+", "", body or "").strip()
+            # Never leak OCR/log fragments into the paid report UI.
+            if re.search(
+                r"(?i)detected\s*cue|redacted\s*panel|printed\s*reference\s*notes",
+                body,
+            ):
+                continue
             if not heading or not body:
                 continue
-            # Separate block elements so title/body never concatenate
-            # (avoids "checkpointsPair" / "criteriaShop" / "adviceIron" glue).
             detail_blocks.append(
                 '<div class="detail-block">'
                 f'<p class="detail-title">{esc(heading)}</p>'
-                "<br/>"
                 f'<p class="detail-body">{esc(body)}</p>'
                 "</div>"
             )
@@ -8639,6 +8693,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
             f'<div class="mk">{esc(point_title)}</div>'
             f'<div class="finding-status {esc(status)}">{esc(status_label)}</div>'
             "</div>"
+            f'<p class="finding-focus">{esc(focus)}</p>'
             f'<div class="finding-detail">{"".join(detail_blocks)}</div>'
             "</div>"
         )
@@ -8655,20 +8710,27 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
     ]
     options: list[str] = []
     for n in raw_options:
-        label = normalize_label(n)
-        label = re.sub(r"(?i)^(low|high)\s+", "", label)
-        label = re.sub(r"\s*\([^)]*\)\s*$", "", label).strip()
+        label = _clean_nutrient_title(n)
         if label and label not in options:
             options.append(label)
     prev_sel = st.session_state.get("checkup_selected_nutrients") or []
     mapped_prev = []
     for n in prev_sel:
-        label = normalize_label(n)
-        label = re.sub(r"(?i)^(low|high)\s+", "", label)
-        label = re.sub(r"\s*\([^)]*\)\s*$", "", label).strip()
+        label = _clean_nutrient_title(n)
         if label:
             mapped_prev.append(label)
     if options:
+        value_bits = "".join(
+            f'<li>{esc(t(k, lang))}</li>'
+            for k in (
+                "checkup_value_dedupe",
+                "checkup_value_stack",
+                "checkup_value_unit",
+            )
+        )
+        value_html = (
+            f'<ul class="checkup-value-list">{value_bits}</ul>' if value_bits else ""
+        )
         st.markdown(
             f'<p class="checkup-section-label">{esc(t("checkup_section_match", lang))}</p>',
             unsafe_allow_html=True,
@@ -8676,10 +8738,11 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         st.markdown(
             vm_summary_panel(
                 kicker=t("checkup_section_match", lang),
-                title=t("checkup_pick_nutrients", lang),
+                title=t("checkup_section_match", lang),
                 body=t("checkup_section_match_help", lang),
                 css_class="vm-panel checkup-pick-wrap",
                 body_max_chars=220,
+                extra_html=value_html,
             ),
             unsafe_allow_html=True,
         )
