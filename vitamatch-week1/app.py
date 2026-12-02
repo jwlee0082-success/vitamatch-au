@@ -6705,32 +6705,51 @@ def render_deal_card(
     nutrient_label: str | None = None,
 ) -> str:
     # Flat one-line HTML: Streamlit markdown treats indented blocks as code.
-    # Single-SKU guard: real HTTP packshots only — never SVG bottle drawings.
-    # Inline styles keep price / badges / CTA separated even if Streamlit CSS collapses.
+    # Single-Offer guard: image/price/url/retailer from ONE offer only.
+    from offer_integrity import (
+        coerce_retailer_to_url,
+        format_verified_date,
+        is_price_verified,
+        retailer_matches_product_url,
+    )
+
     image_brands = st.session_state.get("_image_brand_index")
     image_skus = st.session_state.get("_image_sku_index")
+    product_url = getattr(row, "product_url", None)
+    store = coerce_retailer_to_url(row.best_retailer, product_url) or "Store"
+    # Never render a retailer badge that disagrees with the outbound URL domain.
+    if product_url and not retailer_matches_product_url(store, product_url):
+        store = coerce_retailer_to_url(None, product_url) or "Store"
     photo = resolve_verified_image_url(
         product_id=row.product_id,
         brand=row.brand,
         product_name=row.product_name,
         image_url=row.image_url,
-        product_url=getattr(row, "product_url", None),
+        product_url=product_url,
+        retailer=store,
         image_brands=image_brands,
         image_skus=image_skus,
     )
     if not photo:
-        photo = retailer_packshot_from_product_url(getattr(row, "product_url", None))
+        photo = retailer_packshot_from_product_url(product_url)
     title = display_title(row)
     pack = pack_size_label(row)
-    store = row.best_retailer or "Store"
-    has_off = row.discount_pct is not None and row.discount_pct > 0
+    verified_at = getattr(row, "price_verified_at", None)
+    price_ok = is_price_verified(verified_at)
+    has_off = (
+        price_ok
+        and row.discount_pct is not None
+        and row.discount_pct > 0
+    )
     has_was = (
-        row.regular_price is not None and row.regular_price > row.sale_price
+        price_ok
+        and row.regular_price is not None
+        and row.regular_price > row.sale_price
     )
     unit = (
         f"{_aud(row.unit_price)} / unit"
-        if row.unit_price is not None
-        else "Unit price n/a"
+        if price_ok and row.unit_price is not None
+        else ""
     )
     lang = current_lang()
     why = (row.reason or "Matched to your recommended nutrients and current AU deals.").split(";")[0].strip()
@@ -6746,16 +6765,25 @@ def render_deal_card(
         rank_label = f"가격 {rank}위"
     else:
         rank_label = f"第 {rank} 低价"
+    # Prefer product_url over affiliate when domains diverge (resolve_deal_url already
+    # wraps tracking). Integrity sanitize clears mismatched affiliate_url upstream.
     aff_url = resolve_deal_url(
-        getattr(row, "product_url", None),
+        product_url,
         getattr(row, "affiliate_url", None),
     )
     href = esc(aff_url) if aff_url else ""
+    if price_ok:
+        verified_day = format_verified_date(verified_at)
+        aff_note = t("affiliate_note_verified", lang).format(
+            date=verified_day or verified_at or ""
+        )
+    else:
+        aff_note = t("check_current_price", lang).format(retailer=store)
     cta = (
         f"{teal_pill_cta_html(href, t('view_deal', lang))}"
         f'<p class="aff-note" style="margin:0.4rem 0 0;font-size:0.7rem;font-weight:600;'
         f'color:#6B7280;text-align:center;display:block;">'
-        f'{esc(t("affiliate_note", lang))}</p>'
+        f"{esc(aff_note)}</p>"
         if href
         else teal_pill_cta_html("", t("link_unavailable", lang))
     )
@@ -6811,6 +6839,34 @@ def render_deal_card(
         if has_off
         else ""
     )
+    if price_ok:
+        price_html = (
+            f'<span class="deal-price" style="display:inline-block;margin:0 0.55rem 0 0;'
+            f'font-size:1.55rem;font-weight:800;letter-spacing:-0.035em;color:#0B1220;'
+            f'line-height:1.15;white-space:nowrap;">{_aud(row.sale_price)}</span>'
+            f"{was_html}"
+        )
+        price_meta = (
+            f'<div class="deal-price-meta" style="display:block;margin:0.2rem 0 0;'
+            f'color:#64748B;font-size:0.72rem;font-weight:600;line-height:1.35;">'
+            f'{esc(t("price_verified_on", lang).format(date=format_verified_date(verified_at) or ""))}'
+            f"</div>"
+        )
+    else:
+        # Unverified scrapes must not look like a live confirmed price.
+        price_html = (
+            f'<span class="deal-price deal-price-check" style="display:inline-block;margin:0;'
+            f'font-size:1.05rem;font-weight:750;letter-spacing:-0.02em;color:#0B1220;'
+            f'line-height:1.3;">{esc(t("check_current_price", lang).format(retailer=store))}</span>'
+        )
+        last_listed = ""
+        if row.sale_price and row.sale_price > 0:
+            last_listed = (
+                f'<div class="deal-last-listed" style="display:block;margin:0.25rem 0 0;'
+                f'color:#94A3B8;font-size:0.72rem;font-weight:600;line-height:1.35;">'
+                f'{esc(t("last_listed_price", lang))} {_aud(row.sale_price)}</div>'
+            )
+        price_meta = last_listed
     # Nutrient pill lives inside the card top — never a floating sibling markdown.
     nutrient_html = ""
     if (nutrient_label or "").strip():
@@ -6834,11 +6890,9 @@ def render_deal_card(
         '<div class="deal-body" style="padding:0.85rem 0.9rem 1rem;display:flex;'
         'flex-direction:column;gap:0.5rem;flex:1 1 auto;min-width:0;box-sizing:border-box;">'
         '<div class="deal-price-row" style="display:block;width:100%;margin:0;line-height:1.2;">'
-        f'<span class="deal-price" style="display:inline-block;margin:0 0.55rem 0 0;'
-        f'font-size:1.55rem;font-weight:800;letter-spacing:-0.035em;color:#0B1220;'
-        f'line-height:1.15;white-space:nowrap;">{_aud(row.sale_price)}</span>'
-        f"{was_html}"
+        f"{price_html}"
         "</div>"
+        f"{price_meta}"
         '<div class="deal-badges" style="display:block;width:100%;margin:0.15rem 0 0;'
         'line-height:1.45;">'
         f'<span class="{rank_cls}" style="{badge}background:{rank_bg};color:#FFFFFF;">'
@@ -6858,7 +6912,8 @@ def render_deal_card(
         f'<div class="deal-unit" style="display:block;margin:0.1rem 0 0;color:#94A3B8;'
         f'font-size:0.72rem;font-weight:600;line-height:1.35;">'
         f'{esc(row.main_ingredient or "Supplement")}'
-        f'{(" · " + esc(pack)) if pack else ""} · {unit}</div>'
+        f'{(" · " + esc(pack)) if pack else ""}'
+        f'{(" · " + unit) if unit else ""}</div>'
         f"{cta}"
         f"{nearest_block}"
         "</div></article>"
@@ -7410,10 +7465,19 @@ def render_tracked_deal_button(
         st.session_state[open_key] = url
 
     if open_url:
+        from offer_integrity import is_price_verified
+
+        store = meta.get("retailer") or "Store"
+        if is_price_verified(getattr(row, "price_verified_at", None)):
+            note = t("affiliate_note_verified", lang).format(
+                date=getattr(row, "price_verified_at", "") or ""
+            )
+        else:
+            note = t("check_current_price", lang).format(retailer=store)
         # Single teal outbound pill — no underlined text links.
         st.markdown(
             f"{teal_pill_cta_html(open_url, label or t('open_tracked', lang))}"
-            f'<p class="aff-note">{esc(t("affiliate_note", lang))}</p>',
+            f'<p class="aff-note">{esc(note)}</p>',
             unsafe_allow_html=True,
         )
         return

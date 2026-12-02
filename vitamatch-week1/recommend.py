@@ -236,6 +236,9 @@ class Recommendation:
     reason: str
     raw_title: str | None = None
     affiliate_url: str | None = None
+    # Live price verification stamp only — never copy scraped_at here.
+    price_verified_at: str | None = None
+    scraped_at: str | None = None
     # Nearest physical branch for best_retailer vs current user_location.
     nearest_store_name: str | None = None
     nearest_store_address: str | None = None
@@ -407,11 +410,22 @@ def resolve_verified_image_url(
     product_name: str | None,
     image_url: str | None,
     product_url: str | None = None,
+    retailer: str | None = None,
     image_brands: dict[str, set[str]] | None = None,
     image_skus: dict[str, set[str]] | None = None,
 ) -> str | None:
-    """Return a real HTTP packshot mapped 1:1 to this SKU (never SVG / shared scrapes)."""
+    """Return a packshot from THIS offer only (product_url CDN or same-row image).
+
+    Never falls back to curated cross-SKU maps — those previously mixed
+    Bio Iron photos onto Swisse Ultiboost Iron cards, etc.
+    """
+    from offer_integrity import (
+        coerce_retailer_to_url,
+        image_matches_offer_retailer,
+    )
+
     pid = clean(str(product_id or ""))
+    offer_retailer = coerce_retailer_to_url(retailer, product_url)
 
     def _url_unique_to_sku(candidate: str | None) -> str | None:
         url = clean(str(candidate or ""))
@@ -419,6 +433,10 @@ def resolve_verified_image_url(
             return None
         # Never treat generated SVG / data-URI drawings as product photos.
         if url.startswith("data:"):
+            return None
+        if not image_matches_offer_retailer(
+            url, retailer=offer_retailer, product_url=product_url
+        ):
             return None
         if image_skus is not None:
             owners = image_skus.get(url) or set()
@@ -436,13 +454,11 @@ def resolve_verified_image_url(
         return url
 
     # 1) Prefer retailer CDN derived from THIS product's own link (true 1:1).
-    #    Trust packshots built from the SKU's product_url — do not apply the
-    #    catalog contamination filter (shared scrapes live in image_url only).
     derived = retailer_packshot_from_product_url(product_url)
     if derived and derived.startswith(("http://", "https://")):
         return derived
 
-    # 2) Catalog URL uniquely owned by this product_id (+ brand guard).
+    # 2) Same-offer catalog URL only (unique to this product_id + same retailer CDN).
     owned = _url_unique_to_sku(image_url)
     if owned and image_belongs_to_product(
         owned,
@@ -453,33 +469,7 @@ def resolve_verified_image_url(
     ):
         return owned
 
-    # 3) Exact curated brand+name key only (aliases may share a URL for the same SKU line).
-    try:
-        from enrich_images import CURATED_IMAGES  # local module; optional at runtime
-    except Exception:  # noqa: BLE001
-        CURATED_IMAGES = {}
-    key = _normalize_image_key(f"{brand or ''} {product_name or ''}")
-    curated = CURATED_IMAGES.get(key) if key else None
-    if curated and curated.startswith(("http://", "https://")):
-        # Curated map is an intentional SKU→photo lock — trust it.
-        return curated
-
-    # 4) Soft curated: longest curated key that is a *specific* prefix of this SKU
-    #    (ignore brand-only keys shorter than 16 chars to avoid cross-SKU bleed).
-    if key and CURATED_IMAGES:
-        best_key = ""
-        best_url = None
-        for ckey, curl in CURATED_IMAGES.items():
-            if not curl.startswith(("http://", "https://")):
-                continue
-            if len(ckey) < 16:
-                continue
-            if key == ckey or key.startswith(ckey + " "):
-                if len(ckey) > len(best_key):
-                    best_key = ckey
-                    best_url = curl
-        if best_url:
-            return best_url
+    # No curated / soft cross-SKU fallbacks — missing photo → brand initial UI.
     return None
 
 
@@ -613,7 +603,13 @@ def unit_price(
 
 
 def load_catalog(db_path: Path = DB_PATH) -> list[dict[str, Any]]:
-    """One row per product_id with the current best (cheapest) deal."""
+    """One row per product_id with the current best (cheapest) deal.
+
+    Commercial fields (retailer, price, url, image, affiliate) always come from
+    the same weekly_deals row. Never borrow a photo from another retailer row.
+    """
+    from offer_integrity import sanitize_offer_dict
+
     init_db(db_path)
     with get_connection(db_path) as conn:
         rows = conn.execute(
@@ -635,7 +631,9 @@ def load_catalog(db_path: Path = DB_PATH) -> list[dict[str, Any]]:
                 d.product_url,
                 d.image_url,
                 d.raw_title,
-                d.affiliate_url
+                d.affiliate_url,
+                d.scraped_at,
+                d.price_verified_at
             FROM products_master m
             JOIN weekly_deals d ON d.product_id = m.product_id
             WHERE d.sale_price IS NOT NULL
@@ -644,8 +642,6 @@ def load_catalog(db_path: Path = DB_PATH) -> list[dict[str, Any]]:
         ).fetchall()
 
     best: dict[str, dict[str, Any]] = {}
-    # Keep a same-SKU photo candidate when the cheapest deal row has no image.
-    photo_by_pid: dict[str, str] = {}
     for row in rows:
         pid = row["product_id"]
         sale = to_float(row["sale_price"])
@@ -656,31 +652,30 @@ def load_catalog(db_path: Path = DB_PATH) -> list[dict[str, Any]]:
         if image_url and "static.example" in image_url:
             image_url = None
         has_photo = bool(image_url and image_url.startswith(("http://", "https://")))
-        if has_photo and pid not in photo_by_pid:
-            # First photo seen for this product_id (rows ordered by price ASC).
-            photo_by_pid[pid] = image_url  # type: ignore[assignment]
         current_photo = bool(
             current
             and current.get("image_url")
             and str(current["image_url"]).startswith(("http://", "https://"))
         )
-        # Prefer cheaper; at the same price prefer a real product photo.
-        # Never mix fields across product_ids — only within the same SKU.
+        # Prefer cheaper; at the same price prefer a real product photo on THAT row.
+        # Never mix fields across product_ids or across different deal rows.
         take = current is None or sale < current["sale_price"] or (
             sale == current["sale_price"] and has_photo and not current_photo
         )
-        if take:
-            discount = to_float(row["discount_pct"])
-            regular = to_float(row["regular_price"])
-            if discount is None and regular and regular > 0 and sale < regular:
-                discount = round((1 - sale / regular) * 100, 2)
-            total_count = to_int(row["total_count"])
-            dose_amount = to_float(row["dose_amount"])
-            # All commercial fields come from this same weekly_deals row + master SKU.
-            brand = recover_text_field(row["brand"])
-            product_name = recover_text_field(row["product_name"])
-            raw_title = recover_text_field(row["raw_title"])
-            best[pid] = {
+        if not take:
+            continue
+        discount = to_float(row["discount_pct"])
+        regular = to_float(row["regular_price"])
+        if discount is None and regular and regular > 0 and sale < regular:
+            discount = round((1 - sale / regular) * 100, 2)
+        total_count = to_int(row["total_count"])
+        dose_amount = to_float(row["dose_amount"])
+        # All commercial fields come from this same weekly_deals row + master SKU.
+        brand = recover_text_field(row["brand"])
+        product_name = recover_text_field(row["product_name"])
+        raw_title = recover_text_field(row["raw_title"])
+        offer = sanitize_offer_dict(
+            {
                 "product_id": pid,
                 "brand": brand,
                 "product_name": product_name,
@@ -703,31 +698,44 @@ def load_catalog(db_path: Path = DB_PATH) -> list[dict[str, Any]]:
                     if "affiliate_url" in row.keys()
                     else None
                 ),
+                "scraped_at": (
+                    (clean(row["scraped_at"]) or None)
+                    if "scraped_at" in row.keys()
+                    else None
+                ),
+                # Only an explicit live-sync stamp counts — never scraped_at.
+                "price_verified_at": (
+                    (clean(row["price_verified_at"]) or None)
+                    if "price_verified_at" in row.keys()
+                    else None
+                ),
             }
-        elif (
-            current is not None
-            and not current_photo
-            and has_photo
-            and sale == current["sale_price"]
-        ):
-            # Same SKU + same price: attach photo from this deal row only.
-            current["image_url"] = image_url
-
-    # Same-SKU photo fill: if cheapest row lacked an image, reuse a photo from
-    # another weekly_deals row with the SAME product_id only (never cross-SKU).
-    for pid, product in best.items():
-        if product.get("image_url"):
-            continue
-        donor = photo_by_pid.get(pid)
-        if donor:
-            product["image_url"] = donor
+        )
+        best[pid] = offer
 
     catalog = list(best.values())
-    image_brands = build_image_brand_index(catalog)
-    image_skus = build_image_sku_index(catalog)
+    # Collapse duplicate product_ids that share the same product_url (e.g. dict-dump
+    # title variants) — keep the cheapest offer so cards never show a stale twin price.
+    by_url: dict[str, dict[str, Any]] = {}
+    uniqued: list[dict[str, Any]] = []
+    for product in catalog:
+        url_key = clean(str(product.get("product_url") or "")).lower()
+        if not url_key:
+            uniqued.append(product)
+            continue
+        prev = by_url.get(url_key)
+        if prev is None:
+            by_url[url_key] = product
+            continue
+        if float(product["sale_price"]) < float(prev["sale_price"]):
+            by_url[url_key] = product
+    uniqued.extend(by_url.values())
+
+    image_brands = build_image_brand_index(uniqued)
+    image_skus = build_image_sku_index(uniqued)
     return [
         scrub_product_image(p, image_brands=image_brands, image_skus=image_skus)
-        for p in catalog
+        for p in uniqued
     ]
 
 
@@ -760,34 +768,66 @@ def _ingredient_tokens(product: dict[str, Any]) -> set[str]:
 
 
 def _to_recommendation(product: dict[str, Any], score: float, reasons: list[str]) -> Recommendation:
+    from offer_integrity import assert_offer_integrity, OfferFields, sanitize_offer_dict
+
     sale = to_float(product.get("sale_price"))
     if sale is None:
         raise KeyError("sale_price")
     pid = str(product.get("product_id") or "").strip()
     if not pid:
         raise KeyError("product_id")
-    brand = recover_text_field(str(product.get("brand") or ""))
+    sanitized = sanitize_offer_dict(dict(product))
+    brand = recover_text_field(str(sanitized.get("brand") or ""))
     product_name = recover_text_field(
-        str(product.get("product_name") or product.get("raw_title") or "Supplement")
+        str(sanitized.get("product_name") or sanitized.get("raw_title") or "Supplement")
     )
-    raw_title = recover_text_field(product.get("raw_title"))
+    raw_title = recover_text_field(sanitized.get("raw_title"))
+    retailer = str(sanitized.get("best_retailer") or "Store")
+    product_url = sanitized.get("product_url")
+    image_url = sanitized.get("image_url")
+    price_verified_at = sanitized.get("price_verified_at")
+    # Fail closed in debug/tests; production still renders after sanitize.
+    try:
+        assert_offer_integrity(
+            OfferFields(
+                brand=brand,
+                product_name=product_name,
+                image_url=image_url,
+                retailer_name=retailer,
+                product_url=product_url,
+                price=sale,
+                price_verified_at=price_verified_at,
+                affiliate_url=sanitized.get("affiliate_url"),
+                regular_price=to_float(sanitized.get("regular_price")),
+                discount_pct=to_float(sanitized.get("discount_pct")),
+                raw_title=raw_title or None,
+                scraped_at=sanitized.get("scraped_at"),
+            )
+        )
+    except AssertionError:
+        # Drop inconsistent image / affiliate rather than mixing fields.
+        image_url = None
+        if sanitized.get("affiliate_url"):
+            sanitized["affiliate_url"] = None
     return Recommendation(
         product_id=pid,
         brand=brand,
         product_name=product_name,
-        main_ingredient=recover_text_field(product.get("main_ingredient")) or None,
-        health_tags=product.get("health_tags"),
-        best_retailer=str(product.get("best_retailer") or "Store"),
+        main_ingredient=recover_text_field(sanitized.get("main_ingredient")) or None,
+        health_tags=sanitized.get("health_tags"),
+        best_retailer=retailer,
         sale_price=sale,
-        regular_price=to_float(product.get("regular_price")),
-        discount_pct=to_float(product.get("discount_pct")),
-        unit_price=to_float(product.get("unit_price")),
-        product_url=product.get("product_url"),
-        image_url=product.get("image_url"),
+        regular_price=to_float(sanitized.get("regular_price")),
+        discount_pct=to_float(sanitized.get("discount_pct")),
+        unit_price=to_float(sanitized.get("unit_price")),
+        product_url=product_url,
+        image_url=image_url,
         score=score,
         reason="; ".join(reasons) if reasons else "Matched selected nutrient + current AU deal",
         raw_title=raw_title or None,
-        affiliate_url=product.get("affiliate_url"),
+        affiliate_url=sanitized.get("affiliate_url"),
+        price_verified_at=price_verified_at,
+        scraped_at=sanitized.get("scraped_at"),
     )
 
 
@@ -797,13 +837,14 @@ def scrub_recommendation_image(
     image_brands: dict[str, set[str]] | None,
     image_skus: dict[str, set[str]] | None = None,
 ) -> Recommendation:
-    """Lock deal card photo to a verified 1:1 SKU mapping (else clear image_url)."""
+    """Lock deal card photo to THIS offer's product_url / same-row image only."""
     verified = resolve_verified_image_url(
         product_id=rec.product_id,
         brand=rec.brand,
         product_name=rec.product_name,
         image_url=rec.image_url,
         product_url=rec.product_url,
+        retailer=rec.best_retailer,
         image_brands=image_brands,
         image_skus=image_skus,
     )
@@ -826,6 +867,8 @@ def scrub_recommendation_image(
         reason=rec.reason,
         raw_title=rec.raw_title,
         affiliate_url=rec.affiliate_url,
+        price_verified_at=rec.price_verified_at,
+        scraped_at=rec.scraped_at,
         nearest_store_name=rec.nearest_store_name,
         nearest_store_address=rec.nearest_store_address,
         nearest_distance_km=rec.nearest_distance_km,

@@ -43,8 +43,18 @@ def resolve_deal_url(
     product_url: str | None,
     affiliate_url: str | None = None,
 ) -> str:
-    """Prefer weekly_deals.affiliate_url when set, then wrap with tracking params."""
-    preferred = (affiliate_url or "").strip() or (product_url or "").strip()
+    """Prefer affiliate_url only when it lands on the same retailer as product_url."""
+    from offer_integrity import retailer_from_product_url
+
+    product = (product_url or "").strip()
+    affiliate = (affiliate_url or "").strip()
+    preferred = product
+    if affiliate:
+        aff_r = retailer_from_product_url(affiliate)
+        page_r = retailer_from_product_url(product) if product else None
+        if not product or not page_r or not aff_r or aff_r == page_r:
+            preferred = affiliate
+        # else: affiliate points at a different store — keep product_url
     return build_affiliate_url(preferred)
 
 

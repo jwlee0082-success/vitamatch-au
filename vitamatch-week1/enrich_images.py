@@ -64,7 +64,7 @@ CURATED_IMAGES: dict[str, str] = {
     'blackmores hair skin nails': 'https://cdn.productimages.coles.com.au/productimages/6/6481580.jpg',
     'blackmores joint formula': 'https://cdn.productimages.coles.com.au/productimages/4/4941791.jpg',
     'blackmores kids probiotic powder': 'https://cdn.productimages.coles.com.au/productimages/1/1591489.jpg',
-    'blackmores lutein defence': 'https://cdn.productimages.coles.com.au/productimages/9/9105868.jpg',
+    # REMOVED cross-SKU: lutein defence previously pointed at B12 packshot 9105868
     'blackmores lutein defence eye care vitamin': 'https://cdn.productimages.coles.com.au/productimages/1/1812090.jpg',
     'blackmores lyp sine cold sore relief': 'https://cdn.productimages.coles.com.au/productimages/8/8297650.jpg',
     'blackmores macu vision eye care vitamin': 'https://cdn.productimages.coles.com.au/productimages/3/3758100.jpg',
@@ -90,8 +90,10 @@ CURATED_IMAGES: dict[str, str] = {
     'blackmores total calcium magnesium + d': 'https://cdn.productimages.coles.com.au/productimages/9/9688890.jpg',
     'blackmores ubiquinol coq10 150mg': 'https://cdn.productimages.coles.com.au/productimages/1/1295589.jpg',
     'blackmores vegan omega 3 oil': 'https://cdn.productimages.coles.com.au/productimages/1/1335853.jpg',
+    # B12 100mcg 75 tablets (Woolworths id 1122171843) — not the Coles 150-pack.
     'blackmores vitamin b12': 'https://cdn1.woolworths.media/content/wowproductimages/medium/1122171843.jpg',
-    'blackmores vitamin b12 1000mcg methylcobalamin': 'https://cdn.productimages.coles.com.au/productimages/9/9105868.jpg',
+    'blackmores vitamin b12 100mcg 75 tablets': 'https://cdn1.woolworths.media/content/wowproductimages/medium/1122171843.jpg',
+    # REMOVED: 'blackmores vitamin b12 1000mcg methylcobalamin' → wrongly used Coles 150-pack 9105868
     'blackmores vitamin b12 each': 'https://cdn1.woolworths.media/content/wowproductimages/medium/6006847.jpg',
     'blackmores vitamin c immune': 'https://cdn.productimages.coles.com.au/productimages/2/2837959.jpg',
     'blackmores vitamin d3 immune': 'https://cdn.productimages.coles.com.au/productimages/9/9001782.jpg',
@@ -109,35 +111,15 @@ CURATED_IMAGES: dict[str, str] = {
     'brauer baby kids liquid vitamin d 10ml': 'https://cdn1.woolworths.media/content/wowproductimages/medium/1122271971.jpg',
     'brauer kids liquid iron vitamin b 200ml': 'https://cdn1.woolworths.media/content/wowproductimages/medium/1122272455.jpg',
     'caltrate bone muscle joint': 'https://cdn.productimages.coles.com.au/productimages/1/1591558.jpg',
-    'cenovis vitamin b complex': 'https://cdn.productimages.coles.com.au/productimages/1/1335900.jpg',
-    'ethical nutrients iron melts': 'https://cdn.productimages.coles.com.au/productimages/2/2268988.jpg',
-    'ferrograd ferro grad c': 'https://cdn.productimages.coles.com.au/productimages/2/2837959.jpg',
-    'healthy care coenzyme q10 150mg': 'https://cdn.productimages.coles.com.au/productimages/1/1335944.jpg',
-    'healthy care fish oil omega 3': 'https://cdn.productimages.coles.com.au/productimages/4/4941770.jpg',
-    'healthy care green lipped mussel 1000mg': 'https://cdn.productimages.coles.com.au/productimages/5/5227954.jpg',
-    'inner health plus daily probiotic': 'https://cdn.productimages.coles.com.au/productimages/2/2900545.jpg',
-    'life space broad spectrum probiotic': 'https://cdn.productimages.coles.com.au/productimages/2/2900670.jpg',
-    'nature s way high strength magnesium': 'https://cdn.productimages.coles.com.au/productimages/8/8165252.jpg',
+    # REMOVED cross-brand curated reuse (Bio Iron / Blackmores / Swisse bleed):
+    # ethical nutrients iron melts, ferrograd, healthy care*, inner health*, life space*,
+    # swisse* keys that pointed at Blackmores Coles CDN ids, wagner hair/zinc/magnesium
+    # using Blackmores assets, cenovis → Blackmores multi image.
     'ostelin vitamin d': 'https://cdn.productimages.coles.com.au/productimages/9/9113196.jpg',
     'ostelin vitamin d3': 'https://cdn.productimages.coles.com.au/productimages/9/9113196.jpg',
-    'swisse beauty bright skin': 'https://cdn.productimages.coles.com.au/productimages/6/6481580.jpg',
-    'swisse calcium + vitamin d 300 mini': 'https://cdn.productimages.coles.com.au/productimages/3/3468858.jpg',
-    'swisse calcium vitamin d': 'https://cdn.productimages.coles.com.au/productimages/3/3468858.jpg',
-    'swisse men s ultivite multivitamin': 'https://cdn.productimages.coles.com.au/productimages/1/1335933.jpg',
-    'swisse mens multivitamin': 'https://cdn.productimages.coles.com.au/productimages/1/1335933.jpg',
-    'swisse ultiboost calcium vitamin d for bone health': 'https://cdn.productimages.coles.com.au/productimages/3/3468858.jpg',
-    'swisse ultiboost co enzyme q10': 'https://cdn.productimages.coles.com.au/productimages/1/1335944.jpg',
-    'swisse ultiboost iron': 'https://cdn.productimages.coles.com.au/productimages/2/2268988.jpg',
-    'swisse ultiboost magnesium glycinate': 'https://cdn.productimages.coles.com.au/productimages/2/2003065.jpg',
-    'swisse vitamin c': 'https://cdn.productimages.coles.com.au/productimages/2/2837959.jpg',
-    'swisse womens multivitamin': 'https://cdn.productimages.coles.com.au/productimages/1/1335922.jpg',
     'a2 milk powder full cream 1kg': 'https://cdn.productimages.coles.com.au/productimages/1/1105853.jpg',
     'unknown a2 milk powder full cream 1kg': 'https://cdn.productimages.coles.com.au/productimages/1/1105853.jpg',
     'wagner cranberry': 'https://cdn.productimages.coles.com.au/productimages/8/8162913.jpg',
-    'wagner glucosamine chondroitin': 'https://cdn.productimages.coles.com.au/productimages/3/3465929.jpg',
-    'wagner hair skin nails': 'https://cdn.productimages.coles.com.au/productimages/6/6481580.jpg',
-    'wagner high strength zinc': 'https://cdn.productimages.coles.com.au/productimages/8/8165252.jpg',
-    'wagner super bio magnesium': 'https://cdn.productimages.coles.com.au/productimages/2/2011584.jpg',
     'wagner vitamin b12': 'https://cdn.productimages.coles.com.au/productimages/1/1990837.jpg',
     'wagner vitamin d3': 'https://cdn.productimages.coles.com.au/productimages/9/9113196.jpg',
 }
@@ -360,62 +342,22 @@ def cross_match_url(
     exact: dict[str, str],
     by_brand: dict[str, list[tuple[set[str], str]]],
 ) -> str | None:
+    """Exact brand+name match only — soft token overlap mixed packshots across SKUs."""
+    del by_brand  # retained for call-site compatibility; soft donor lists unused
     brand = normalize_key(row["brand"])
     name = normalize_key(title_of(row))
-    if not brand:
+    if not brand or not name:
         return None
-    if name:
-        hit = exact.get(f"{brand}::{name}")
-        if hit:
-            return hit
-    name_toks = tokens(name)
-    ingredient = normalize_key(row["main_ingredient"])
-    best_url: str | None = None
-    best_score = 0.0
-    for other_toks, url in by_brand.get(brand, []):
-        if not other_toks:
-            continue
-        overlap = name_toks & other_toks
-        if not overlap and ingredient:
-            # Soft: same brand + ingredient token appears in donor name
-            if ingredient and any(ingredient.split()[0] in t or t in ingredient for t in other_toks):
-                score = 1.5
-            else:
-                continue
-        else:
-            denom = max(1, min(len(name_toks), len(other_toks)))
-            score = len(overlap) / denom
-            if ingredient and any(ingredient.split()[0] in t for t in other_toks):
-                score += 0.35
-        if score > best_score and (len(overlap) >= 2 or score >= 0.55):
-            best_score = score
-            best_url = url
-    return best_url
+    return exact.get(f"{brand}::{name}")
 
 
 def curated_url(row: sqlite3.Row) -> str | None:
-    """Exact / same-brand curated match only — never borrow another brand's packshot."""
+    """Exact curated key only — soft prefix/ingredient matches caused cross-SKU bleed."""
     brand = normalize_key(row["brand"])
     name = normalize_key(title_of(row))
     blob = f"{brand} {name}".strip()
     if blob in CURATED_IMAGES:
         return CURATED_IMAGES[blob]
-    # Same-brand prefix only (brand token must lead the curated key).
-    if brand:
-        for key, url in CURATED_IMAGES.items():
-            if not key.startswith(brand):
-                continue
-            if key == blob or key in blob or (name and name in key):
-                return url
-    # brand + ingredient, still same-brand keys only
-    ing = normalize_key(row["main_ingredient"])
-    if brand and ing:
-        key2 = f"{brand} {ing}"
-        if key2 in CURATED_IMAGES:
-            return CURATED_IMAGES[key2]
-        for ckey, url in CURATED_IMAGES.items():
-            if ckey.startswith(brand) and any(tok in ckey for tok in ing.split()[:2]):
-                return url
     return None
 
 

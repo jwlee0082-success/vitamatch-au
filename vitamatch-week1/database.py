@@ -106,6 +106,7 @@ TABLE_COLUMNS: dict[str, list[str]] = {
         "product_url",
         "affiliate_url",
         "scraped_at",
+        "price_verified_at",
     ],
     "click_logs": [
         "id",
@@ -158,8 +159,45 @@ def init_db(db_path: Path = DB_PATH) -> Path:
         conn.execute(SCAN_USAGE_DDL)
         conn.execute(SESSION_SCAN_USAGE_DDL)
         _ensure_column(conn, "weekly_deals", "affiliate_url", "TEXT")
+        _ensure_column(conn, "weekly_deals", "price_verified_at", "TEXT")
         _ensure_column(conn, "click_logs", "session_id", "TEXT")
         conn.commit()
+        # Clear packshots that belong to a different retailer's CDN than product_url.
+        try:
+            from offer_integrity import (
+                coerce_retailer_to_url,
+                image_matches_offer_retailer,
+                retailer_from_product_url,
+            )
+
+            rows = conn.execute(
+                "SELECT deal_id, retailer, product_url, image_url FROM weekly_deals"
+            ).fetchall()
+            for row in rows:
+                deal_id = row["deal_id"]
+                product_url = row["product_url"]
+                url_retailer = retailer_from_product_url(product_url)
+                if url_retailer and row["retailer"]:
+                    labeled = coerce_retailer_to_url(row["retailer"], None)
+                    if labeled and labeled != url_retailer:
+                        conn.execute(
+                            "UPDATE weekly_deals SET retailer = ? WHERE deal_id = ?",
+                            (url_retailer, deal_id),
+                        )
+                img = row["image_url"]
+                if img and not image_matches_offer_retailer(
+                    img,
+                    retailer=coerce_retailer_to_url(row["retailer"], product_url),
+                    product_url=product_url,
+                ):
+                    conn.execute(
+                        "UPDATE weekly_deals SET image_url = NULL WHERE deal_id = ?",
+                        (deal_id,),
+                    )
+            conn.commit()
+        except Exception:  # noqa: BLE001
+            # Integrity scrub is best-effort; never block app boot.
+            pass
     return db_path
 
 

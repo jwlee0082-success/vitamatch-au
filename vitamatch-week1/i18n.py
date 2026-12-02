@@ -351,9 +351,30 @@ UI: dict[str, dict[str, str]] = {
  'lowest_price': {'zh': '最低价', 'en': 'Lowest price', 'ko': '최저가'},
  'by_price': {'zh': '价格 ', 'en': 'Deal #', 'ko': '가격 '},
  'view_deal': {'zh': '查看最低价 →', 'en': 'View Lowest Price →', 'ko': '최저가 딜 보기 →'},
- 'affiliate_note': {'zh': '联盟合作链接 · 价格已核对',
-                    'en': 'Affiliate partner link · Price verified',
-                    'ko': '제휴 파트너 링크 · 가격 확인됨'},
+ # Legacy key kept for older call sites — never claim verification by default.
+ 'affiliate_note': {'zh': '联盟合作链接 · 请在商店核对现价',
+                    'en': 'Affiliate partner link · Check current price in store',
+                    'ko': '제휴 파트너 링크 · 매장에서 현재가를 확인하세요'},
+ 'affiliate_note_verified': {
+     'zh': '联盟合作链接 · 价格已核对（{date}）',
+     'en': 'Affiliate partner link · Price verified ({date})',
+     'ko': '제휴 파트너 링크 · 가격 확인됨 ({date})',
+ },
+ 'check_current_price': {
+     'zh': '请在 {retailer} 查看现价',
+     'en': 'Check current price at {retailer}',
+     'ko': '{retailer}에서 현재가 확인',
+ },
+ 'last_listed_price': {
+     'zh': '上次收录价',
+     'en': 'Last listed',
+     'ko': '최근 수집가',
+ },
+ 'price_verified_on': {
+     'zh': '价格核对日 {date}',
+     'en': 'Verified {date}',
+     'ko': '확인일 {date}',
+ },
  'gift_buy_2': {'zh': '买 2 瓶 →', 'en': 'Buy 2 bottles →', 'ko': '2병 구매 →'},
  'gift_buy_3': {'zh': '买 3 瓶 →', 'en': 'Buy 3 bottles →', 'ko': '3병 구매 →'},
  'open_tracked': {'zh': '查看最低价 →', 'en': 'View Lowest Price →', 'ko': '최저가 딜 보기 →'},

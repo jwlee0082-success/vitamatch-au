@@ -31,7 +31,8 @@ SEED_PRODUCTS: list[dict] = [
                 "regular_price": 39.99,
                 "sale_price": 24.99,
                 "discount_pct": 37.5,
-                "image_url": "https://cdn.productimages.coles.com.au/productimages/1/1295588.jpg",
+                # CW offer: do not attach Coles CDN packshot (cross-retailer).
+                "image_url": None,
                 "product_url": "https://www.chemistwarehouse.com.au/buy/101234/blackmores-ubiquinol-coq10-150mg-30-capsules",
             },
             {
@@ -40,7 +41,8 @@ SEED_PRODUCTS: list[dict] = [
                 "regular_price": 36.0,
                 "sale_price": 27.0,
                 "discount_pct": 25.0,
-                "image_url": "https://cdn.productimages.coles.com.au/productimages/1/1295588.jpg",
+                # Image must match THIS Coles product id (1295589), not sibling 1295588.
+                "image_url": "https://cdn.productimages.coles.com.au/productimages/1/1295589.jpg",
                 "product_url": "https://www.coles.com.au/product/blackmores-ubiquinol-coenzyme-q10-150mg-30-pack-1295589",
             },
         ],
@@ -62,7 +64,8 @@ SEED_PRODUCTS: list[dict] = [
                 "regular_price": 29.99,
                 "sale_price": 16.99,
                 "discount_pct": 43.3,
-                "image_url": "https://cdn.productimages.coles.com.au/productimages/1/1295588.jpg",
+                # Was Blackmores CoQ10 Coles CDN — cleared (cross-brand).
+                "image_url": None,
                 "product_url": "https://www.chemistwarehouse.com.au/buy/88421/healthy-care-coenzyme-q10-150mg-100-capsules",
             }
         ],
@@ -84,7 +87,8 @@ SEED_PRODUCTS: list[dict] = [
                 "regular_price": 18.99,
                 "sale_price": 12.99,
                 "discount_pct": 31.6,
-                "image_url": "https://cdn.productimages.coles.com.au/productimages/2/2268988.jpg",
+                # Was Bio Iron 2268988 — cleared (wrong SKU).
+                "image_url": None,
                 "product_url": "https://www.chemistwarehouse.com.au/buy/11290/ferrograd-c-30-tablets",
             },
             {
@@ -93,7 +97,8 @@ SEED_PRODUCTS: list[dict] = [
                 "regular_price": 17.0,
                 "sale_price": 14.0,
                 "discount_pct": 17.6,
-                "image_url": "https://cdn.productimages.coles.com.au/productimages/2/2268988.jpg",
+                "image_url": None,
+                # Placeholder productdetails id — keep URL but no foreign CDN image.
                 "product_url": "https://www.woolworths.com.au/shop/productdetails/123456/ferro-grad-c-30",
             },
         ],
@@ -115,7 +120,8 @@ SEED_PRODUCTS: list[dict] = [
                 "regular_price": 22.99,
                 "sale_price": 14.99,
                 "discount_pct": 34.8,
-                "image_url": "https://cdn.productimages.coles.com.au/productimages/2/2268988.jpg",
+                # Was Bio Iron 2268988 — cleared (wrong SKU).
+                "image_url": None,
                 "product_url": "https://www.chemistwarehouse.com.au/buy/70123/ethical-nutrients-iron-melts-30",
             }
         ],
@@ -137,7 +143,8 @@ SEED_PRODUCTS: list[dict] = [
                 "regular_price": 24.99,
                 "sale_price": 15.99,
                 "discount_pct": 36.0,
-                "image_url": "https://cdn.productimages.coles.com.au/productimages/9/9105868.jpg",
+                # Was Coles B12 150-pack 9105868 — cleared (wrong pack + retailer).
+                "image_url": None,
                 "product_url": "https://www.chemistwarehouse.com.au/buy/55612/blackmores-vitamin-b12-1000mcg-60",
             },
             {
@@ -146,7 +153,8 @@ SEED_PRODUCTS: list[dict] = [
                 "regular_price": 22.0,
                 "sale_price": 17.5,
                 "discount_pct": 20.5,
-                "image_url": "https://cdn.productimages.coles.com.au/productimages/9/9105868.jpg",
+                # product_url id 9105869 — image must match that id, not 9105868 (150 pack).
+                "image_url": "https://cdn.productimages.coles.com.au/productimages/9/9105869.jpg",
                 "product_url": "https://www.coles.com.au/product/blackmores-vitamin-b12-1000mcg-60-pack-9105869",
             },
         ],
@@ -168,7 +176,7 @@ SEED_PRODUCTS: list[dict] = [
                 "regular_price": 19.99,
                 "sale_price": 11.99,
                 "discount_pct": 40.0,
-                "image_url": "https://cdn.productimages.coles.com.au/productimages/8/8168261.jpg",
+                "image_url": None,
                 "product_url": "https://www.chemistwarehouse.com.au/buy/33456/cenovis-vitamin-b-complex-100",
             },
             {
@@ -177,7 +185,8 @@ SEED_PRODUCTS: list[dict] = [
                 "regular_price": 18.0,
                 "sale_price": 12.5,
                 "discount_pct": 30.6,
-                "image_url": "https://cdn.productimages.coles.com.au/productimages/8/8168261.jpg",
+                # Was Coles CDN on a Woolworths URL — cleared (cross-retailer).
+                "image_url": None,
                 "product_url": "https://www.woolworths.com.au/shop/productdetails/778899/cenovis-b-complex-100",
             },
         ],
@@ -199,7 +208,7 @@ SEED_PRODUCTS: list[dict] = [
                 "regular_price": 49.99,
                 "sale_price": 29.99,
                 "discount_pct": 40.0,
-                "image_url": "https://cdn.productimages.coles.com.au/productimages/6/6280475.jpg",
+                "image_url": None,
                 "product_url": "https://www.chemistwarehouse.com.au/buy/65710/swisse-mens-ultivite-120",
             }
         ],
