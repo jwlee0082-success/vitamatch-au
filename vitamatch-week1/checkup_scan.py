@@ -43,7 +43,7 @@ CHECKUP_JPEG_QUALITY = 82
 CHECKUP_TARGET_BYTES = 1600 * 1024
 # Vision transport — keep below Railway/proxy idle limits; allow env override.
 CHECKUP_VISION_TIMEOUT_SEC = int(
-    os.getenv("CHECKUP_VISION_TIMEOUT_SEC") or VISION_HTTP_TIMEOUT_SEC or 45
+    os.getenv("CHECKUP_VISION_TIMEOUT_SEC") or VISION_HTTP_TIMEOUT_SEC or 20
 )
 # 450 truncated mid-JSON on gemini-3.5-flash (finishReason=MAX_TOKENS) → false http errors.
 CHECKUP_MAX_OUTPUT_TOKENS = int(os.getenv("CHECKUP_MAX_OUTPUT_TOKENS") or 1024)

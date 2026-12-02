@@ -97,6 +97,7 @@ from stores import (
     make_user_location_from_text,
     resolve_user_location,
 )
+from perf import timed
 
 _ENV_FILE = Path(__file__).resolve().parent / ".env"
 _GPS_COMPONENT_DIR = Path(__file__).resolve().parent / "frontend_gps"
@@ -113,7 +114,51 @@ _compress_photo_component = components.declare_component(
 if _ENV_FILE.is_file():
     load_dotenv(_ENV_FILE, override=True)
 load_vision_env(env_path=_ENV_FILE if _ENV_FILE.is_file() else None)
-init_db(DB_PATH)
+
+
+@st.cache_resource(show_spinner=False)
+def _ensure_db_ready(db_path_str: str) -> str:
+    """One-shot schema init per process (not per Streamlit rerun)."""
+    init_db(Path(db_path_str))
+    return db_path_str
+
+
+def _db_mtime_token(db_path: Path = DB_PATH) -> float:
+    try:
+        return float(db_path.stat().st_mtime)
+    except OSError:
+        return 0.0
+
+
+@st.cache_data(show_spinner=False, ttl=300)
+def _cached_catalog(db_path_str: str, mtime: float) -> list[dict[str, Any]]:
+    """Deal catalog — reused across symptom/plan/scan rerenders for 5 minutes."""
+    return load_catalog(Path(db_path_str))
+
+
+@st.cache_data(show_spinner=False, ttl=300)
+def _cached_image_indexes(
+    db_path_str: str, mtime: float
+) -> tuple[dict[str, str], dict[str, str]]:
+    catalog = _cached_catalog(db_path_str, mtime)
+    return build_image_brand_index(catalog), build_image_sku_index(catalog)
+
+
+def get_cached_catalog() -> list[dict[str, Any]]:
+    _ensure_db_ready(str(DB_PATH))
+    return _cached_catalog(str(DB_PATH), _db_mtime_token())
+
+
+def warm_image_indexes() -> tuple[dict[str, str], dict[str, str]]:
+    _ensure_db_ready(str(DB_PATH))
+    brands, skus = _cached_image_indexes(str(DB_PATH), _db_mtime_token())
+    st.session_state["_image_brand_index"] = brands
+    st.session_state["_image_sku_index"] = skus
+    return brands, skus
+
+
+# Schema only — never reload the full catalog at import time.
+_ensure_db_ready(str(DB_PATH))
 
 # Ingredient → Ritual/Aesop-inspired bottle palette (body, accent, label, ink).
 BOTTLE_PALETTES: dict[str, tuple[str, str, str, str]] = {
@@ -712,7 +757,9 @@ except Exception:  # noqa: BLE001
 
 
 def _inject_impact_site_verification() -> None:
-    """Patch Streamlit index.html (crawler-visible) and mirror into live <head>."""
+    """Patch Streamlit index.html once per browser session (avoid iframe tax each rerun)."""
+    if st.session_state.get("_impact_meta_injected"):
+        return
     ok = _ensure_impact_meta_file(strict=False)
     print(
         f"[impact-meta] app startup patch={'OK' if ok else 'FAIL'} "
@@ -743,6 +790,7 @@ def _inject_impact_site_verification() -> None:
                 IMPACT_SITE_VERIFICATION_TAG,
             )
             print(f"[impact-meta] app VERIFY LINE: {line}", flush=True)
+    st.session_state["_impact_meta_injected"] = True
     components.html(
         f"""
 <script>
@@ -774,7 +822,7 @@ def _inject_impact_site_verification() -> None:
     )
 
 
-# Patch as early as import time so the next HTML shell fetch includes the meta.
+# Patch once at process start so the next HTML shell fetch includes the meta.
 _ensure_impact_meta_file(strict=False)
 
 CAPSULE_LOGO_SVG = (
@@ -1477,6 +1525,16 @@ st.markdown(
   .stButton > button,
   div.stButton > button {
     margin-bottom: 4px;
+    position: relative;
+    z-index: 1;
+    touch-action: manipulation !important;
+    -webkit-tap-highlight-color: rgba(15, 118, 110, 0.18);
+    transition: transform 0.08s ease, box-shadow 0.12s ease, background 0.12s ease,
+      border-color 0.12s ease, opacity 0.12s ease !important;
+  }
+  .stButton > button:active,
+  div.stButton > button:active {
+    transform: scale(0.985) !important;
   }
   .stButton > button[kind="primary"],
   div.stButton > button[kind="primary"] {
@@ -1485,11 +1543,49 @@ st.markdown(
     color: #fff !important;
     box-shadow: 0 4px 12px rgba(15, 118, 110, 0.18) !important;
   }
+  .stButton > button[kind="primary"]:active,
+  div.stButton > button[kind="primary"]:active {
+    background: #0d9488 !important;
+  }
   .stButton > button[kind="secondary"],
   div.stButton > button[kind="secondary"] {
     background: #ffffff !important;
     border: 1.5px solid #0f766e !important;
     color: #0f766e !important;
+  }
+  .stButton > button[kind="secondary"]:active,
+  div.stButton > button[kind="secondary"]:active {
+    background: #f0fdfa !important;
+  }
+  /* Main content stays under the fixed dock; dock alone captures bottom taps */
+  .block-container {
+    position: relative;
+    z-index: 1;
+  }
+  div[data-testid="stVerticalBlock"]:has(> div[data-testid="stElementContainer"] .vm-bottom-dock) {
+    z-index: 99999 !important;
+  }
+  .cta-row {
+    margin: 0.35rem 0 1.1rem !important;
+  }
+  /* Symptom hit targets: always above faces, never under the dock */
+  div[data-testid="stColumn"]:has(.sym-face)
+    > div[data-testid="stVerticalBlock"]
+    > div[data-testid="stElementContainer"]:has(.sym-face)
+    + div[data-testid="stElementContainer"] {
+    z-index: 3 !important;
+    pointer-events: auto !important;
+  }
+  div[data-testid="stColumn"]:has(.sym-face) button {
+    touch-action: manipulation !important;
+    cursor: pointer !important;
+  }
+  .sym-face {
+    transition: border-color 0.12s ease, box-shadow 0.12s ease, background 0.12s ease,
+      transform 0.08s ease !important;
+  }
+  .sym-face.on {
+    transform: translateY(-1px);
   }
   /* Shared summary panel — same tone as deal / solution cards. */
   .vm-panel {
@@ -6008,18 +6104,10 @@ def hero_html(
     return f'<div class="{cls}"{style}><h1>{body}{cursor}</h1>{sub}{rail}</div>'
 
 
-def type_bot_message(key: str, text: str, *, chars_per_tick: int = 4, delay: float = 0.012) -> None:
-    """Typewriter bot message once per key; instant on later reruns."""
+def type_bot_message(key: str, text: str, *, chars_per_tick: int = 4, delay: float = 0.0) -> None:
+    """Bot copy once per key — instant render (no sleep) for mobile snappiness."""
     typed: set = st.session_state.typed_keys
     slot = st.empty()
-    if key in typed:
-        slot.markdown(bubble_html(text), unsafe_allow_html=True)
-        return
-
-    for i in range(0, len(text), chars_per_tick):
-        shown = text[: i + chars_per_tick]
-        slot.markdown(bubble_html(shown, show_cursor=True), unsafe_allow_html=True)
-        time.sleep(delay)
     slot.markdown(bubble_html(text), unsafe_allow_html=True)
     typed.add(key)
     st.session_state.typed_keys = typed
@@ -6032,41 +6120,13 @@ def type_hero_message(
     accent: str = "",
     subtitle: str = "",
     chars_per_tick: int = 1,
-    delay: float = 0.03,
+    delay: float = 0.0,
     in_hero: bool = False,
     customs_rail: bool = False,
 ) -> None:
-    """Large Cal-AI-style typewriter for the Step 1 hero question."""
+    """Step 1 hero question — instant paint (typewriter sleep removed for AU mobile)."""
     typed: set = st.session_state.typed_keys
     slot = st.empty()
-    if key in typed:
-        slot.markdown(
-            hero_html(
-                text,
-                accent=accent,
-                subtitle=subtitle,
-                show_subtitle=True,
-                in_hero=in_hero,
-                customs_rail=customs_rail,
-            ),
-            unsafe_allow_html=True,
-        )
-        return
-
-    for i in range(0, len(text), max(1, chars_per_tick)):
-        shown = text[: i + chars_per_tick]
-        slot.markdown(
-            hero_html(
-                shown,
-                show_cursor=True,
-                accent=accent,
-                subtitle=subtitle,
-                in_hero=in_hero,
-                customs_rail=False,
-            ),
-            unsafe_allow_html=True,
-        )
-        time.sleep(delay)
     slot.markdown(
         hero_html(
             text,
@@ -6350,12 +6410,13 @@ def render_symptom_step() -> None:
         use_container_width=True,
         disabled=not can_continue,
     ):
-        nutrients = gather_nutrients(
-            st.session_state.selected_symptoms,
-            st.session_state.other_text,
-        )
-        st.session_state.selected_nutrients = [n["name"] for n in nutrients]
-        st.session_state.flow_step = 2
+        with timed("plan_from_symptoms", detail=f"n={len(st.session_state.selected_symptoms)}"):
+            nutrients = gather_nutrients(
+                st.session_state.selected_symptoms,
+                st.session_state.other_text,
+            )
+            st.session_state.selected_nutrients = [n["name"] for n in nutrients]
+            st.session_state.flow_step = 2
         st.rerun()
 
     if not can_continue:
@@ -7417,20 +7478,27 @@ def render_recommend_step() -> None:
     rows: list[Recommendation] = []
     catalog: list[dict[str, Any]] = []
     try:
-        catalog = load_catalog(DB_PATH)
-        st.session_state["_image_brand_index"] = build_image_brand_index(catalog)
-        st.session_state["_image_sku_index"] = build_image_sku_index(catalog)
-        per_nutrient, rows = recommend_for_selected_nutrients(
-            prefer or selected_names,
-            nutrient_labels=selected_names,
-            max_price=float(budget),
-            retailer=retailer_filter,
-            limit=int(limit),
-            catalog=catalog,
-            user_location=origin.as_dict(),
-        )
+        with timed("recommend_load_catalog"):
+            catalog = get_cached_catalog()
+            warm_image_indexes()
+        with timed(
+            "recommend_rank_deals",
+            detail=f"nutrients={len(selected_names)} limit={limit}",
+        ):
+            per_nutrient, rows = recommend_for_selected_nutrients(
+                prefer or selected_names,
+                nutrient_labels=selected_names,
+                max_price=float(budget),
+                retailer=retailer_filter,
+                limit=int(limit),
+                catalog=catalog,
+                user_location=origin.as_dict(),
+            )
     except Exception as exc:  # noqa: BLE001
-        st.error(f"Could not load recommendations: {exc}")
+        st.warning(
+            t("empty_deals", lang)
+            + f" ({type(exc).__name__})"
+        )
 
     def _render_deal_grid(
         deal_rows: list[Recommendation],
@@ -8127,7 +8195,7 @@ def render_ai_purchase_report(
     include_pass_checkup: bool = True,
 ) -> None:
     """Dense AI purchase decision report (badges, Smart Save, synergy, share, duty-free)."""
-    cat = catalog if catalog is not None else load_catalog()
+    cat = catalog if catalog is not None else get_cached_catalog()
     peers = peer_unit_prices(baseline.main_ingredient, cat)
     badges = build_score_badges(
         ingredient=baseline.main_ingredient,
@@ -8474,9 +8542,8 @@ def render_checkup_nutrient_deals(selected_names: list[str], *, key_prefix: str 
     per_nutrient: list[tuple[str, Recommendation]] = []
     rows: list[Recommendation] = []
     try:
-        catalog = load_catalog(DB_PATH)
-        st.session_state["_image_brand_index"] = build_image_brand_index(catalog)
-        st.session_state["_image_sku_index"] = build_image_sku_index(catalog)
+        catalog = get_cached_catalog()
+        warm_image_indexes()
         per_nutrient, rows = recommend_for_selected_nutrients(
             prefer or selected_names,
             nutrient_labels=selected_names,
@@ -8489,7 +8556,7 @@ def render_checkup_nutrient_deals(selected_names: list[str], *, key_prefix: str 
             user_location=origin.as_dict(),
         )
     except Exception as exc:  # noqa: BLE001
-        st.error(f"Could not load recommendations: {exc}")
+        st.warning(t("empty_deals", lang) + f" ({type(exc).__name__})")
         return
 
     st.markdown(
@@ -9089,10 +9156,9 @@ def render_scan_result(scan) -> None:
     st.markdown(f"### {t('scan_deal', lang)}")
     origin = render_location_panel(key_prefix="scan")
     deals = find_matching_deals(scan, limit=3)
-    catalog = load_catalog(DB_PATH) if db_ready() else []
+    catalog = get_cached_catalog() if db_ready() else []
     if catalog:
-        st.session_state["_image_brand_index"] = build_image_brand_index(catalog)
-        st.session_state["_image_sku_index"] = build_image_sku_index(catalog)
+        warm_image_indexes()
 
     if deals:
         for row in deals:
@@ -9209,14 +9275,22 @@ def render_scan_mode() -> None:
             mime = str(compressed.get("mime") or "image/jpeg")
             filename_hint = str(compressed.get("name") or "")
             with st.spinner(t("scan_analyzing", lang)):
-                result = analyze_upload_or_fallback(
-                    raw,
-                    mime=mime,
-                    session_id=ensure_anon_session_id(),
-                    use_vision=has_key,
-                    filename_hint=filename_hint,
-                    lang=lang,
-                )
+                with timed("scan_vision_analyze", detail=f"vision={has_key}"):
+                    try:
+                        result = analyze_upload_or_fallback(
+                            raw,
+                            mime=mime,
+                            session_id=ensure_anon_session_id(),
+                            use_vision=has_key,
+                            filename_hint=filename_hint,
+                            lang=lang,
+                        )
+                    except Exception as exc:  # noqa: BLE001
+                        st.warning(t("vision_busy", lang))
+                        st.caption(f"{type(exc).__name__}")
+                        result = None
+            if result is None:
+                st.stop()
             _persist_scan(result.scan)
             st.session_state.scan_inline_result = True
             st.session_state.scan_status_kind = result.status
@@ -9289,14 +9363,22 @@ def render_scan_mode() -> None:
                             st.session_state.get("scan_compressed_name") or ""
                         )
                         with st.spinner(t("scan_analyzing", lang)):
-                            result = analyze_upload_or_fallback(
-                                raw,
-                                mime=mime,
-                                session_id=ensure_anon_session_id(),
-                                use_vision=has_key,
-                                filename_hint=fname,
-                                lang=lang,
-                            )
+                            with timed("scan_vision_retry", detail=f"vision={has_key}"):
+                                try:
+                                    result = analyze_upload_or_fallback(
+                                        raw,
+                                        mime=mime,
+                                        session_id=ensure_anon_session_id(),
+                                        use_vision=has_key,
+                                        filename_hint=fname,
+                                        lang=lang,
+                                    )
+                                except Exception as exc:  # noqa: BLE001
+                                    st.warning(t("vision_busy", lang))
+                                    st.caption(f"{type(exc).__name__}")
+                                    result = None
+                        if result is None:
+                            st.stop()
                         _persist_scan(result.scan)
                         st.session_state.scan_status_kind = result.status
                         if result.status in {"vision", "cache"}:
@@ -9474,19 +9556,20 @@ def render_privacy_footer() -> None:
 
 
 def main() -> None:
-    # Keep Impact verification meta in the live top-level <head> every run.
-    _inject_impact_site_verification()
-    init_state()
-    # Per-run locks / deferred clears (must not survive into the next script run).
-    st.session_state.pop("_loc_panel_rendered", None)
-    st.session_state.pop("_checkup_panel_rendered", None)
-    st.session_state.pop("_medical_disclaimer_rendered", None)
-    _apply_pending_other_text_clear()
-    # First visit: request browser location once while user_location is empty.
-    maybe_auto_geolocate()
-    _sync_nav_from_mode()
-    render_brand_header()
-    render_funnel_strip()
+    with timed("initial_load"):
+        # Impact meta once per browser session — not every Streamlit rerun.
+        _inject_impact_site_verification()
+        init_state()
+        # Per-run locks / deferred clears (must not survive into the next script run).
+        st.session_state.pop("_loc_panel_rendered", None)
+        st.session_state.pop("_checkup_panel_rendered", None)
+        st.session_state.pop("_medical_disclaimer_rendered", None)
+        _apply_pending_other_text_clear()
+        # First visit: request browser location once while user_location is empty.
+        maybe_auto_geolocate()
+        _sync_nav_from_mode()
+        render_brand_header()
+        render_funnel_strip()
 
     nav_root = st.session_state.get("nav_root") or "symptoms"
     mode = st.session_state.app_mode
@@ -9498,22 +9581,27 @@ def main() -> None:
         elif scan_kind == "checkup" or mode == "checkup":
             st.session_state.app_mode = "checkup"
             st.session_state.scan_kind = "checkup"
-            render_checkup_mode()
+            with timed("scan_checkup_panel"):
+                render_checkup_mode()
         else:
             st.session_state.app_mode = "scan"
             st.session_state.scan_kind = "bottle"
-            render_scan_mode()
+            with timed("scan_bottle_panel"):
+                render_scan_mode()
     else:
         st.session_state.app_mode = "guide"
         st.session_state.nav_root = "symptoms"
         step = int(st.session_state.flow_step)
         render_progress(step)
         if step <= 1:
-            render_symptom_step()
+            with timed("symptom_step"):
+                render_symptom_step()
         elif step == 2:
-            render_solution_step()
+            with timed("solution_step"):
+                render_solution_step()
         else:
-            render_recommend_step()
+            with timed("recommend_step"):
+                render_recommend_step()
 
     render_medical_disclaimer()
     render_privacy_footer()
