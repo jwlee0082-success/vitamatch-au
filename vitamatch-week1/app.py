@@ -132,8 +132,23 @@ def _db_mtime_token(db_path: Path = DB_PATH) -> float:
 
 @st.cache_data(show_spinner=False, ttl=300)
 def _cached_catalog(db_path_str: str, mtime: float) -> list[dict[str, Any]]:
-    """Deal catalog — reused across symptom/plan/scan rerenders for 5 minutes."""
+    """Locked SKU catalog — reused across symptom/plan/scan rerenders for 5 minutes."""
     return load_catalog(Path(db_path_str))
+
+
+@st.cache_resource(show_spinner=False)
+def _cached_affiliate_partners() -> tuple[dict[str, str], ...]:
+    """Enabled affiliate partner snapshots (config rarely changes)."""
+    from affiliates_config import enabled_partners
+
+    return tuple(
+        {
+            "partner_id": p.partner_id,
+            "retailer_name": p.retailer_name,
+            "domains": ",".join(p.domains),
+        }
+        for p in enabled_partners()
+    )
 
 
 @st.cache_data(show_spinner=False, ttl=300)
@@ -146,6 +161,7 @@ def _cached_image_indexes(
 
 def get_cached_catalog() -> list[dict[str, Any]]:
     _ensure_db_ready(str(DB_PATH))
+    _cached_affiliate_partners()
     return _cached_catalog(str(DB_PATH), _db_mtime_token())
 
 
@@ -1099,7 +1115,7 @@ st.markdown(
     margin: 0 auto !important;
     padding-top: 0.35rem !important;
     /* Clear fixed bottom dock (Symptoms / Scan / Language) so CTAs never overlap */
-    padding-bottom: 100px !important;
+    padding-bottom: 120px !important;
     padding-left: 0.85rem !important;
     padding-right: 0.85rem !important;
   }
@@ -1567,6 +1583,16 @@ st.markdown(
   }
   .cta-row {
     margin: 0.35rem 0 1.1rem !important;
+  }
+  /* Keep last-page primary CTAs above the fixed dock (touch-safe) */
+  .cta-row + div[data-testid="stElementContainer"],
+  div[data-testid="stElementContainer"]:has(.deals-flow-mark) {
+    position: relative;
+    z-index: 2;
+    pointer-events: auto !important;
+  }
+  .block-container {
+    padding-bottom: 120px !important;
   }
   /* Symptom hit targets: always above faces, never under the dock */
   div[data-testid="stColumn"]:has(.sym-face)
@@ -4180,7 +4206,7 @@ st.markdown(
     width: 100% !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
-    padding-bottom: 100px !important;
+    padding-bottom: 120px !important;
     display: flex;
     flex-direction: column;
     gap: 0;
@@ -4802,7 +4828,7 @@ st.markdown(
       padding-left: 0.7rem !important;
       padding-right: 0.7rem !important;
       padding-top: 0.2rem !important;
-      padding-bottom: 100px !important;
+      padding-bottom: 120px !important;
     }
     .vm-header {
       margin-left: -0.7rem;
@@ -6294,8 +6320,9 @@ def safe_image_url(url: str | None, *, fallback: str | None = None) -> str:
 
 
 def toggle_symptom(symptom_id: str) -> None:
+    """on_click callback — mutates session_state once; Streamlit reruns after."""
     lang = current_lang()
-    selected = list(st.session_state.selected_symptoms)
+    selected = list(st.session_state.get("selected_symptoms") or [])
     if symptom_id in selected:
         selected = [s for s in selected if s != symptom_id]
         if symptom_id == OTHER_ID:
@@ -6352,14 +6379,15 @@ def render_choice_grid() -> None:
                     "</div>",
                     unsafe_allow_html=True,
                 )
-                if st.button(
+                # on_click updates state without an extra manual st.rerun().
+                st.button(
                     item["title"],
                     key=f"opt_{item['id']}",
                     type="primary" if is_on else "secondary",
                     use_container_width=True,
-                ):
-                    toggle_symptom(item["id"])
-                    st.rerun()
+                    on_click=toggle_symptom,
+                    args=(item["id"],),
+                )
 
 
 def render_symptom_step() -> None:
@@ -6637,7 +6665,14 @@ def img_src_attr(url: str) -> str:
     return esc(url)
 
 
-def nearest_store_html(nearest: NearestStore | None, retailer: str) -> str:
+def nearest_store_html(
+    nearest: NearestStore | None,
+    retailer: str,
+    *,
+    live_price_url: str | None = None,
+    strength_line: str | None = None,
+) -> str:
+    """Offline NEARBY card — same mint box design; no firm price claims."""
     lang = current_lang()
     box = (
         "margin:0.65rem 0 0;padding:0.7rem 0.75rem;background:#F9FAF8;"
@@ -6647,14 +6682,27 @@ def nearest_store_html(nearest: NearestStore | None, retailer: str) -> str:
         "margin:0 0 0.28rem;font-size:0.7rem;font-weight:800;letter-spacing:0.04em;"
         "text-transform:uppercase;color:#059669;white-space:nowrap;display:block;"
     )
+    strength_html = (
+        f'<p class="nearest-meta" style="margin:0 0 0.35rem;font-size:0.72rem;color:#475569;'
+        f'line-height:1.4;font-weight:600;display:block;">{esc(strength_line)}</p>'
+        if (strength_line or "").strip()
+        else ""
+    )
+    live_href = esc(live_price_url) if (live_price_url or "").strip() else ""
+    live_cta = (
+        teal_pill_cta_html(live_href, t("check_live_price_stock", lang))
+        if live_href
+        else ""
+    )
     if nearest is None:
-        # No coords, or closest same-retailer branch is >50 km away.
-        meta = t("location_need_fix", lang)
+        meta = t("location_need_gps", lang)
         return (
-            f'<div class="nearest-box" style="{box}">'
+            f'<div class="nearest-box offline-track" style="{box}">'
             f'<p class="nearest-label" style="{label_s}">{esc(t("nearby", lang))}</p>'
-            f'<p class="nearest-meta" style="margin:0;font-size:0.72rem;color:#64748B;'
+            f"{strength_html}"
+            f'<p class="nearest-meta" style="margin:0 0 0.45rem;font-size:0.72rem;color:#64748B;'
             f'line-height:1.4;display:block;">{esc(meta)}</p>'
+            f"{live_cta}"
             "</div>"
         )
     drive = getattr(nearest, "drive_minutes", None) or max(1, int(round(nearest.distance_km / 28.0 * 60)))
@@ -6679,16 +6727,19 @@ def nearest_store_html(nearest: NearestStore | None, retailer: str) -> str:
             if nearest.distance_km >= 0.1
             else f"Under 100 m · ~{nearest.walk_minutes} min walk"
         )
+    maps = teal_pill_cta_html(nearest.maps_url, t("maps_cta", lang)) if nearest.maps_url else ""
     return (
-        f'<div class="nearest-box" style="{box}">'
+        f'<div class="nearest-box offline-track" style="{box}">'
         f'<p class="nearest-label" style="{label_s}">{esc(t("nearby", lang))}</p>'
         f'<p class="nearest-name" style="margin:0 0 0.18rem;font-size:0.84rem;font-weight:700;'
         f'color:#0F172A;line-height:1.35;display:block;">{esc(nearest.name)}</p>'
         f'<p class="nearest-meta" style="margin:0 0 0.12rem;font-size:0.72rem;color:#64748B;'
         f'line-height:1.4;display:block;">{esc(nearest.address)}</p>'
-        f'<p class="nearest-meta" style="margin:0 0 0.45rem;font-size:0.72rem;color:#64748B;'
+        f'<p class="nearest-meta" style="margin:0 0 0.35rem;font-size:0.72rem;color:#64748B;'
         f'line-height:1.4;display:block;">{esc(dist)}</p>'
-        f"{teal_pill_cta_html(nearest.maps_url, t('maps_cta', lang))}"
+        f"{strength_html}"
+        f"{live_cta}"
+        f'{("<div style=\"height:0.35rem;\"></div>" + maps) if maps else ""}'
         "</div>"
     )
 
@@ -6705,7 +6756,10 @@ def render_deal_card(
     nutrient_label: str | None = None,
 ) -> str:
     # Flat one-line HTML: Streamlit markdown treats indented blocks as code.
-    # Single-Offer guard: image/price/url/retailer from ONE offer only.
+    # Single-SKU lock: all commercial fields from one catalog SkuRecord.
+    # Visual chrome (mint card / badges / teal CTA) is intentionally unchanged.
+    from affiliates_config import affiliate_links_for_product, validate_outbound_affiliate
+    from affiliate import build_affiliate_url
     from offer_integrity import (
         coerce_retailer_to_url,
         format_verified_date,
@@ -6715,43 +6769,49 @@ def render_deal_card(
 
     image_brands = st.session_state.get("_image_brand_index")
     image_skus = st.session_state.get("_image_sku_index")
-    product_url = getattr(row, "product_url", None)
-    store = coerce_retailer_to_url(row.best_retailer, product_url) or "Store"
-    # Never render a retailer badge that disagrees with the outbound URL domain.
-    if product_url and not retailer_matches_product_url(store, product_url):
-        store = coerce_retailer_to_url(None, product_url) or "Store"
+    offline_url = getattr(row, "offline_product_url", None) or getattr(row, "product_url", None)
+    store = coerce_retailer_to_url(
+        getattr(row, "offline_retailer", None) or row.best_retailer,
+        offline_url,
+    ) or "Store"
+    if offline_url and not retailer_matches_product_url(store, offline_url):
+        store = coerce_retailer_to_url(None, offline_url) or "Store"
+    # Image only from this SKU (catalog image or packshot derived from offline_url).
     photo = resolve_verified_image_url(
         product_id=row.product_id,
         brand=row.brand,
         product_name=row.product_name,
         image_url=row.image_url,
-        product_url=product_url,
+        product_url=offline_url,
         retailer=store,
         image_brands=image_brands,
         image_skus=image_skus,
     )
     if not photo:
-        photo = retailer_packshot_from_product_url(product_url)
+        photo = retailer_packshot_from_product_url(offline_url)
     title = display_title(row)
     pack = pack_size_label(row)
+    verified_flag = bool(getattr(row, "price_verified", False))
     verified_at = getattr(row, "price_verified_at", None)
-    price_ok = is_price_verified(verified_at)
-    has_off = (
-        price_ok
-        and row.discount_pct is not None
-        and row.discount_pct > 0
-    )
+    price_ok = verified_flag and is_price_verified(verified_at)
+    has_off = price_ok and row.discount_pct is not None and row.discount_pct > 0
     has_was = (
         price_ok
         and row.regular_price is not None
         and row.regular_price > row.sale_price
     )
-    unit = (
-        f"{_aud(row.unit_price)} / unit"
-        if price_ok and row.unit_price is not None
-        else ""
-    )
     lang = current_lang()
+    strength = getattr(row, "strength", None)
+    unit_count = getattr(row, "unit_count", None)
+    upe = getattr(row, "unit_price_estimate", None)
+    strength_bits = []
+    if strength:
+        strength_bits.append(str(strength))
+    if unit_count:
+        strength_bits.append(f"{int(unit_count)} pack" if lang == LANG_EN else f"{int(unit_count)}")
+    if upe is not None and upe > 0:
+        strength_bits.append(f"~{_aud(float(upe))}/unit")
+    strength_line = " · ".join(strength_bits) if strength_bits else (pack or None)
     why = (row.reason or "Matched to your recommended nutrients and current AU deals.").split(";")[0].strip()
     why = localize_reason(re.sub(r"\s+", " ", why), lang)
     why = clip_copy(why, max_chars=88)
@@ -6765,29 +6825,60 @@ def render_deal_card(
         rank_label = f"가격 {rank}위"
     else:
         rank_label = f"第 {rank} 低价"
-    # Prefer product_url over affiliate when domains diverge (resolve_deal_url already
-    # wraps tracking). Integrity sanitize clears mismatched affiliate_url upstream.
-    aff_url = resolve_deal_url(
-        product_url,
-        getattr(row, "affiliate_url", None),
+    weekly = bool(getattr(row, "is_weekly_deal", False))
+    weekly_html = (
+        f'<span class="weekly-deal" style="display:inline-flex;align-items:center;'
+        f'margin:0 0.4rem 0.35rem 0;padding:0.2rem 0.5rem;border-radius:7px;'
+        f'font-size:0.7rem;font-weight:750;white-space:nowrap;line-height:1.2;'
+        f'background:#ECFDF5;color:#0F766E;">{esc(t("weekly_deal_badge", lang))}</span>'
+        if weekly
+        else ""
     )
-    href = esc(aff_url) if aff_url else ""
-    if price_ok:
-        verified_day = format_verified_date(verified_at)
-        aff_note = t("affiliate_note_verified", lang).format(
-            date=verified_day or verified_at or ""
+
+    # —— Online track (enabled affiliate partners only) ——
+    online_links = affiliate_links_for_product(
+        brand=row.brand or "",
+        product_name=row.product_name or title,
+    )
+    online_btns = []
+    for link in online_links:
+        ok, _partner = validate_outbound_affiliate(
+            retailer_name=link["retailer_name"],
+            url=link["product_url"],
         )
-    else:
-        aff_note = t("check_current_price", lang).format(retailer=store)
-    cta = (
-        f"{teal_pill_cta_html(href, t('view_deal', lang))}"
-        f'<p class="aff-note" style="margin:0.4rem 0 0;font-size:0.7rem;font-weight:600;'
-        f'color:#6B7280;text-align:center;display:block;">'
-        f"{esc(aff_note)}</p>"
-        if href
-        else teal_pill_cta_html("", t("link_unavailable", lang))
+        if not ok:
+            continue
+        href = esc(build_affiliate_url(link["product_url"]))
+        label = t("buy_at_partner", lang).format(retailer=link["retailer_name"])
+        online_btns.append(teal_pill_cta_html(href, label))
+    online_block = ""
+    if online_btns:
+        online_block = (
+            '<div class="online-track" style="margin:0.35rem 0 0;display:flex;'
+            'flex-direction:column;gap:0.35rem;width:100%;box-sizing:border-box;">'
+            f'<p style="margin:0;font-size:0.7rem;font-weight:800;letter-spacing:0.04em;'
+            f'text-transform:uppercase;color:#0F766E;">{esc(t("online_buy_label", lang))}</p>'
+            + "".join(online_btns)
+            + f'<p class="aff-note" style="margin:0.15rem 0 0;font-size:0.68rem;font-weight:600;'
+            f'color:#6B7280;text-align:center;display:block;">'
+            f'{esc(t("affiliate_disclosure_short", lang))}</p>'
+            "</div>"
+        )
+
+    # —— Offline track (NEARBY + Check Live Price & Stock) ——
+    nearest_block = nearest_store_html(
+        nearest,
+        store,
+        live_price_url=offline_url,
+        strength_line=strength_line,
     )
-    nearest_block = nearest_store_html(nearest, store)
+    offline_wrap = (
+        f'<div class="offline-track-wrap" style="margin:0.15rem 0 0;">'
+        f'<p style="margin:0 0 0.15rem;font-size:0.7rem;font-weight:800;letter-spacing:0.04em;'
+        f'text-transform:uppercase;color:#0F766E;">{esc(t("offline_guide_label", lang))}</p>'
+        f"{nearest_block}</div>"
+    )
+
     brand_label = clean_product_name(row.brand)
     initial = (re.sub(r"[^A-Za-z0-9]", "", brand_label) or "V")[0].upper()
     img_wrap = (
@@ -6853,21 +6944,13 @@ def render_deal_card(
             f"</div>"
         )
     else:
-        # Unverified scrapes must not look like a live confirmed price.
+        # Unverified: never show Price verified; lead with strength / check-live guidance.
         price_html = (
             f'<span class="deal-price deal-price-check" style="display:inline-block;margin:0;'
             f'font-size:1.05rem;font-weight:750;letter-spacing:-0.02em;color:#0B1220;'
-            f'line-height:1.3;">{esc(t("check_current_price", lang).format(retailer=store))}</span>'
+            f'line-height:1.3;">{esc(strength_line or t("check_current_price", lang).format(retailer=store))}</span>'
         )
-        last_listed = ""
-        if row.sale_price and row.sale_price > 0:
-            last_listed = (
-                f'<div class="deal-last-listed" style="display:block;margin:0.25rem 0 0;'
-                f'color:#94A3B8;font-size:0.72rem;font-weight:600;line-height:1.35;">'
-                f'{esc(t("last_listed_price", lang))} {_aud(row.sale_price)}</div>'
-            )
-        price_meta = last_listed
-    # Nutrient pill lives inside the card top — never a floating sibling markdown.
+        price_meta = ""
     nutrient_html = ""
     if (nutrient_label or "").strip():
         tag = nutrient_deal_tag_html(nutrient_label or "", lang=lang).replace(
@@ -6880,7 +6963,6 @@ def render_deal_card(
             'background:#FFFFFF;box-sizing:border-box;">'
             f"{tag}</div>"
         )
-    # Block rows + explicit gaps — Streamlit KaTeX must not see raw $ amounts.
     return (
         '<article class="deal-card" style="background:#FFFFFF;border:1px solid rgba(15,23,42,0.07);'
         'border-radius:18px;overflow:hidden;display:flex;flex-direction:column;width:100%;'
@@ -6899,6 +6981,7 @@ def render_deal_card(
         f"{esc(rank_label)}</span>"
         f'<span class="store" style="{badge}background:#F1F5F9;color:#0B1220;">'
         f"{esc(store)}</span>"
+        f"{weekly_html}"
         f"{off_html}"
         "</div>"
         f'<div class="deal-brand" style="display:block;margin:0.25rem 0 0;color:#64748B;'
@@ -6912,10 +6995,9 @@ def render_deal_card(
         f'<div class="deal-unit" style="display:block;margin:0.1rem 0 0;color:#94A3B8;'
         f'font-size:0.72rem;font-weight:600;line-height:1.35;">'
         f'{esc(row.main_ingredient or "Supplement")}'
-        f'{(" · " + esc(pack)) if pack else ""}'
-        f'{(" · " + unit) if unit else ""}</div>'
-        f"{cta}"
-        f"{nearest_block}"
+        f'{(" · " + esc(pack)) if pack else ""}</div>'
+        f"{online_block}"
+        f"{offline_wrap}"
         "</div></article>"
     )
 
@@ -7430,66 +7512,71 @@ def render_tracked_deal_button(
     label: str | None = None,
     button_type: str = "primary",
 ) -> None:
-    """Streamlit CTA that writes click_logs then exposes the affiliate URL.
+    """Optional Streamlit CTA for offline live-price check (click-logged).
 
-    After the first click, View deal + Open affiliate deal sit on one row:
-    outline secondary (view) | teal primary link (open).
+    Prefer in-card online/offline HTML CTAs on Deals. This helper remains for
+    checkup/scan flows that still mount a Streamlit button under the card.
     """
+    from offer_integrity import is_price_verified
+
     lang = current_lang()
     meta = deal_link_meta(row)
-    url = resolve_deal_url(meta.get("product_url"), meta.get("affiliate_url"))
+    # Prefer locked offline product URL for local stock/price checks.
+    offline = getattr(row, "offline_product_url", None) or meta.get("product_url")
+    url = resolve_deal_url(offline, None)
     if not url:
         st.caption(t("link_unavailable", lang))
         return
-    btn_label = label or t("view_deal", lang)
+    btn_label = label or t("check_live_price_stock", lang)
     open_key = f"aff_open_{key}"
     open_url = st.session_state.get(open_key)
+    store = (
+        getattr(row, "offline_retailer", None)
+        or meta.get("retailer")
+        or "Store"
+    )
+    price_ok = bool(getattr(row, "price_verified", False)) and is_price_verified(
+        getattr(row, "price_verified_at", None)
+    )
 
     def _record_click() -> None:
-        # Anonymous session_id only — no name/email/account PII.
         log_click(
             product_name=str(meta["product_name"]),
-            retailer=meta.get("retailer"),
-            sale_price=meta.get("sale_price"),
+            retailer=store,
+            sale_price=meta.get("sale_price") if price_ok else None,
             flow_type=flow_type,
             session_id=ensure_anon_session_id(),
         )
         log_funnel_event(
-            "affiliate_click",
+            "offline_live_price_click",
             flow_type=flow_type,
             product_id=getattr(row, "product_id", "") or "",
             product_name=str(meta["product_name"]),
-            retailer=meta.get("retailer") or "",
-            sale_price=meta.get("sale_price"),
+            retailer=store or "",
+            sale_price=meta.get("sale_price") if price_ok else None,
         )
         st.session_state[open_key] = url
 
     if open_url:
-        from offer_integrity import is_price_verified
-
-        store = meta.get("retailer") or "Store"
-        if is_price_verified(getattr(row, "price_verified_at", None)):
+        if price_ok:
             note = t("affiliate_note_verified", lang).format(
                 date=getattr(row, "price_verified_at", "") or ""
             )
         else:
             note = t("check_current_price", lang).format(retailer=store)
-        # Single teal outbound pill — no underlined text links.
         st.markdown(
-            f"{teal_pill_cta_html(open_url, label or t('open_tracked', lang))}"
+            f"{teal_pill_cta_html(open_url, btn_label)}"
             f'<p class="aff-note">{esc(note)}</p>',
             unsafe_allow_html=True,
         )
         return
 
-    # First tap logs the click, then reveals the teal outbound button on rerun.
     tap_label = btn_label.strip()
     if not tap_label.endswith("→"):
         tap_label = f"{tap_label} →"
     btn_kind = "secondary" if button_type == "secondary" else "primary"
-    if st.button(tap_label, key=key, use_container_width=True, type=btn_kind):
-        _record_click()
-        st.rerun()
+    if st.button(tap_label, key=key, use_container_width=True, type=btn_kind, on_click=_record_click):
+        pass
 
 
 def render_recommend_step() -> None:
@@ -7592,13 +7679,10 @@ def render_recommend_step() -> None:
                     ),
                     unsafe_allow_html=True,
                 )
-                render_tracked_deal_button(
-                    row,
-                    flow_type="guide",
-                    key=f"{key_prefix}_{rank}_{row.product_id}",
-                )
+                # Outbound CTAs live inside the card (online affiliates + offline
+                # Check Live Price). Avoid a second overlapping View Lowest Price.
             except Exception:
-                st.info(f"{row.brand} · {row.product_name} · A${row.sale_price:.2f}")
+                st.info(f"{row.brand} · {row.product_name}")
 
     if not rows and not per_nutrient:
         st.markdown(

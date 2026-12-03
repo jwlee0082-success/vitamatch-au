@@ -238,7 +238,16 @@ class Recommendation:
     affiliate_url: str | None = None
     # Live price verification stamp only — never copy scraped_at here.
     price_verified_at: str | None = None
+    price_verified: bool = False
     scraped_at: str | None = None
+    # Locked SKU metadata (from catalog_data.SkuRecord).
+    strength: str | None = None
+    unit_count: int | None = None
+    unit_price_estimate: float | None = None
+    is_weekly_deal: bool = False
+    deal_updated_at: str | None = None
+    offline_retailer: str | None = None
+    offline_product_url: str | None = None
     # Nearest physical branch for best_retailer vs current user_location.
     nearest_store_name: str | None = None
     nearest_store_address: str | None = None
@@ -603,139 +612,15 @@ def unit_price(
 
 
 def load_catalog(db_path: Path = DB_PATH) -> list[dict[str, Any]]:
-    """One row per product_id with the current best (cheapest) deal.
+    """Locked single-SKU catalog via catalog_data (no cross-source field mixing)."""
+    from catalog_data import get_catalog_dicts
 
-    Commercial fields (retailer, price, url, image, affiliate) always come from
-    the same weekly_deals row. Never borrow a photo from another retailer row.
-    """
-    from offer_integrity import sanitize_offer_dict
-
-    init_db(db_path)
-    with get_connection(db_path) as conn:
-        rows = conn.execute(
-            """
-            SELECT
-                m.product_id,
-                m.brand,
-                m.product_name,
-                m.main_ingredient,
-                m.dose_amount,
-                m.dose_unit,
-                m.total_count,
-                m.daily_serving,
-                m.health_tags,
-                d.retailer,
-                d.sale_price,
-                d.regular_price,
-                d.discount_pct,
-                d.product_url,
-                d.image_url,
-                d.raw_title,
-                d.affiliate_url,
-                d.scraped_at,
-                d.price_verified_at
-            FROM products_master m
-            JOIN weekly_deals d ON d.product_id = m.product_id
-            WHERE d.sale_price IS NOT NULL
-            ORDER BY m.product_id, d.sale_price ASC
-            """
-        ).fetchall()
-
-    best: dict[str, dict[str, Any]] = {}
-    for row in rows:
-        pid = row["product_id"]
-        sale = to_float(row["sale_price"])
-        if sale is None:
-            continue
-        current = best.get(pid)
-        image_url = clean(row["image_url"]) or None
-        if image_url and "static.example" in image_url:
-            image_url = None
-        has_photo = bool(image_url and image_url.startswith(("http://", "https://")))
-        current_photo = bool(
-            current
-            and current.get("image_url")
-            and str(current["image_url"]).startswith(("http://", "https://"))
-        )
-        # Prefer cheaper; at the same price prefer a real product photo on THAT row.
-        # Never mix fields across product_ids or across different deal rows.
-        take = current is None or sale < current["sale_price"] or (
-            sale == current["sale_price"] and has_photo and not current_photo
-        )
-        if not take:
-            continue
-        discount = to_float(row["discount_pct"])
-        regular = to_float(row["regular_price"])
-        if discount is None and regular and regular > 0 and sale < regular:
-            discount = round((1 - sale / regular) * 100, 2)
-        total_count = to_int(row["total_count"])
-        dose_amount = to_float(row["dose_amount"])
-        # All commercial fields come from this same weekly_deals row + master SKU.
-        brand = recover_text_field(row["brand"])
-        product_name = recover_text_field(row["product_name"])
-        raw_title = recover_text_field(row["raw_title"])
-        offer = sanitize_offer_dict(
-            {
-                "product_id": pid,
-                "brand": brand,
-                "product_name": product_name,
-                "main_ingredient": recover_text_field(row["main_ingredient"]) or None,
-                "dose_amount": dose_amount,
-                "dose_unit": clean(row["dose_unit"]) or None,
-                "total_count": total_count,
-                "daily_serving": to_float(row["daily_serving"]),
-                "health_tags": clean(row["health_tags"]) or None,
-                "best_retailer": clean(row["retailer"]),
-                "sale_price": sale,
-                "regular_price": regular,
-                "discount_pct": discount,
-                "unit_price": unit_price(sale, total_count, dose_amount),
-                "product_url": row["product_url"],
-                "image_url": image_url,
-                "raw_title": raw_title,
-                "affiliate_url": (
-                    (clean(row["affiliate_url"]) or None)
-                    if "affiliate_url" in row.keys()
-                    else None
-                ),
-                "scraped_at": (
-                    (clean(row["scraped_at"]) or None)
-                    if "scraped_at" in row.keys()
-                    else None
-                ),
-                # Only an explicit live-sync stamp counts — never scraped_at.
-                "price_verified_at": (
-                    (clean(row["price_verified_at"]) or None)
-                    if "price_verified_at" in row.keys()
-                    else None
-                ),
-            }
-        )
-        best[pid] = offer
-
-    catalog = list(best.values())
-    # Collapse duplicate product_ids that share the same product_url (e.g. dict-dump
-    # title variants) — keep the cheapest offer so cards never show a stale twin price.
-    by_url: dict[str, dict[str, Any]] = {}
-    uniqued: list[dict[str, Any]] = []
-    for product in catalog:
-        url_key = clean(str(product.get("product_url") or "")).lower()
-        if not url_key:
-            uniqued.append(product)
-            continue
-        prev = by_url.get(url_key)
-        if prev is None:
-            by_url[url_key] = product
-            continue
-        if float(product["sale_price"]) < float(prev["sale_price"]):
-            by_url[url_key] = product
-    uniqued.extend(by_url.values())
-
-    image_brands = build_image_brand_index(uniqued)
-    image_skus = build_image_sku_index(uniqued)
+    catalog = get_catalog_dicts(db_path)
+    image_brands = build_image_brand_index(catalog)
+    image_skus = build_image_sku_index(catalog)
     return [
         scrub_product_image(p, image_brands=image_brands, image_skus=image_skus)
-        for p in uniqued
+        for p in catalog
     ]
 
 
@@ -809,6 +694,7 @@ def _to_recommendation(product: dict[str, Any], score: float, reasons: list[str]
         image_url = None
         if sanitized.get("affiliate_url"):
             sanitized["affiliate_url"] = None
+    price_verified = bool(sanitized.get("price_verified")) and bool(price_verified_at)
     return Recommendation(
         product_id=pid,
         brand=brand,
@@ -826,8 +712,18 @@ def _to_recommendation(product: dict[str, Any], score: float, reasons: list[str]
         reason="; ".join(reasons) if reasons else "Matched selected nutrient + current AU deal",
         raw_title=raw_title or None,
         affiliate_url=sanitized.get("affiliate_url"),
-        price_verified_at=price_verified_at,
+        price_verified_at=price_verified_at if price_verified else None,
+        price_verified=price_verified,
         scraped_at=sanitized.get("scraped_at"),
+        strength=clean(str(sanitized.get("strength") or "")) or None,
+        unit_count=to_int(sanitized.get("unit_count") or sanitized.get("total_count")),
+        unit_price_estimate=to_float(
+            sanitized.get("unit_price_estimate") or sanitized.get("unit_price")
+        ),
+        is_weekly_deal=bool(sanitized.get("is_weekly_deal")),
+        deal_updated_at=clean(str(sanitized.get("deal_updated_at") or "")) or None,
+        offline_retailer=clean(str(sanitized.get("offline_retailer") or "")) or retailer,
+        offline_product_url=sanitized.get("offline_product_url") or product_url,
     )
 
 
@@ -868,7 +764,15 @@ def scrub_recommendation_image(
         raw_title=rec.raw_title,
         affiliate_url=rec.affiliate_url,
         price_verified_at=rec.price_verified_at,
+        price_verified=rec.price_verified,
         scraped_at=rec.scraped_at,
+        strength=rec.strength,
+        unit_count=rec.unit_count,
+        unit_price_estimate=rec.unit_price_estimate,
+        is_weekly_deal=rec.is_weekly_deal,
+        deal_updated_at=rec.deal_updated_at,
+        offline_retailer=rec.offline_retailer,
+        offline_product_url=rec.offline_product_url,
         nearest_store_name=rec.nearest_store_name,
         nearest_store_address=rec.nearest_store_address,
         nearest_distance_km=rec.nearest_distance_km,

@@ -375,6 +375,46 @@ UI: dict[str, dict[str, str]] = {
      'en': 'Verified {date}',
      'ko': '확인일 {date}',
  },
+ 'online_buy_label': {
+     'zh': '线上购买',
+     'en': 'Buy online',
+     'ko': '온라인 구매',
+ },
+ 'offline_guide_label': {
+     'zh': '附近门店',
+     'en': 'Nearby stores',
+     'ko': '근처 매장',
+ },
+ 'check_live_price_stock': {
+     'zh': '查看实时价格与库存 →',
+     'en': 'Check Live Price & Stock →',
+     'ko': '실시간 가격·재고 확인 →',
+ },
+ 'affiliate_disclosure_short': {
+     'zh': '含联盟合作链接，点击或购买可能产生佣金，价格不变。',
+     'en': 'Contains affiliate links. We may earn a commission at no extra cost to you.',
+     'ko': '제휴 링크가 포함됩니다. 추가 비용 없이 수수료가 발생할 수 있습니다.',
+ },
+ 'buy_at_partner': {
+     'zh': '在 {retailer} 购买 →',
+     'en': 'Shop {retailer} →',
+     'ko': '{retailer}에서 구매 →',
+ },
+ 'weekly_deal_badge': {
+     'zh': '本周特惠',
+     'en': 'This week’s deal',
+     'ko': '이번 주 딜',
+ },
+ 'strength_pack_label': {
+     'zh': '{strength} · {count} 粒',
+     'en': '{strength} · {count} pack',
+     'ko': '{strength} · {count}정',
+ },
+ 'per_unit_estimate': {
+     'zh': '约 {_aud}/粒（估算）',
+     'en': '~{_aud} / unit (estimate)',
+     'ko': '약 {_aud}/정 (추정)',
+ },
  'gift_buy_2': {'zh': '买 2 瓶 →', 'en': 'Buy 2 bottles →', 'ko': '2병 구매 →'},
  'gift_buy_3': {'zh': '买 3 瓶 →', 'en': 'Buy 3 bottles →', 'ko': '3병 구매 →'},
  'open_tracked': {'zh': '查看最低价 →', 'en': 'View Lowest Price →', 'ko': '최저가 딜 보기 →'},
