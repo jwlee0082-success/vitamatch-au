@@ -1093,7 +1093,7 @@ def best_deal_for_nutrient(
     return _to_recommendation(
         best,
         score=90.0,
-        reasons=[f"Best price for {clean(query)} (A${float(best['sale_price']):.2f})"],
+        reasons=[f"Matched selected nutrient + current AU deal"],
     )
 
 

@@ -26,10 +26,10 @@ from recommend import Recommendation, load_catalog, recommend_supplements
 # Raw phone photos can be ~5–12MB; compress first, then enforce prepared size.
 MAX_RAW_UPLOAD_BYTES = 20 * 1024 * 1024
 MAX_UPLOAD_BYTES = 4 * 1024 * 1024  # post-compress safety ceiling
-VISION_MAX_EDGE = 1280
+VISION_MAX_EDGE = 1024
 VISION_JPEG_QUALITY = 78
-# Keep Vision under ~18s so mobile users fall back to search/sample instead of hanging.
-VISION_HTTP_TIMEOUT_SEC = 18
+# Keep Vision under ~15s so mobile users fall back to search/sample instead of hanging.
+VISION_HTTP_TIMEOUT_SEC = 15
 DEFAULT_SESSION_SCAN_LIMIT = 5
 DEFAULT_DAILY_SCAN_LIMIT = 100
 # New Google AI keys often cannot call retired 2.x / early 2.5 ids (HTTP 404).

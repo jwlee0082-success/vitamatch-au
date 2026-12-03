@@ -167,8 +167,8 @@
       };
 
       // Defaults — overridable via Streamlit args.
-      // Checkup uses a higher floor (≤1600 / q≈0.82) so printed numbers stay readable.
-      let MAX_EDGE = 1400;
+      // Bottle ≤1024 for fast mobile upload; checkup ≤1400 for readable numbers.
+      let MAX_EDGE = 1024;
       let JPEG_Q = 0.78;
       let MODE = "bottle"; // bottle | checkup
 

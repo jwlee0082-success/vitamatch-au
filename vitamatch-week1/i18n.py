@@ -386,9 +386,9 @@ UI: dict[str, dict[str, str]] = {
      'ko': 'In-store · 매장',
  },
  'compare_check_price': {
-     'zh': '查看价格',
-     'en': 'Check price',
-     'ko': '가격 확인',
+     'zh': '查看实时价格',
+     'en': 'Check live price',
+     'ko': '실시간 가격 확인',
  },
  'your_matches_title': {
      'zh': '为你推荐',
@@ -1428,10 +1428,16 @@ _REASON_PREFIX = {
         "ko": "선택한 영양소 포함:",
         "en": "Contains preferred nutrients:",
     },
+    "Matched selected nutrient + current AU deal": {
+        "zh": "匹配所选营养素与当前澳洲优惠",
+        "ko": "선택 영양소 + 현재 호주 딜 매칭",
+        "en": "Matched selected nutrient + current AU deal",
+    },
     "Best price for": {
-        "zh": "当前最低价：",
-        "ko": "현재 최저가:",
-        "en": "Best price for",
+        # Legacy prefix — stripped from cards; keep keys for old session strings.
+        "zh": "",
+        "ko": "",
+        "en": "",
     },
     "Within budget": {
         "zh": "预算内",

@@ -51,8 +51,8 @@ Optional env: `AUD_TO_CNY` (default `4.70`) for the CN RMB twin display.
 
 ## Bottle photo compress (Vivino-style)
 
-- **Client:** camera/gallery picks go through a label guide frame; the browser resizes to a max long edge of **1400px** and JPEG quality **≈0.78** before Streamlit sees the bytes (progress shown in the capture UI).
-- **Server:** `prepare_vision_image` re-normalizes to ≤**1280px** JPEG q**78** (compress-first; raw phone photos up to ~20MB are accepted). SHA-256 of raw + prepared bytes hits `scan_cache` so duplicate scans skip Vision.
+- **Client:** camera/gallery picks go through a label guide frame; the browser resizes bottle photos to a max long edge of **1024px** (checkup ≤**1400px**) and JPEG quality **≈0.78** before Streamlit sees the bytes.
+- **Server:** `prepare_vision_image` re-normalizes to ≤**1024px** JPEG q**78**, with a **15s** Vision timeout so mobile uploads fail over to retry / search instead of hanging.
 
 ## Notes
 

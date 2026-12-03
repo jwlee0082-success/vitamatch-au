@@ -162,16 +162,19 @@ def _cached_image_indexes(
 
 
 def get_cached_catalog() -> list[dict[str, Any]]:
+    """Catalog only — affiliate warm happens when deal cards need partners."""
     _ensure_db_ready(str(DB_PATH))
-    _cached_affiliate_partners()
     return _cached_catalog(str(DB_PATH), _db_mtime_token())
 
 
 def warm_image_indexes() -> tuple[dict[str, str], dict[str, str]]:
+    """Lazy: only call from deal-card / recommend / scan result paths."""
     _ensure_db_ready(str(DB_PATH))
     brands, skus = _cached_image_indexes(str(DB_PATH), _db_mtime_token())
     st.session_state["_image_brand_index"] = brands
     st.session_state["_image_sku_index"] = skus
+    # Partners needed alongside deal CTAs — cache once when indexes warm.
+    _cached_affiliate_partners()
     return brands, skus
 
 
@@ -223,37 +226,37 @@ def bottle_placeholder_data_uri(
     *,
     form_label: str | None = None,
 ) -> str:
-    """Clean soft packshot tile — calm gradient + short label (no crude bottle drawing)."""
+    """Branded PNG packshot — bottle silhouette + brand/product (never a letter glyph)."""
     _ = form_label  # kept for call-site compatibility
-    body, accent, _label_bg, ink = _palette_for(ingredient)
-    brand_t = _svg_text(brand or "VitaMatch", 16)
-    ing_t = _svg_text(ingredient or "Daily Support", 18)
-    initial = (re.sub(r"[^A-Za-z0-9]", "", brand or "V") or "V")[0].upper()
-    gid = abs(hash(f"{brand_t}|{ing_t}|{initial}")) % 10_000_000
-    markup = (
-        f"<svg xmlns='http://www.w3.org/2000/svg' width='640' height='640' viewBox='0 0 640 640'>"
-        f"<defs>"
-        f"<linearGradient id='bg{gid}' x1='0' y1='0' x2='1' y2='1'>"
-        f"<stop offset='0%' stop-color='#F8FAFC'/>"
-        f"<stop offset='100%' stop-color='#E2E8F0'/>"
-        f"</linearGradient>"
-        f"<linearGradient id='tile{gid}' x1='0' y1='0' x2='0' y2='1'>"
-        f"<stop offset='0%' stop-color='{body}'/>"
-        f"<stop offset='100%' stop-color='{accent}'/>"
-        f"</linearGradient>"
-        f"</defs>"
-        f"<rect width='640' height='640' fill='url(%23bg{gid})'/>"
-        f"<rect x='96' y='96' width='448' height='448' rx='48' fill='url(%23tile{gid})' opacity='0.92'/>"
-        f"<circle cx='320' cy='250' r='64' fill='#FFFFFF' opacity='0.22'/>"
-        f"<text x='320' y='272' text-anchor='middle' font-family='Plus Jakarta Sans,Arial' "
-        f"font-size='64' font-weight='800' fill='#FFFFFF'>{initial}</text>"
-        f"<text x='320' y='360' text-anchor='middle' font-family='Plus Jakarta Sans,Arial' "
-        f"font-size='28' font-weight='700' fill='{ink}' opacity='0.92'>{brand_t}</text>"
-        f"<text x='320' y='404' text-anchor='middle' font-family='Inter,Arial' "
-        f"font-size='22' font-weight='600' fill='{ink}' opacity='0.75'>{ing_t}</text>"
-        f"</svg>"
-    )
-    return "data:image/svg+xml;charset=utf-8," + quote(markup, safe="")
+    from packshots import packshot_png_data_uri
+
+    try:
+        return packshot_png_data_uri(
+            brand or "VitaMatch",
+            ingredient or "Daily Support",
+            nutrient=ingredient or "",
+        )
+    except Exception:  # noqa: BLE001
+        # SVG fallback without letter — brand + product only.
+        brand_t = _svg_text(brand or "VitaMatch", 18)
+        ing_t = _svg_text(ingredient or "Daily Support", 26)
+        body, accent, _label_bg, ink = _palette_for(ingredient)
+        gid = abs(hash(f"{brand_t}|{ing_t}")) % 10_000_000
+        markup = (
+            f"<svg xmlns='http://www.w3.org/2000/svg' width='640' height='640' viewBox='0 0 640 640'>"
+            f"<rect width='640' height='640' fill='#F3FAF6'/>"
+            f"<rect x='56' y='56' width='528' height='528' rx='40' fill='#FFFFFF' "
+            f"stroke='#CCFBF1' stroke-width='3'/>"
+            f"<rect x='282' y='110' width='76' height='56' rx='10' fill='{accent}'/>"
+            f"<rect x='230' y='166' width='180' height='250' rx='36' fill='{body}'/>"
+            f"<rect x='248' y='236' width='144' height='100' rx='12' fill='#FFFFFF'/>"
+            f"<text x='320' y='470' text-anchor='middle' font-family='Arial' "
+            f"font-size='30' font-weight='700' fill='#0F766E'>{brand_t}</text>"
+            f"<text x='320' y='514' text-anchor='middle' font-family='Arial' "
+            f"font-size='22' font-weight='600' fill='{ink}'>{ing_t}</text>"
+            f"</svg>"
+        )
+        return "data:image/svg+xml;charset=utf-8," + quote(markup, safe="")
 
 
 def has_real_product_image(url: str | None) -> bool:
@@ -3726,18 +3729,12 @@ st.markdown(
     justify-content: center;
     background: linear-gradient(160deg, #ECFDF5 0%, #F1F5F9 100%);
   }
+  /* Legacy letter-glyph badge removed — packshot HTML / PNG only. */
   .deal-img-fallback span {
-    width: 3.2rem;
-    height: 3.2rem;
-    border-radius: 1rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: #0F766E;
-    color: #ECFDF5;
-    font-family: var(--font-display) !important;
-    font-size: 1.35rem;
-    font-weight: 800;
+    display: none !important;
+  }
+  .deal-img-wrap.packshot-html {
+    background: #F3FAF6;
   }
   .deal-img-wrap.no-photo img.deal-photo { display: none !important; }
   .deal-body {
@@ -6313,16 +6310,59 @@ def pack_size_label(row: Recommendation) -> str:
 
 
 def bottle_uri_for(row: Recommendation) -> str:
-    """Branded packshot tile — prefer product name so cards never look like a lone letter."""
+    """Branded packshot tile — product name first; never a lone letter glyph."""
     subtitle = (
         (row.product_name or "").strip()
         or (row.main_ingredient or "").strip()
         or "Supplement"
     )
-    return bottle_placeholder_data_uri(
-        row.brand,
-        subtitle,
-        form_label=form_label_for(row),
+    # Prefer PNG packshot with nutrient palette (Iron → iron tones, etc.).
+    from packshots import packshot_png_data_uri
+
+    try:
+        return packshot_png_data_uri(
+            row.brand or "VitaMatch",
+            subtitle,
+            nutrient=(row.main_ingredient or subtitle),
+        )
+    except Exception:  # noqa: BLE001
+        return bottle_placeholder_data_uri(
+            row.brand,
+            subtitle,
+            form_label=form_label_for(row),
+        )
+
+
+def packshot_html_fallback(row: Recommendation, title: str) -> str:
+    """Always-visible mint card when CDN/img fails — brand + product, no letter 'S'."""
+    brand = clean_product_name(row.brand) or "VitaMatch"
+    name = clean_product_name(title) or clean_product_name(row.product_name) or "Supplement"
+    nutrient = (row.main_ingredient or "").strip()
+    return (
+        '<div class="deal-img-wrap packshot-html" style="flex:0 0 168px;height:168px;'
+        "min-height:168px;max-height:168px;width:100%;background:#F3FAF6;display:flex;"
+        'align-items:center;justify-content:center;overflow:hidden;padding:0.65rem;'
+        'box-sizing:border-box;">'
+        '<div class="packshot-face" style="width:100%;height:100%;border-radius:16px;'
+        "background:linear-gradient(165deg,#FFFFFF 0%,#ECFDF5 100%);border:1px solid #CCFBF1;"
+        'display:flex;flex-direction:column;align-items:center;justify-content:center;'
+        'padding:0.55rem 0.6rem;box-sizing:border-box;text-align:center;">'
+        '<div class="packshot-bottle" aria-hidden="true" style="width:42px;height:64px;'
+        "border-radius:12px 12px 16px 16px;background:linear-gradient(180deg,#14B8A6,#0F766E);"
+        'margin:0 0 0.4rem;position:relative;">'
+        '<span style="position:absolute;left:20%;right:20%;top:32%;height:28%;'
+        'background:#FFFFFF;border-radius:4px;opacity:0.95;"></span></div>'
+        f'<p style="margin:0;font-size:0.78rem;font-weight:800;color:#0F766E;'
+        f'line-height:1.2;">{esc(brand)}</p>'
+        f'<p style="margin:0.2rem 0 0;font-size:0.72rem;font-weight:650;color:#0B1220;'
+        f'line-height:1.25;max-height:2.6em;overflow:hidden;">{esc(name)}</p>'
+        + (
+            f'<p style="margin:0.15rem 0 0;font-size:0.62rem;font-weight:600;color:#64748B;'
+            f'">{esc(nutrient)}</p>'
+            if nutrient and nutrient.lower() not in name.lower()
+            else ""
+        )
+        + "</div></div>"
     )
 
 
@@ -6845,6 +6885,9 @@ def render_deal_card(
     unit_line = _product_unit_line(row, lang=lang) or pack or ""
     why = (row.reason or "").split(";")[0].strip()
     why = localize_reason(re.sub(r"\s+", " ", why), lang) if why else ""
+    # Drop confusing "Best price for …" copy — cards already show Check live price.
+    if why and re.search(r"(?i)best\s+price\s+for\b|当前最低价|현재 최저가", why):
+        why = ""
     why = clip_copy(why, max_chars=72) if why else ""
     weekly = bool(getattr(row, "is_weekly_deal", False))
     badge = (
@@ -6947,15 +6990,32 @@ def render_deal_card(
         "background-color:#F3FAF6;display:flex;align-items:center;justify-content:center;"
         "overflow:hidden;position:relative;padding:0.75rem;box-sizing:border-box;"
     )
-    media = (
-        f'<div class="deal-img-wrap" style="{img_wrap}">'
-        f'<img class="deal-photo" src="{img_src_attr(photo)}" alt="{esc(title)}" '
-        f'loading="lazy" style="display:block;width:100%;height:100%;max-width:100%;'
-        f'max-height:100%;object-fit:contain;object-position:center;position:relative;'
-        f'z-index:1;background:#F3FAF6;" '
-        f'onerror="this.onerror=null;this.src=\'{img_src_attr(bottle_uri_for(row))}\';" />'
-        f"</div>"
-    )
+    if using_placeholder:
+        # HTML packshot is always visible — no letter-'S' CDN miss / SVG glyph.
+        media = packshot_html_fallback(row, title)
+    else:
+        media = (
+            f'<div class="deal-img-wrap" style="{img_wrap}">'
+            f'<img class="deal-photo" src="{img_src_attr(photo)}" alt="{esc(title)}" '
+            f'loading="lazy" decoding="async" style="display:block;width:100%;height:100%;'
+            f'max-width:100%;max-height:100%;object-fit:contain;object-position:center;'
+            f'position:relative;z-index:1;background:#F3FAF6;" '
+            f'onerror="this.onerror=null;this.style.display=\'none\';'
+            f"var s=this.nextElementSibling;if(s)s.style.display='flex';\" />"
+            f'<div class="deal-img-fallback" style="display:none;position:absolute;inset:0;'
+            f'align-items:center;justify-content:center;padding:0.65rem;box-sizing:border-box;">'
+            f'<div class="packshot-face" style="width:100%;height:100%;border-radius:16px;'
+            f"background:linear-gradient(165deg,#FFFFFF 0%,#ECFDF5 100%);border:1px solid #CCFBF1;"
+            f'display:flex;flex-direction:column;align-items:center;justify-content:center;'
+            f'text-align:center;padding:0.5rem;">'
+            f'<div style="width:42px;height:64px;border-radius:12px 12px 16px 16px;'
+            f'background:linear-gradient(180deg,#14B8A6,#0F766E);margin:0 0 0.35rem;"></div>'
+            f'<p style="margin:0;font-size:0.78rem;font-weight:800;color:#0F766E;">'
+            f"{esc(brand_label or 'VitaMatch')}</p>"
+            f'<p style="margin:0.2rem 0 0;font-size:0.72rem;font-weight:650;color:#0B1220;">'
+            f"{esc(title)}</p>"
+            f"</div></div></div>"
+        )
     nutrient_html = ""
     if (nutrient_label or "").strip():
         tag = nutrient_deal_tag_html(nutrient_label or "", lang=lang).replace(
@@ -7140,6 +7200,40 @@ def _clear_checkup_analyze_locks() -> None:
         st.session_state.pop(k, None)
 
 
+def _clear_scan_flow_locks(*, keep_photo: bool = False) -> None:
+    """Unlock bottle-scan UI after success, failure, Back, or Start Over."""
+    st.session_state["_scan_analyzing"] = False
+    for k in (
+        "_scan_analyze_pending",
+        "_scan_analyze_click",
+        "_scan_ui_locked",
+    ):
+        st.session_state.pop(k, None)
+    if not keep_photo:
+        for k in (
+            "scan_compressed_b64",
+            "scan_compressed_name",
+            "scan_compressed_mime",
+            "scan_compressed_meta",
+            "_scan_compress_ts",
+        ):
+            st.session_state.pop(k, None)
+
+
+def _reset_scan_session(*, full: bool = False) -> None:
+    """Clear inline scan result so Back / Start Over always recover the UI."""
+    st.session_state.scan_inline_result = False
+    st.session_state.scan_status_note = ""
+    st.session_state.scan_status_kind = ""
+    st.session_state.scan_demo_reason = ""
+    if full:
+        st.session_state.scan_result = None
+        st.session_state.scan_query = ""
+        _clear_scan_flow_locks(keep_photo=False)
+    else:
+        _clear_scan_flow_locks(keep_photo=True)
+
+
 def _checkup_has_analyze_input(pdf_file: Any = None) -> bool:
     """True when session JPEG or a PDF upload is ready for Vision."""
     b64 = st.session_state.get("checkup_compressed_b64")
@@ -7264,10 +7358,10 @@ def render_compress_capture(
     jpeg_quality: float | None = None,
     guide_hint: str | None = None,
 ) -> dict[str, Any] | None:
-    """Client JPEG compress (≤1400px) before Streamlit upload.
+    """Client JPEG compress before Streamlit upload.
 
-    ``mode="checkup"`` uses readable report compress (edge ≤1600, q≈0.82).
-    Bottle mode keeps the label frame guide (default q≈0.78, edge 1400).
+    ``mode="checkup"`` uses readable report compress (edge ≤1400, q≈0.82).
+    Bottle mode caps at ≤1024px for faster mobile upload/Vision.
     """
     lang = current_lang()
     is_checkup = mode == "checkup"
@@ -7276,7 +7370,7 @@ def render_compress_capture(
         if isinstance(jpeg_quality, (int, float))
         else (0.82 if is_checkup else 0.78)
     )
-    edge = 1600 if is_checkup else 1400
+    edge = 1400 if is_checkup else 1024
     payload = _compress_photo_component(
         camera_label=t("compress_camera", lang),
         gallery_label=t("compress_gallery", lang),
@@ -7779,11 +7873,21 @@ def render_recommend_step() -> None:
     st.write("")
     c1, c2 = st.columns(2)
     with c1:
-        if st.button(t("back", lang), key="rec_back", use_container_width=True):
+        if st.button(
+            t("back", lang),
+            key="rec_back",
+            use_container_width=True,
+            disabled=False,
+        ):
             st.session_state.flow_step = 2
             st.rerun()
     with c2:
-        if st.button(t("start_over", lang), key="rec_restart", use_container_width=True):
+        if st.button(
+            t("start_over", lang),
+            key="rec_restart",
+            use_container_width=True,
+            disabled=False,
+        ):
             st.session_state.flow_step = 1
             st.session_state.selected_symptoms = []
             # other_text widget is not on this step — clear is safe; also mark flag.
@@ -8838,7 +8942,10 @@ def render_checkup_unlock_cta(lang: str) -> None:
         key="checkup_unlock_cta_btn",
         type="primary",
         use_container_width=True,
+        disabled=False,
     ):
+        # Explicit unlock transition — clear any leftover analyse locks first.
+        _clear_checkup_analyze_locks()
         st.session_state.checkup_unlocked = True
         st.session_state.pass_interest = True
         st.session_state.pass_cta_seen = True
@@ -9394,6 +9501,10 @@ def render_scan_mode() -> None:
         unsafe_allow_html=True,
     )
 
+    # Drop leftover analyse locks so Analyse / Retry / Back never stay stuck.
+    if not st.session_state.get("_scan_analyzing"):
+        _clear_scan_flow_locks(keep_photo=True)
+
     compressed = render_compress_capture(key="scan_compress_capture", prefix="scan")
 
     if compressed is not None:
@@ -9403,6 +9514,7 @@ def render_scan_mode() -> None:
             key="scan_analyze_btn",
             use_container_width=True,
             type="primary",
+            disabled=False,
         ):
             try:
                 raw = base64.b64decode(compressed["b64"])
@@ -9410,6 +9522,7 @@ def render_scan_mode() -> None:
                 raw = b""
             mime = str(compressed.get("mime") or "image/jpeg")
             filename_hint = str(compressed.get("name") or "")
+            st.session_state["_scan_analyzing"] = True
             with st.spinner(t("scan_analyzing", lang)):
                 with timed("scan_vision_analyze", detail=f"vision={has_key}"):
                     try:
@@ -9425,8 +9538,15 @@ def render_scan_mode() -> None:
                         st.warning(t("vision_busy", lang))
                         st.caption(f"{type(exc).__name__}")
                         result = None
+            _clear_scan_flow_locks(keep_photo=True)
             if result is None:
-                st.stop()
+                # Never st.stop() — keep nav / retry / search usable.
+                st.session_state.scan_inline_result = True
+                st.session_state.scan_status_kind = "timeout"
+                st.session_state.scan_status_note = t("vision_busy", lang)
+                st.session_state.scan_demo_reason = t("vision_busy", lang)
+                st.rerun()
+                return
             _persist_scan(result.scan)
             st.session_state.scan_inline_result = True
             st.session_state.scan_status_kind = result.status
@@ -9479,12 +9599,25 @@ def render_scan_mode() -> None:
                 st.success(note)
             elif kind in busy_kinds:
                 st.warning(note if kind in {"too_large", "session_limit", "daily_limit"} else t("vision_busy", lang))
-                if st.button(
-                    t("vision_retry", lang),
-                    key="scan_vision_retry",
-                    use_container_width=True,
-                    type="primary",
-                ):
+                c_retry, c_reset = st.columns(2)
+                with c_retry:
+                    retry_clicked = st.button(
+                        t("vision_retry", lang),
+                        key="scan_vision_retry",
+                        use_container_width=True,
+                        type="primary",
+                        disabled=False,
+                    )
+                with c_reset:
+                    if st.button(
+                        t("start_over", lang),
+                        key="scan_vision_start_over",
+                        use_container_width=True,
+                        disabled=False,
+                    ):
+                        _reset_scan_session(full=True)
+                        st.rerun()
+                if retry_clicked:
                     # Re-run with the last compressed photo if still in session.
                     b64 = st.session_state.get("scan_compressed_b64")
                     if isinstance(b64, str) and b64:
@@ -9498,6 +9631,7 @@ def render_scan_mode() -> None:
                         fname = str(
                             st.session_state.get("scan_compressed_name") or ""
                         )
+                        st.session_state["_scan_analyzing"] = True
                         with st.spinner(t("scan_analyzing", lang)):
                             with timed("scan_vision_retry", detail=f"vision={has_key}"):
                                 try:
@@ -9513,8 +9647,14 @@ def render_scan_mode() -> None:
                                     st.warning(t("vision_busy", lang))
                                     st.caption(f"{type(exc).__name__}")
                                     result = None
+                        _clear_scan_flow_locks(keep_photo=True)
                         if result is None:
-                            st.stop()
+                            st.session_state.scan_status_kind = "timeout"
+                            st.session_state.scan_status_note = t("vision_busy", lang)
+                            st.session_state.scan_demo_reason = t("vision_busy", lang)
+                            st.session_state.scan_inline_result = True
+                            st.rerun()
+                            return
                         _persist_scan(result.scan)
                         st.session_state.scan_status_kind = result.status
                         if result.status in {"vision", "cache"}:
@@ -9527,15 +9667,37 @@ def render_scan_mode() -> None:
                         st.session_state.scan_inline_result = True
                         st.rerun()
                     else:
-                        st.session_state.scan_inline_result = False
-                        st.session_state.scan_status_note = ""
-                        st.session_state.scan_status_kind = ""
+                        _reset_scan_session(full=False)
                         st.rerun()
             else:
                 st.info(note)
         scan = scan_from_session(st.session_state.get("scan_result"))
         if scan:
             render_scan_result(scan)
+        # Always offer Back / Start Over after a scan attempt — never leave UI locked.
+        b1, b2 = st.columns(2)
+        with b1:
+            if st.button(
+                t("back", lang),
+                key="scan_result_back",
+                use_container_width=True,
+                disabled=False,
+            ):
+                _reset_scan_session(full=False)
+                st.session_state.scan_kind = None
+                st.session_state.nav_root = "scan"
+                st.rerun()
+        with b2:
+            if st.button(
+                t("start_over", lang),
+                key="scan_result_restart",
+                use_container_width=True,
+                disabled=False,
+            ):
+                _reset_scan_session(full=True)
+                st.session_state.scan_kind = None
+                st.session_state.nav_root = "scan"
+                st.rerun()
 
     st.markdown(
         (
@@ -9707,6 +9869,7 @@ def main() -> None:
         render_brand_header()
         render_funnel_strip()
 
+    # Render ONLY the active tab/panel — catalog/indexes warm inside those panels.
     nav_root = st.session_state.get("nav_root") or "symptoms"
     mode = st.session_state.app_mode
     scan_kind = st.session_state.get("scan_kind")
@@ -9739,6 +9902,7 @@ def main() -> None:
             with timed("recommend_step"):
                 render_recommend_step()
 
+    # Light footer always; bottom nav preserved for mint/white mobile shell.
     render_medical_disclaimer()
     render_privacy_footer()
     render_bottom_nav()
