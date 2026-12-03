@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """Approved online affiliate partners for VitaMatch AU (revenue track).
 
-Only partners with enabled=True may appear in the Online buy section.
-Offline Coles / Woolworths / Chemist Warehouse guides are NOT affiliates —
-they use the separate local-store track.
+Only partners with is_active=True AND is_approved=True may appear in the
+Online buy section. Offline Coles / Woolworths / Chemist Warehouse guides
+are NOT affiliates — they use the separate local-store track.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Sequence
-from urllib.parse import quote_plus, urlparse
+from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
 
 
 @dataclass(frozen=True)
@@ -18,9 +18,18 @@ class AffiliatePartner:
     partner_id: str
     retailer_name: str
     domains: tuple[str, ...]
+    # Legacy alias — prefer is_active + is_approved.
     enabled: bool
-    search_url_template: str  # must include {query}
+    search_base_url: str
+    search_param: str
+    is_active: bool = True
+    is_approved: bool = False
     disclosure_short: str = "Affiliate partner"
+
+    @property
+    def is_live(self) -> bool:
+        """Renderable in UI only when active and approved."""
+        return bool(self.is_active and self.is_approved and self.enabled)
 
 
 AFFILIATE_PARTNERS: tuple[AffiliatePartner, ...] = (
@@ -29,37 +38,48 @@ AFFILIATE_PARTNERS: tuple[AffiliatePartner, ...] = (
         retailer_name="iHerb",
         domains=("iherb.com",),
         enabled=True,
-        search_url_template="https://www.iherb.com/search?kw={query}",
+        is_active=True,
+        is_approved=True,
+        search_base_url="https://www.iherb.com/search",
+        search_param="kw",
     ),
+    # Mapped but not yet approved — Shop Amazon AU must stay hidden.
     AffiliatePartner(
         partner_id="amazon_au",
         retailer_name="Amazon AU",
         domains=("amazon.com.au",),
         enabled=True,
-        search_url_template="https://www.amazon.com.au/s?k={query}",
+        is_active=True,
+        is_approved=False,
+        search_base_url="https://www.amazon.com.au/s",
+        search_param="k",
     ),
     AffiliatePartner(
         partner_id="aussie_health",
         retailer_name="Aussie Health Products",
         domains=("aussiehealthproducts.com.au",),
         enabled=True,
-        search_url_template=(
-            "https://www.aussiehealthproducts.com.au/search?q={query}"
-        ),
+        is_active=True,
+        is_approved=True,
+        search_base_url="https://www.aussiehealthproducts.com.au/search",
+        search_param="q",
     ),
-    # Disabled by default — keep mapping ready without exposing in UI.
     AffiliatePartner(
         partner_id="pharmacy_online",
         retailer_name="Pharmacy Online",
         domains=("pharmacyonline.com.au",),
         enabled=False,
-        search_url_template="https://www.pharmacyonline.com.au/search?q={query}",
+        is_active=False,
+        is_approved=False,
+        search_base_url="https://www.pharmacyonline.com.au/search",
+        search_param="q",
     ),
 )
 
 
 def enabled_partners() -> list[AffiliatePartner]:
-    return [p for p in AFFILIATE_PARTNERS if p.enabled]
+    """Partners that may be shown as Shop buttons."""
+    return [p for p in AFFILIATE_PARTNERS if p.is_live]
 
 
 def partner_by_id(partner_id: str | None) -> AffiliatePartner | None:
@@ -96,6 +116,13 @@ def url_host(url: str | None) -> str:
     return host
 
 
+def is_http_url(url: str | None) -> bool:
+    raw = (url or "").strip()
+    if not raw.startswith(("http://", "https://")):
+        return False
+    return bool(url_host(raw))
+
+
 def partner_matches_url(partner: AffiliatePartner, url: str | None) -> bool:
     host = url_host(url)
     if not host:
@@ -108,8 +135,15 @@ def partner_matches_url(partner: AffiliatePartner, url: str | None) -> bool:
 
 
 def build_partner_search_url(partner: AffiliatePartner, query: str) -> str:
-    q = quote_plus((query or "").strip() or "vitamin")
-    return partner.search_url_template.format(query=q)
+    """Build a search URL with urljoin + urlencode (never string-concat &amp;)."""
+    q = (query or "").strip() or "vitamin"
+    base = urljoin(partner.search_base_url, "")
+    parts = urlparse(base)
+    if not parts.scheme or not parts.netloc:
+        return ""
+    params = dict(parse_qsl(parts.query, keep_blank_values=True))
+    params[partner.search_param] = q
+    return urlunparse(parts._replace(query=urlencode(params)))
 
 
 def validate_outbound_affiliate(
@@ -117,9 +151,11 @@ def validate_outbound_affiliate(
     retailer_name: str | None,
     url: str | None,
 ) -> tuple[bool, AffiliatePartner | None]:
-    """Return (ok, partner) only when enabled partner name matches URL domain."""
+    """Return (ok, partner) only when live partner name matches URL domain."""
     partner = partner_by_retailer_name(retailer_name)
-    if partner is None or not partner.enabled:
+    if partner is None or not partner.is_live:
+        return False, None
+    if not is_http_url(url):
         return False, None
     if not partner_matches_url(partner, url):
         return False, None
@@ -132,11 +168,11 @@ def affiliate_links_for_product(
     product_name: str,
     partners: Sequence[AffiliatePartner] | None = None,
 ) -> list[dict[str, str]]:
-    """Build validated search deep-links for every enabled partner."""
+    """Build validated search deep-links for every live (active+approved) partner."""
     query = f"{brand} {product_name}".strip()
     out: list[dict[str, str]] = []
     for partner in partners or enabled_partners():
-        if not partner.enabled:
+        if not partner.is_live:
             continue
         url = build_partner_search_url(partner, query)
         ok, matched = validate_outbound_affiliate(

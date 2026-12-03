@@ -21,15 +21,31 @@ def affiliate_tag() -> str:
     return (os.getenv("AFFILIATE_TAG") or DEFAULT_AFFILIATE_TAG).strip() or DEFAULT_AFFILIATE_TAG
 
 
-def build_affiliate_url(url: str | None, *, tag: str | None = None) -> str:
-    """Append utm_source=vitamatch&aff_id={tag} to a product/deal URL."""
-    raw = (url or "").strip()
-    if not raw:
-        return ""
+def normalize_outbound_url(url: str | None) -> str:
+    """Decode accidental HTML entities and require a real http(s) URL."""
+    import html as _html
+
+    raw = _html.unescape((url or "").strip())
+    # Guard against double-encoded &amp;amp; left in pasted links.
+    for _ in range(2):
+        if "&amp;" not in raw.lower():
+            break
+        raw = _html.unescape(raw)
     if raw.startswith("//"):
         raw = "https:" + raw
     if not raw.startswith(("http://", "https://")):
-        return raw
+        return ""
+    parts = urlparse(raw)
+    if not parts.netloc:
+        return ""
+    return raw
+
+
+def build_affiliate_url(url: str | None, *, tag: str | None = None) -> str:
+    """Append utm_source=vitamatch&aff_id={tag} via urlencode (never string + &amp;)."""
+    raw = normalize_outbound_url(url)
+    if not raw:
+        return ""
 
     aff = (tag or affiliate_tag()).strip() or DEFAULT_AFFILIATE_TAG
     parts = urlparse(raw)
@@ -46,8 +62,8 @@ def resolve_deal_url(
     """Prefer affiliate_url only when it lands on the same retailer as product_url."""
     from offer_integrity import retailer_from_product_url
 
-    product = (product_url or "").strip()
-    affiliate = (affiliate_url or "").strip()
+    product = normalize_outbound_url(product_url)
+    affiliate = normalize_outbound_url(affiliate_url)
     preferred = product
     if affiliate:
         aff_r = retailer_from_product_url(affiliate)
@@ -55,6 +71,8 @@ def resolve_deal_url(
         if not product or not page_r or not aff_r or aff_r == page_r:
             preferred = affiliate
         # else: affiliate points at a different store — keep product_url
+    if not preferred:
+        return ""
     return build_affiliate_url(preferred)
 
 

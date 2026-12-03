@@ -138,7 +138,7 @@ def _cached_catalog(db_path_str: str, mtime: float) -> list[dict[str, Any]]:
 
 @st.cache_resource(show_spinner=False)
 def _cached_affiliate_partners() -> tuple[dict[str, str], ...]:
-    """Enabled affiliate partner snapshots (config rarely changes)."""
+    """Live (active+approved) affiliate partner snapshots."""
     from affiliates_config import enabled_partners
 
     return tuple(
@@ -146,6 +146,8 @@ def _cached_affiliate_partners() -> tuple[dict[str, str], ...]:
             "partner_id": p.partner_id,
             "retailer_name": p.retailer_name,
             "domains": ",".join(p.domains),
+            "is_approved": "1" if p.is_approved else "0",
+            "is_active": "1" if p.is_active else "0",
         }
         for p in enabled_partners()
     )
@@ -5077,7 +5079,9 @@ st.markdown(
 
 
 def esc(value: Any) -> str:
-    return html.escape("" if value is None else str(value))
+    """HTML-escape after unescaping so entities never show as raw &#36; / &amp;."""
+    raw = "" if value is None else str(value)
+    return html.escape(html.unescape(raw), quote=True)
 
 
 def clip_copy(text: str | None, *, max_chars: int = 96) -> str:
@@ -5285,8 +5289,14 @@ def nutrient_deal_tag_html(nutrient_label: str, *, lang: str) -> str:
 
 
 def teal_pill_cta_html(href: str, label: str) -> str:
-    """Full-width deep-teal action button (46px / 14px / 700) for outbound links."""
-    text = (label or "").strip()
+    """Full-width deep-teal action button (46px / 14px / 700) for outbound links.
+
+    Pass a raw http(s) URL — this helper escapes once for the href attribute.
+    Empty / invalid URLs render nothing (no dead buttons).
+    """
+    from affiliate import normalize_outbound_url
+
+    text = html.unescape((label or "").strip())
     if text and not text.endswith("→"):
         text = f"{text} →"
     style = (
@@ -5296,11 +5306,13 @@ def teal_pill_cta_html(href: str, label: str) -> str:
         "min-height:46px;height:46px;border:none;margin:0.35rem 0 0;line-height:1.25;"
         "text-align:center;box-shadow:0 4px 12px rgba(15,118,110,0.18);"
     )
-    if not href:
-        return f'<span class="deal-cta deal-cta-open" style="{style}opacity:0.5;">{esc(text)}</span>'
+    safe_href = normalize_outbound_url(href)
+    if not safe_href:
+        return ""
+    # Escape once for HTML attribute; browsers decode &amp; in href correctly.
     return (
-        f'<a class="deal-cta deal-cta-open" href="{esc(href)}" target="_blank" '
-        f'rel="noopener noreferrer" style="{style}">{esc(text)}</a>'
+        f'<a class="deal-cta deal-cta-open" href="{html.escape(safe_href, quote=True)}" '
+        f'target="_blank" rel="noopener noreferrer" style="{style}">{esc(text)}</a>'
     )
 
 
@@ -6688,11 +6700,9 @@ def nearest_store_html(
         if (strength_line or "").strip()
         else ""
     )
-    live_href = esc(live_price_url) if (live_price_url or "").strip() else ""
-    live_cta = (
-        teal_pill_cta_html(live_href, t("check_live_price_stock", lang))
-        if live_href
-        else ""
+    live_cta = teal_pill_cta_html(
+        live_price_url or "",
+        t("check_live_price_stock", lang),
     )
     if nearest is None:
         meta = t("location_need_gps", lang)
@@ -6746,8 +6756,33 @@ def nearest_store_html(
 
 
 def _aud(amount: float) -> str:
-    """Format money for Streamlit markdown HTML — escape $ so KaTeX cannot eat it."""
-    return f"A&#36;{amount:.2f}"
+    """KaTeX-safe money HTML. Insert into HTML directly — do NOT wrap with esc()."""
+    return f"A&#36;{float(amount):.2f}"
+
+
+def _aud_plain(amount: float) -> str:
+    """Plain-text money for strings that will later pass through esc()."""
+    return f"A${float(amount):.2f}"
+
+
+def _product_unit_line(row: Recommendation, *, lang: str) -> str:
+    """Human pack line like '30 tablets · 150mg' — no unit-price estimates."""
+    bits: list[str] = []
+    pack = pack_size_label(row)
+    strength = html.unescape(str(getattr(row, "strength", None) or "")).strip()
+    unit_count = getattr(row, "unit_count", None)
+    if pack:
+        bits.append(pack)
+    elif unit_count:
+        if lang == LANG_KO:
+            bits.append(f"{int(unit_count)}정")
+        elif lang == LANG_ZH:
+            bits.append(f"{int(unit_count)} 粒")
+        else:
+            bits.append(f"{int(unit_count)} tablets")
+    if strength and strength.lower() not in " ".join(bits).lower():
+        bits.append(strength)
+    return " · ".join(bits)
 
 
 def render_deal_card(
@@ -6802,17 +6837,8 @@ def render_deal_card(
         and row.regular_price > row.sale_price
     )
     lang = current_lang()
-    strength = getattr(row, "strength", None)
-    unit_count = getattr(row, "unit_count", None)
-    upe = getattr(row, "unit_price_estimate", None)
-    strength_bits = []
-    if strength:
-        strength_bits.append(str(strength))
-    if unit_count:
-        strength_bits.append(f"{int(unit_count)} pack" if lang == LANG_EN else f"{int(unit_count)}")
-    if upe is not None and upe > 0:
-        strength_bits.append(f"~{_aud(float(upe))}/unit")
-    strength_line = " · ".join(strength_bits) if strength_bits else (pack or None)
+    unit_line = _product_unit_line(row, lang=lang)
+    strength_line = unit_line or pack or None
     why = (row.reason or "Matched to your recommended nutrients and current AU deals.").split(";")[0].strip()
     why = localize_reason(re.sub(r"\s+", " ", why), lang)
     why = clip_copy(why, max_chars=88)
@@ -6836,7 +6862,7 @@ def render_deal_card(
         else ""
     )
 
-    # —— Online track (enabled affiliate partners only) ——
+    # —— Online track (active + approved partners only) ——
     online_links = affiliate_links_for_product(
         brand=row.brand or "",
         product_name=row.product_name or title,
@@ -6849,9 +6875,14 @@ def render_deal_card(
         )
         if not ok:
             continue
-        href = esc(build_affiliate_url(link["product_url"]))
+        # Raw URL only — teal_pill_cta_html escapes once.
+        href = build_affiliate_url(link["product_url"])
+        if not href:
+            continue
         label = t("buy_at_partner", lang).format(retailer=link["retailer_name"])
-        online_btns.append(teal_pill_cta_html(href, label))
+        btn = teal_pill_cta_html(href, label)
+        if btn:
+            online_btns.append(btn)
     online_block = ""
     if online_btns:
         online_block = (
@@ -6941,17 +6972,26 @@ def render_deal_card(
         price_meta = (
             f'<div class="deal-price-meta" style="display:block;margin:0.2rem 0 0;'
             f'color:#64748B;font-size:0.72rem;font-weight:600;line-height:1.35;">'
+            f'{esc(unit_line + " · " if unit_line else "")}'
             f'{esc(t("price_verified_on", lang).format(date=format_verified_date(verified_at) or ""))}'
             f"</div>"
         )
     else:
-        # Unverified: never show Price verified; lead with strength / check-live guidance.
+        # Unverified: pack/strength + Check live price — never ~A$/unit estimates.
+        check_live = t("check_current_price", lang).format(retailer=store)
+        headline = unit_line if unit_line else check_live
         price_html = (
             f'<span class="deal-price deal-price-check" style="display:inline-block;margin:0;'
             f'font-size:1.05rem;font-weight:750;letter-spacing:-0.02em;color:#0B1220;'
-            f'line-height:1.3;">{esc(strength_line or t("check_current_price", lang).format(retailer=store))}</span>'
+            f'line-height:1.3;">{esc(headline)}</span>'
         )
-        price_meta = ""
+        price_meta = (
+            f'<div class="deal-price-meta" style="display:block;margin:0.2rem 0 0;'
+            f'color:#64748B;font-size:0.72rem;font-weight:600;line-height:1.35;">'
+            f"{esc(check_live)}</div>"
+            if unit_line
+            else ""
+        )
     nutrient_html = ""
     if (nutrient_label or "").strip():
         tag = nutrient_deal_tag_html(nutrient_label or "", lang=lang).replace(

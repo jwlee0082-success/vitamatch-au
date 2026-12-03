@@ -361,9 +361,9 @@ UI: dict[str, dict[str, str]] = {
      'ko': '제휴 파트너 링크 · 가격 확인됨 ({date})',
  },
  'check_current_price': {
-     'zh': '请在 {retailer} 查看现价',
-     'en': 'Check current price at {retailer}',
-     'ko': '{retailer}에서 현재가 확인',
+     'zh': '在 {retailer} 查看实时价格',
+     'en': 'Check live price at {retailer}',
+     'ko': '{retailer}에서 실시간 가격 확인',
  },
  'last_listed_price': {
      'zh': '上次收录价',
