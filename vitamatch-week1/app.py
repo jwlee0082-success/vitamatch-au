@@ -6728,6 +6728,7 @@ def nearest_store_html(
             else f"Under 100 m · ~{nearest.walk_minutes} min walk"
         )
     maps = teal_pill_cta_html(nearest.maps_url, t("maps_cta", lang)) if nearest.maps_url else ""
+    maps_block = ('<div style="height:0.35rem;"></div>' + maps) if maps else ""
     return (
         f'<div class="nearest-box offline-track" style="{box}">'
         f'<p class="nearest-label" style="{label_s}">{esc(t("nearby", lang))}</p>'
@@ -6739,7 +6740,7 @@ def nearest_store_html(
         f'line-height:1.4;display:block;">{esc(dist)}</p>'
         f"{strength_html}"
         f"{live_cta}"
-        f'{("<div style=\"height:0.35rem;\"></div>" + maps) if maps else ""}'
+        f"{maps_block}"
         "</div>"
     )
 
