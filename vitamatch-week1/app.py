@@ -6313,9 +6313,15 @@ def pack_size_label(row: Recommendation) -> str:
 
 
 def bottle_uri_for(row: Recommendation) -> str:
+    """Branded packshot tile — prefer product name so cards never look like a lone letter."""
+    subtitle = (
+        (row.product_name or "").strip()
+        or (row.main_ingredient or "").strip()
+        or "Supplement"
+    )
     return bottle_placeholder_data_uri(
         row.brand,
-        row.main_ingredient or "Supplement",
+        subtitle,
         form_label=form_label_for(row),
     )
 
@@ -6791,9 +6797,10 @@ def render_deal_card(
     nearest: NearestStore | None = None,
     nutrient_label: str | None = None,
 ) -> str:
-    # Flat one-line HTML: Streamlit markdown treats indented blocks as code.
-    # Single-SKU lock: all commercial fields from one catalog SkuRecord.
-    # Visual chrome (mint card / badges / teal CTA) is intentionally unchanged.
+    """Simple consumer card: pack info + Online vs In-store compare.
+
+    Keeps mint/white chrome; no per-serve / estimated-savings copy.
+    """
     from affiliates_config import affiliate_links_for_product, validate_outbound_affiliate
     from affiliate import build_affiliate_url
     from offer_integrity import (
@@ -6812,7 +6819,6 @@ def render_deal_card(
     ) or "Store"
     if offline_url and not retailer_matches_product_url(store, offline_url):
         store = coerce_retailer_to_url(None, offline_url) or "Store"
-    # Image only from this SKU (catalog image or packshot derived from offline_url).
     photo = resolve_verified_image_url(
         product_id=row.product_id,
         brand=row.brand,
@@ -6825,49 +6831,54 @@ def render_deal_card(
     )
     if not photo:
         photo = retailer_packshot_from_product_url(offline_url)
+    # Always show a loadable image — branded SVG packshot when CDN missing.
+    using_placeholder = not (photo and has_real_product_image(photo))
+    if using_placeholder:
+        photo = bottle_uri_for(row)
+
     title = display_title(row)
     pack = pack_size_label(row)
     verified_flag = bool(getattr(row, "price_verified", False))
     verified_at = getattr(row, "price_verified_at", None)
     price_ok = verified_flag and is_price_verified(verified_at)
-    has_off = price_ok and row.discount_pct is not None and row.discount_pct > 0
-    has_was = (
-        price_ok
-        and row.regular_price is not None
-        and row.regular_price > row.sale_price
-    )
     lang = current_lang()
-    unit_line = _product_unit_line(row, lang=lang)
-    strength_line = unit_line or pack or None
-    why = (row.reason or "Matched to your recommended nutrients and current AU deals.").split(";")[0].strip()
-    why = localize_reason(re.sub(r"\s+", " ", why), lang)
-    why = clip_copy(why, max_chars=88)
-    rank_cls = "rank best" if rank == 1 else "rank"
-    rank_bg = "#064E3B" if rank == 1 else "#0B1220"
-    if rank == 1:
-        rank_label = t("lowest_price", lang)
-    elif lang == LANG_EN:
-        rank_label = f"{t('by_price', lang)} {rank}".strip()
-    elif lang == LANG_KO:
-        rank_label = f"가격 {rank}위"
-    else:
-        rank_label = f"第 {rank} 低价"
+    unit_line = _product_unit_line(row, lang=lang) or pack or ""
+    why = (row.reason or "").split(";")[0].strip()
+    why = localize_reason(re.sub(r"\s+", " ", why), lang) if why else ""
+    why = clip_copy(why, max_chars=72) if why else ""
     weekly = bool(getattr(row, "is_weekly_deal", False))
+    badge = (
+        "display:inline-flex;align-items:center;margin:0 0.4rem 0.35rem 0;padding:0.2rem 0.5rem;"
+        "border-radius:7px;font-size:0.7rem;font-weight:750;white-space:nowrap;line-height:1.2;"
+    )
     weekly_html = (
-        f'<span class="weekly-deal" style="display:inline-flex;align-items:center;'
-        f'margin:0 0.4rem 0.35rem 0;padding:0.2rem 0.5rem;border-radius:7px;'
-        f'font-size:0.7rem;font-weight:750;white-space:nowrap;line-height:1.2;'
-        f'background:#ECFDF5;color:#0F766E;">{esc(t("weekly_deal_badge", lang))}</span>'
+        f'<span class="weekly-deal" style="{badge}background:#ECFDF5;color:#0F766E;">'
+        f'{esc(t("weekly_deal_badge", lang))}</span>'
         if weekly
         else ""
     )
+    store_html = (
+        f'<span class="store" style="{badge}background:#F1F5F9;color:#0B1220;">'
+        f"{esc(store)}</span>"
+    )
 
-    # —— Online track (active + approved partners only) ——
+    # Price status — bottle-level only (never /serve or estimated savings).
+    check_price = t("compare_check_price", lang)
+    if price_ok:
+        price_status = _aud(row.sale_price)
+        price_note = t("price_verified_on", lang).format(
+            date=format_verified_date(verified_at) or ""
+        )
+    else:
+        price_status = esc(check_price)
+        price_note = t("check_current_price", lang).format(retailer=store)
+
+    # —— Online (approved affiliates only) ——
     online_links = affiliate_links_for_product(
         brand=row.brand or "",
         product_name=row.product_name or title,
     )
-    online_btns = []
+    online_btns: list[str] = []
     for link in online_links:
         ok, _partner = validate_outbound_affiliate(
             retailer_name=link["retailer_name"],
@@ -6875,7 +6886,6 @@ def render_deal_card(
         )
         if not ok:
             continue
-        # Raw URL only — teal_pill_cta_html escapes once.
         href = build_affiliate_url(link["product_url"])
         if not href:
             continue
@@ -6883,115 +6893,69 @@ def render_deal_card(
         btn = teal_pill_cta_html(href, label)
         if btn:
             online_btns.append(btn)
-    online_block = ""
-    if online_btns:
-        online_block = (
-            '<div class="online-track" style="margin:0.35rem 0 0;display:flex;'
-            'flex-direction:column;gap:0.35rem;width:100%;box-sizing:border-box;">'
-            f'<p style="margin:0;font-size:0.7rem;font-weight:800;letter-spacing:0.04em;'
-            f'text-transform:uppercase;color:#0F766E;">{esc(t("online_buy_label", lang))}</p>'
-            + "".join(online_btns)
-            + f'<p class="aff-note" style="margin:0.15rem 0 0;font-size:0.68rem;font-weight:600;'
-            f'color:#6B7280;text-align:center;display:block;">'
-            f'{esc(t("affiliate_disclosure_short", lang))}</p>'
-            "</div>"
+    online_price_line = (
+        f'<p style="margin:0 0 0.35rem;font-size:0.95rem;font-weight:750;color:#0B1220;">'
+        f"{price_status if price_ok else esc(check_price)}</p>"
+    )
+    online_block = (
+        '<div class="online-track compare-pane" style="margin:0;padding:0.65rem 0.7rem;'
+        'background:#F0FDFA;border:1px solid #CCFBF1;border-radius:12px;'
+        'display:flex;flex-direction:column;gap:0.3rem;width:100%;box-sizing:border-box;">'
+        f'<p style="margin:0;font-size:0.7rem;font-weight:800;letter-spacing:0.04em;'
+        f'text-transform:uppercase;color:#0F766E;">{esc(t("online_buy_label", lang))}</p>'
+        f"{online_price_line}"
+        + ("".join(online_btns) if online_btns else f'<p style="margin:0;font-size:0.75rem;color:#64748B;">{esc(check_price)}</p>')
+        + (
+            f'<p class="aff-note" style="margin:0.2rem 0 0;font-size:0.65rem;font-weight:600;'
+            f'color:#6B7280;">{esc(t("affiliate_disclosure_short", lang))}</p>'
+            if online_btns
+            else ""
         )
+        + "</div>"
+    )
 
-    # —— Offline track (NEARBY + Check Live Price & Stock) ——
+    # —— In-store / Nearby ——
+    live_btn = teal_pill_cta_html(offline_url or "", t("check_live_price_stock", lang))
     nearest_block = nearest_store_html(
         nearest,
         store,
-        live_price_url=offline_url,
-        strength_line=strength_line,
+        live_price_url=None,  # CTA already above — avoid duplicate button in NEARBY
+        strength_line=None,
     )
-    offline_wrap = (
-        f'<div class="offline-track-wrap" style="margin:0.15rem 0 0;">'
-        f'<p style="margin:0 0 0.15rem;font-size:0.7rem;font-weight:800;letter-spacing:0.04em;'
+    # Strip empty live CTA from nearest when we already show Check Live above.
+    instore_price_line = (
+        f'<p style="margin:0 0 0.35rem;font-size:0.95rem;font-weight:750;color:#0B1220;">'
+        f"{price_status if price_ok else esc(check_price)}"
+        f'<span style="display:block;margin-top:0.15rem;font-size:0.72rem;font-weight:600;'
+        f'color:#64748B;">{esc(store)}</span></p>'
+    )
+    offline_block = (
+        '<div class="offline-track compare-pane" style="margin:0;padding:0.65rem 0.7rem;'
+        'background:#F9FAF8;border:1px solid #E5E7EB;border-radius:12px;'
+        'display:flex;flex-direction:column;gap:0.3rem;width:100%;box-sizing:border-box;">'
+        f'<p style="margin:0;font-size:0.7rem;font-weight:800;letter-spacing:0.04em;'
         f'text-transform:uppercase;color:#0F766E;">{esc(t("offline_guide_label", lang))}</p>'
-        f"{nearest_block}</div>"
+        f"{instore_price_line}"
+        f"{live_btn}"
+        f"{nearest_block}"
+        "</div>"
     )
 
     brand_label = clean_product_name(row.brand)
-    initial = (re.sub(r"[^A-Za-z0-9]", "", brand_label) or "V")[0].upper()
     img_wrap = (
         "flex:0 0 168px;height:168px;min-height:168px;max-height:168px;width:100%;"
         "background-color:#F3FAF6;display:flex;align-items:center;justify-content:center;"
         "overflow:hidden;position:relative;padding:0.75rem;box-sizing:border-box;"
     )
-    if photo and has_real_product_image(photo):
-        media = (
-            f'<div class="deal-img-wrap" style="{img_wrap}">'
-            f'<img class="deal-photo" src="{img_src_attr(photo)}" alt="{esc(title)}" '
-            f'loading="lazy" style="display:block;width:100%;height:100%;max-width:100%;'
-            f'max-height:100%;object-fit:contain;object-position:center;position:relative;'
-            f'z-index:1;background:#F3FAF6;" '
-            f'onerror="this.style.display=\'none\';this.parentNode.classList.add(\'no-photo\');" />'
-            f'<div class="deal-img-fallback" aria-hidden="true" style="position:absolute;'
-            f'inset:0;z-index:0;display:flex;align-items:center;justify-content:center;'
-            f'background:linear-gradient(160deg,#ECFDF5 0%,#F1F5F9 100%);">'
-            f'<span style="width:3.2rem;height:3.2rem;border-radius:1rem;display:inline-flex;'
-            f'align-items:center;justify-content:center;background:#0F766E;color:#ECFDF5;'
-            f'font-size:1.35rem;font-weight:800;">{esc(initial)}</span></div>'
-            f"</div>"
-        )
-    else:
-        media = (
-            f'<div class="deal-img-wrap no-photo" style="{img_wrap}">'
-            f'<div class="deal-img-fallback" aria-hidden="true" style="position:absolute;'
-            f'inset:0;z-index:0;display:flex;align-items:center;justify-content:center;'
-            f'background:linear-gradient(160deg,#ECFDF5 0%,#F1F5F9 100%);">'
-            f'<span style="width:3.2rem;height:3.2rem;border-radius:1rem;display:inline-flex;'
-            f'align-items:center;justify-content:center;background:#0F766E;color:#ECFDF5;'
-            f'font-size:1.35rem;font-weight:800;">{esc(initial)}</span></div>'
-            f"</div>"
-        )
-    badge = (
-        "display:inline-flex;align-items:center;margin:0 0.4rem 0.35rem 0;padding:0.2rem 0.5rem;"
-        "border-radius:7px;font-size:0.7rem;font-weight:750;white-space:nowrap;line-height:1.2;"
+    media = (
+        f'<div class="deal-img-wrap" style="{img_wrap}">'
+        f'<img class="deal-photo" src="{img_src_attr(photo)}" alt="{esc(title)}" '
+        f'loading="lazy" style="display:block;width:100%;height:100%;max-width:100%;'
+        f'max-height:100%;object-fit:contain;object-position:center;position:relative;'
+        f'z-index:1;background:#F3FAF6;" '
+        f'onerror="this.onerror=null;this.src=\'{img_src_attr(bottle_uri_for(row))}\';" />'
+        f"</div>"
     )
-    was_html = (
-        f'<span class="deal-was" style="display:inline-block;margin:0 0 0 0.55rem;'
-        f'color:#94A3B8;text-decoration:line-through;font-size:0.8rem;line-height:1.2;'
-        f'white-space:nowrap;">{_aud(row.regular_price)}</span>'
-        if has_was
-        else ""
-    )
-    off_html = (
-        f'<span class="off" style="{badge}background:#FFE4E6;color:#E11D48;letter-spacing:0.02em;">'
-        f"{int(round(row.discount_pct))}%&nbsp;OFF</span>"
-        if has_off
-        else ""
-    )
-    if price_ok:
-        price_html = (
-            f'<span class="deal-price" style="display:inline-block;margin:0 0.55rem 0 0;'
-            f'font-size:1.55rem;font-weight:800;letter-spacing:-0.035em;color:#0B1220;'
-            f'line-height:1.15;white-space:nowrap;">{_aud(row.sale_price)}</span>'
-            f"{was_html}"
-        )
-        price_meta = (
-            f'<div class="deal-price-meta" style="display:block;margin:0.2rem 0 0;'
-            f'color:#64748B;font-size:0.72rem;font-weight:600;line-height:1.35;">'
-            f'{esc(unit_line + " · " if unit_line else "")}'
-            f'{esc(t("price_verified_on", lang).format(date=format_verified_date(verified_at) or ""))}'
-            f"</div>"
-        )
-    else:
-        # Unverified: pack/strength + Check live price — never ~A$/unit estimates.
-        check_live = t("check_current_price", lang).format(retailer=store)
-        headline = unit_line if unit_line else check_live
-        price_html = (
-            f'<span class="deal-price deal-price-check" style="display:inline-block;margin:0;'
-            f'font-size:1.05rem;font-weight:750;letter-spacing:-0.02em;color:#0B1220;'
-            f'line-height:1.3;">{esc(headline)}</span>'
-        )
-        price_meta = (
-            f'<div class="deal-price-meta" style="display:block;margin:0.2rem 0 0;'
-            f'color:#64748B;font-size:0.72rem;font-weight:600;line-height:1.35;">'
-            f"{esc(check_live)}</div>"
-            if unit_line
-            else ""
-        )
     nutrient_html = ""
     if (nutrient_label or "").strip():
         tag = nutrient_deal_tag_html(nutrient_label or "", lang=lang).replace(
@@ -7004,6 +6968,29 @@ def render_deal_card(
             'background:#FFFFFF;box-sizing:border-box;">'
             f"{tag}</div>"
         )
+    pack_html = (
+        f'<div class="deal-unit" style="display:block;margin:0.1rem 0 0;color:#0F766E;'
+        f'font-size:0.8rem;font-weight:700;line-height:1.35;">{esc(unit_line)}</div>'
+        if unit_line
+        else ""
+    )
+    why_html = (
+        f'<div class="deal-why" style="display:block;margin:0.15rem 0 0;color:#64748B;'
+        f'font-size:0.8rem;line-height:1.4;font-weight:500;">{esc(why)}</div>'
+        if why
+        else ""
+    )
+    note_html = (
+        f'<div class="deal-price-meta" style="display:block;margin:0.15rem 0 0;'
+        f'color:#94A3B8;font-size:0.7rem;font-weight:600;">{esc(price_note)}</div>'
+        if price_note and not price_ok
+        else (
+            f'<div class="deal-price-meta" style="display:block;margin:0.15rem 0 0;'
+            f'color:#64748B;font-size:0.7rem;font-weight:600;">{esc(price_note)}</div>'
+            if price_ok and price_note
+            else ""
+        )
+    )
     return (
         '<article class="deal-card" style="background:#FFFFFF;border:1px solid rgba(15,23,42,0.07);'
         'border-radius:18px;overflow:hidden;display:flex;flex-direction:column;width:100%;'
@@ -7011,36 +6998,26 @@ def render_deal_card(
         f"{nutrient_html}"
         f"{media}"
         '<div class="deal-body" style="padding:0.85rem 0.9rem 1rem;display:flex;'
-        'flex-direction:column;gap:0.5rem;flex:1 1 auto;min-width:0;box-sizing:border-box;">'
-        '<div class="deal-price-row" style="display:block;width:100%;margin:0;line-height:1.2;">'
-        f"{price_html}"
-        "</div>"
-        f"{price_meta}"
-        '<div class="deal-badges" style="display:block;width:100%;margin:0.15rem 0 0;'
-        'line-height:1.45;">'
-        f'<span class="{rank_cls}" style="{badge}background:{rank_bg};color:#FFFFFF;">'
-        f"{esc(rank_label)}</span>"
-        f'<span class="store" style="{badge}background:#F1F5F9;color:#0B1220;">'
-        f"{esc(store)}</span>"
-        f"{weekly_html}"
-        f"{off_html}"
-        "</div>"
-        f'<div class="deal-brand" style="display:block;margin:0.25rem 0 0;color:#64748B;'
+        'flex-direction:column;gap:0.45rem;flex:1 1 auto;min-width:0;box-sizing:border-box;">'
+        f'<div class="deal-badges" style="display:block;width:100%;margin:0;line-height:1.45;">'
+        f"{store_html}{weekly_html}</div>"
+        f'<div class="deal-brand" style="display:block;margin:0;color:#64748B;'
         f'font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;'
         f'line-height:1.35;overflow-wrap:anywhere;">{esc(brand_label)}</div>'
-        f'<div class="deal-title" style="display:block;margin:0.1rem 0 0;font-weight:750;'
+        f'<div class="deal-title" style="display:block;margin:0;font-weight:750;'
         f'font-size:0.98rem;line-height:1.35;letter-spacing:-0.015em;color:#0B1220;'
         f'overflow-wrap:anywhere;word-break:keep-all;">{esc(title)}</div>'
-        f'<div class="deal-why" style="display:block;margin:0.15rem 0 0;color:#64748B;'
-        f'font-size:0.8rem;line-height:1.4;font-weight:500;">{esc(why)}</div>'
-        f'<div class="deal-unit" style="display:block;margin:0.1rem 0 0;color:#94A3B8;'
-        f'font-size:0.72rem;font-weight:600;line-height:1.35;">'
-        f'{esc(row.main_ingredient or "Supplement")}'
-        f'{(" · " + esc(pack)) if pack else ""}</div>'
+        f"{pack_html}"
+        f"{why_html}"
+        f"{note_html}"
+        '<div class="compare-grid" style="display:flex;flex-direction:column;gap:0.55rem;'
+        'margin-top:0.25rem;width:100%;">'
         f"{online_block}"
-        f"{offline_wrap}"
+        f"{offline_block}"
+        "</div>"
         "</div></article>"
     )
+
 
 
 def _apply_coords_to_session(
@@ -7731,43 +7708,42 @@ def render_recommend_step() -> None:
             unsafe_allow_html=True,
         )
     else:
-        # Conversion order: Best Price → Smart Save/dose/synergy → duty/share → Pass → all deals.
+        # One flow: Your matches (Online vs In-store on each card) — no duplicate All deals.
         st.markdown(
             '<div class="deals-flow-mark" aria-hidden="true"></div>',
             unsafe_allow_html=True,
         )
-        if selected_names:
-            st.markdown(
-                nutrient_section_html(
-                    t("best_per_nutrient", lang),
-                    t("best_per_nutrient_blurb", lang),
-                    badge=t("best_per_nutrient_badge", lang),
-                    css_class="nutrient-section best-per",
-                ),
-                unsafe_allow_html=True,
-            )
+        st.markdown(
+            nutrient_section_html(
+                t("your_matches_title", lang),
+                t("your_matches_blurb", lang),
+                badge=t("best_per_nutrient_badge", lang),
+                css_class="nutrient-section best-per",
+            ),
+            unsafe_allow_html=True,
+        )
+        if selected_names and per_nutrient:
             covered = {label for label, _ in per_nutrient}
-            if per_nutrient:
-                _render_deal_grid(
-                    [rec for _, rec in per_nutrient],
-                    key_prefix="guide_best",
-                    nutrient_labels=[label for label, _ in per_nutrient],
-                )
+            _render_deal_grid(
+                [rec for _, rec in per_nutrient],
+                key_prefix="guide_best",
+                nutrient_labels=[label for label, _ in per_nutrient],
+            )
             missing = [name for name in selected_names if name not in covered]
             for name in missing:
                 st.caption(f"{name}: {t('no_deal_for_nutrient', lang)}")
+            # Extra matches only when they add something beyond the per-nutrient picks.
+            shown_ids = {rec.product_id for _, rec in per_nutrient}
+            extras = [r for r in rows if r.product_id not in shown_ids][:3]
+            if extras:
+                _render_deal_grid(extras, key_prefix="guide_extra")
         elif rows:
-            # No nutrient picks — still surface the top deal before the AI report.
+            _render_deal_grid(rows[:6], key_prefix="guide_deal")
+        else:
             st.markdown(
-                nutrient_section_html(
-                    t("best_per_nutrient", lang),
-                    t("best_per_nutrient_blurb", lang),
-                    badge=t("best_per_nutrient_badge", lang),
-                    css_class="nutrient-section best-per",
-                ),
+                f'<div class="empty">{esc(t("empty_deals", lang))}</div>',
                 unsafe_allow_html=True,
             )
-            _render_deal_grid(rows[:2], key_prefix="guide_best_top")
 
         top_row = per_nutrient[0][1] if per_nutrient else (rows[0] if rows else None)
         if top_row is not None:
@@ -7778,7 +7754,7 @@ def render_recommend_step() -> None:
                 product_name=top_row.product_name,
                 main_ingredient=top_row.main_ingredient or "",
                 daily_dose=1.0,
-                total_count=0,
+                total_count=int(getattr(top_row, "unit_count", None) or 0),
                 form="tablets",
                 dose_note_zh="",
                 dose_note_en="",
@@ -7789,6 +7765,7 @@ def render_recommend_step() -> None:
                 dose_note_ko="",
             )
             tip_guide = build_guide_card(tip_scan, lang)
+            # Compact tips only — Smart Save /serve removed; card already compares channels.
             render_ai_purchase_report(
                 top_row,
                 lang=lang,
@@ -7796,24 +7773,7 @@ def render_recommend_step() -> None:
                 guide=tip_guide,
                 scan_mode=False,
                 catalog=catalog,
-            )
-
-        deals_kicker = (
-            "全部优惠" if lang == LANG_ZH else ("전체 딜" if lang == LANG_KO else "All deals")
-        )
-        st.markdown(
-            nutrient_section_html(
-                t("all_deals_title", lang),
-                kicker=deals_kicker,
-            ),
-            unsafe_allow_html=True,
-        )
-        if rows:
-            _render_deal_grid(rows, key_prefix="guide_deal")
-        else:
-            st.markdown(
-                f'<div class="empty">{esc(t("empty_deals", lang))}</div>',
-                unsafe_allow_html=True,
+                compact=True,
             )
 
     st.write("")
@@ -8382,8 +8342,9 @@ def render_ai_purchase_report(
     scan_mode: bool = False,
     catalog: list[dict[str, Any]] | None = None,
     include_pass_checkup: bool = True,
+    compact: bool = False,
 ) -> None:
-    """Dense AI purchase decision report (badges, Smart Save, synergy, share, duty-free)."""
+    """Purchase tips. compact=True skips per-serve Smart Save (channel compare is on cards)."""
     cat = catalog if catalog is not None else get_cached_catalog()
     peers = peer_unit_prices(baseline.main_ingredient, cat)
     badges = build_score_badges(
@@ -8418,7 +8379,6 @@ def render_ai_purchase_report(
     report_kicker = (
         "购买报告" if lang == LANG_ZH else ("구매 리포트" if lang == LANG_KO else "Purchase report")
     )
-    # One-line rows: ✓ | color badge | short detail
     st.markdown(
         f'<div class="ai-report">'
         f'<p class="vm-kicker">{esc(report_kicker)}</p>'
@@ -8443,60 +8403,47 @@ def render_ai_purchase_report(
         unsafe_allow_html=True,
     )
 
-    # --- Smart Save ---
-    saves = find_smart_saves(baseline, cat, limit=2)
-    smart_kicker = (
-        "更省" if lang == LANG_ZH else ("더 아끼기" if lang == LANG_KO else "Smart save")
-    )
-    st.markdown(
-        f'<div class="ai-section">'
-        f'<p class="vm-kicker">{esc(smart_kicker)}</p>'
-        f"<h4>{esc(t('report_smart_title', lang))}</h4>"
-        f'<p class="tip-highlight">'
-        f'{esc(clip_copy(t("report_smart_blurb", lang), max_chars=72))}'
-        f"</p>"
-        f"</div>",
-        unsafe_allow_html=True,
-    )
-    if not saves:
-        st.caption(t("report_smart_empty", lang))
-    else:
-        unit_suffix = t("report_smart_per_serve", lang)
-        for i, save in enumerate(saves):
-            pct = (
-                (save.save_per_serve / save.baseline_unit) * 100
-                if save.baseline_unit > 0
-                else 0.0
-            )
-            pill = t("report_smart_save_pill", lang).format(
-                save=save.save_per_bottle,
-                pct=pct,
-            )
-            st.markdown(
-                '<article class="smart-save-card">'
-                f'<div class="smart-save-name">{esc(save.alt.brand)} · '
-                f"{esc(save.alt.product_name)}</div>"
-                f'<span class="save-pill">{esc(pill)}</span>'
-                '<div class="smart-save-prices">'
-                '<div class="price-row was">'
-                f'<span class="price-tag">{esc(t("report_smart_was", lang))}</span>'
-                f'<span class="price-was">'
-                f"{_aud(save.baseline_unit)}{esc(unit_suffix)}</span>"
-                "</div>"
-                '<div class="price-row now">'
-                f'<span class="price-tag">{esc(t("report_smart_now", lang))}</span>'
-                f'<span class="price-now">'
-                f"{_aud(save.alt_unit)}{esc(unit_suffix)}</span>"
-                "</div></div></article>",
-                unsafe_allow_html=True,
-            )
-            render_tracked_deal_button(
-                save.alt,
-                flow_type="smart_save",
-                key=f"{key_prefix}_smart_{i}_{save.alt.product_id}",
-                label=t("report_smart_cta", lang),
-                button_type="primary",
-            )
+    # --- Simple alternatives (full-pack Check price — never /serve maths) ---
+    if not compact:
+        saves = find_smart_saves(baseline, cat, limit=2)
+        smart_kicker = (
+            "更省" if lang == LANG_ZH else ("더 아끼기" if lang == LANG_KO else "Also compare")
+        )
+        st.markdown(
+            f'<div class="ai-section">'
+            f'<p class="vm-kicker">{esc(smart_kicker)}</p>'
+            f"<h4>{esc(t('report_smart_title', lang))}</h4>"
+            f'<p class="tip-highlight">'
+            f'{esc(clip_copy(t("report_smart_blurb", lang), max_chars=72))}'
+            f"</p>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+        if not saves:
+            st.caption(t("report_smart_empty", lang))
+        else:
+            for i, save in enumerate(saves):
+                pack = pack_size_label(save.alt) or t("report_smart_pack", lang)
+                pill = t("report_smart_save_pill", lang)
+                st.markdown(
+                    '<article class="smart-save-card">'
+                    f'<div class="smart-save-name">{esc(save.alt.brand)} · '
+                    f"{esc(save.alt.product_name)}</div>"
+                    f'<span class="save-pill">{esc(pill)}</span>'
+                    f'<p style="margin:0.35rem 0 0;font-size:0.8rem;font-weight:600;'
+                    f'color:#0F766E;">{esc(pack)}</p>'
+                    f'<p style="margin:0.2rem 0 0;font-size:0.85rem;font-weight:700;'
+                    f'color:#0B1220;">{esc(t("compare_check_price", lang))}</p>'
+                    "</article>",
+                    unsafe_allow_html=True,
+                )
+                render_tracked_deal_button(
+                    save.alt,
+                    flow_type="smart_save",
+                    key=f"{key_prefix}_smart_{i}_{save.alt.product_id}",
+                    label=t("check_live_price_stock", lang),
+                    button_type="primary",
+                )
 
     # --- Dose + cautions (independent cards; never truncate with "…") ---
     def _dose_line(text: str | None) -> str:

@@ -20,6 +20,27 @@ from database import DB_PATH, get_connection, init_db
 # Wednesday weekly-deal highlight window (AU local intent — stamp is ISO date).
 DEFAULT_DEAL_UPDATED_AT = "2026-11-26"
 
+# Explicit loadable packshots keyed by sku_id (http CDN only — never cross-SKU bleed).
+# Used when the offline retailer has no derivable CDN (e.g. Chemist Warehouse).
+SKU_IMAGE_OVERRIDES: dict[str, str] = {
+    # Public retailer CDNs verified for these exact SKUs / pack sizes.
+    "blackmores-vitaminb12-100mcg-75-7452eaccd0": (
+        "https://cdn1.woolworths.media/content/wowproductimages/medium/1122171843.jpg"
+    ),
+    "blackmores-bioironadvancedenergy-30-645fd867a6": (
+        "https://cdn.productimages.coles.com.au/productimages/2/2268988.jpg"
+    ),
+    "blackmores-vitamind3immune-1000iu-200-b24a093cd7": (
+        "https://cdn.productimages.coles.com.au/productimages/9/9001782.jpg"
+    ),
+    "blackmores-vitamincimmune-500mg-120-5ca275baa7": (
+        "https://cdn.productimages.coles.com.au/productimages/2/2837959.jpg"
+    ),
+    "blackmores-coq10hearthealth-150mg-30-b0ab8e7ffc": (
+        "https://cdn.productimages.coles.com.au/productimages/1/1295588.jpg"
+    ),
+}
+
 
 @dataclass(frozen=True)
 class SkuRecord:
@@ -199,15 +220,24 @@ def _sku_from_joined_row(row: Any) -> SkuRecord | None:
     dose_unit = _clean(row["dose_unit"]) or None
     unit_count = _to_int(row["total_count"])
     image_url = _clean(str(row["image_url"] or "")) or None
+    sku_id = _clean(str(row["product_id"] or ""))
     # Prefer packshot derived from THIS row's product_url (same offer).
     derived = _packshot_from_url(product_url)
     if derived:
         image_url = derived
+    # Explicit SKU override when retailer CDN cannot be derived (still 1:1 mapped).
+    if not image_url and sku_id in SKU_IMAGE_OVERRIDES:
+        image_url = SKU_IMAGE_OVERRIDES[sku_id]
     retailer = coerce_retailer_to_url(row["retailer"], product_url)
     if image_url and not image_matches_offer_retailer(
         image_url, retailer=retailer, product_url=product_url
     ):
-        image_url = derived
+        # Keep override even when CDN host differs from offline retailer domain —
+        # overrides are curated 1:1 SKU locks, not cross-product scrapes.
+        if sku_id not in SKU_IMAGE_OVERRIDES or image_url != SKU_IMAGE_OVERRIDES.get(sku_id):
+            image_url = derived
+    if not image_url and sku_id in SKU_IMAGE_OVERRIDES:
+        image_url = SKU_IMAGE_OVERRIDES[sku_id]
     # Live verification is never inferred from scrapes.
     verified_at = _clean(str(row["price_verified_at"] or "")) or None
     price_verified = False
@@ -235,9 +265,11 @@ def _sku_from_joined_row(row: Any) -> SkuRecord | None:
             "price_verified_at": verified_at,
         }
     )
-    sku_id = _clean(str(row["product_id"] or ""))
     if not sku_id:
         return None
+    # Re-apply curated 1:1 overrides after sanitize (CDN host may differ from offline store).
+    if sku_id in SKU_IMAGE_OVERRIDES:
+        sanitized["image_url"] = SKU_IMAGE_OVERRIDES[sku_id]
     is_weekly = sku_id in WEEKLY_DEAL_SKU_IDS
     return SkuRecord(
         sku_id=sku_id,
