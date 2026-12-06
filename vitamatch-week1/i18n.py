@@ -661,6 +661,21 @@ UI: dict[str, dict[str, str]] = {
      'en': 'No exact catalog price yet — compare nearby nutrient deals or pick another product.',
      'ko': '동일 SKU 카탈로그가가 없습니다 — 유사 성분 딜을 비교하거나 제품을 다시 고르세요.',
  },
+ 'scan_price_live_required': {
+     'zh': 'Live price check required — 点门店/联盟页确认现价与库存。',
+     'en': 'Live price check required — confirm current price & stock on the retailer page.',
+     'ko': 'Live price check required — 매장·제휴 페이지에서 현재가·재고를 확인하세요.',
+ },
+ 'scan_block_buy_help': {
+     'zh': '下方为目录匹配商品。价格未核验时请用 Check live price。',
+     'en': 'Matched catalog picks below. Use Check live price when not verified.',
+     'ko': '아래는 카탈로그 매칭 상품입니다. 미검증 가격은 Check live price로 확인하세요.',
+ },
+ 'checkup_summary_verdict': {
+     'zh': '一般营养参考（非诊断）— 按标记成分核对组合。',
+     'en': 'General nutrition reference (non-diagnostic) — build a stack from marked nutrients.',
+     'ko': '일반 영양 참고(비진단) — 표시된 성분으로 스택을 구성하세요.',
+ },
  'scan_absorb_title': {
      'zh': '重复 / 吸收注意',
      'en': 'Overlap / absorption',
@@ -1179,14 +1194,14 @@ UI: dict[str, dict[str, str]] = {
      'ko': '선택 성분 매칭이 없어 핵심 폴백(B12·비타민 D·마그네슘)을 표시합니다.',
  },
  'checkup_stack_total': {
-     'zh': '组合参考合计约 A${total:.2f}（未核验价请点 Check live price）。',
-     'en': 'Stack list total ≈ A${total:.2f} (use Check live price when not verified).',
-     'ko': '조합 합계 약 A${total:.2f} (미검증 시 Check live price 사용).',
+     'zh': 'Live price check required — 请点各卡片 Check live price。',
+     'en': 'Live price check required — tap Check live price on each card.',
+     'ko': 'Live price check required — 각 카드에서 Check live price를 누르세요.',
  },
  'checkup_stack_total_live': {
-     'zh': '价格以门店/联盟实时页为准 — 请点 Check live price。',
-     'en': 'Prices are live at retailer pages — tap Check live price.',
-     'ko': '가격은 매장·제휴 실시간 페이지 기준 — Check live price를 누르세요.',
+     'zh': 'Live price check required — 门店/联盟页确认现价（不显示估算合计）。',
+     'en': 'Live price check required — confirm on retailer pages (no estimated stack total).',
+     'ko': 'Live price check required — 매장·제휴 페이지에서 확인 (임의 합계 없음).',
  },
  'checkup_stack_empty_retry': {
      'zh': '暂时无法加载产品卡。请稍后重试或改选营养成分。',

@@ -1898,6 +1898,110 @@ st.markdown(
     gap: 0.5rem;
     margin: 0.35rem 0 0.65rem;
   }
+  .scan-hero-media {
+    margin: 0 0 0.65rem;
+  }
+  .scan-packshot {
+    display: block;
+    width: 100%;
+    max-height: 220px;
+    object-fit: contain;
+    object-position: center;
+    background: #F3FAF6;
+    border-radius: 14px;
+    border: 1px solid #D1FAE5;
+    padding: 0.65rem;
+    box-sizing: border-box;
+  }
+  .scan-packshot-caption {
+    margin: 0.55rem 0 0;
+  }
+  .scan-packshot-caption h3 {
+    margin: 0 0 0.35rem;
+    font-family: var(--font-display) !important;
+    font-size: clamp(1.02rem, 4.4vw, 1.15rem);
+    font-weight: 750;
+    color: #0B1220;
+    line-height: 1.3;
+  }
+  .emerald-header-card {
+    display: grid;
+    grid-template-columns: 8px minmax(0, 1fr);
+    gap: 0;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid #99F6E4;
+    background: linear-gradient(165deg, #FFFFFF 0%, #ECFDF5 72%, #F0FDFA 100%);
+    min-height: 112px;
+  }
+  .emerald-header-accent {
+    background: linear-gradient(180deg, #14B8A6 0%, #0F766E 100%);
+  }
+  .emerald-header-body {
+    padding: 0.85rem 0.95rem;
+  }
+  .emerald-brand {
+    margin: 0 0 0.2rem;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #0F766E;
+  }
+  .emerald-header-body h3 {
+    margin: 0 0 0.4rem;
+    font-family: var(--font-display) !important;
+    font-size: clamp(1.02rem, 4.4vw, 1.2rem);
+    font-weight: 750;
+    color: #0B1220;
+    line-height: 1.3;
+    letter-spacing: -0.02em;
+  }
+  .scan-bullets {
+    margin: 0.25rem 0 0;
+    padding: 0 0 0 1.05rem;
+    color: #334155;
+  }
+  .scan-bullets li {
+    margin: 0 0 0.28rem;
+    font-size: 0.84rem;
+    line-height: 1.4;
+    font-weight: 500;
+  }
+  .nutrient-chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 0.35rem 0 0.75rem;
+  }
+  .nutrient-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    border-radius: 999px;
+    padding: 0.35rem 0.7rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    border: 1px solid #99F6E4;
+    background: #ECFDF5;
+    color: #0F766E;
+  }
+  .nutrient-chip.on {
+    background: #0F766E;
+    border-color: #0F766E;
+    color: #FFFFFF;
+  }
+  .checkup-results-wrap .scan-block,
+  .checkup-results-wrap .scan-block-label {
+    /* reuse Bottle scan visual language */
+  }
+  /* Hide empty Streamlit multiselect chrome leftovers / broken image ghosts */
+  .checkup-results-wrap img[src=""],
+  .checkup-results-wrap img:not([src]),
+  .checkup-results-wrap [data-baseweb="tag"] img,
+  .checkup-results-wrap [data-baseweb="select"] img {
+    display: none !important;
+  }
   @media (max-width: 420px) {
     .scan-info-card {
       grid-template-columns: 1fr;
@@ -1907,6 +2011,9 @@ st.markdown(
     }
     .scan-soft-actions {
       grid-template-columns: 1fr;
+    }
+    .scan-packshot {
+      max-height: 180px;
     }
   }
   .ai-report {
@@ -6488,7 +6595,171 @@ def safe_image_url(url: str | None, *, fallback: str | None = None) -> str:
     cleaned = str(url).strip()
     if cleaned.startswith("//"):
         return "https:" + cleaned
+    if cleaned.startswith("http://"):
+        cleaned = "https://" + cleaned[len("http://"):]
     return cleaned
+
+
+def normalize_https_image_url(url: str | None) -> str | None:
+    """Keep only https packshot URLs (upgrade http:// → https://)."""
+    if not has_real_product_image(url):
+        return None
+    cleaned = str(url).strip()
+    if cleaned.startswith("//"):
+        cleaned = "https:" + cleaned
+    elif cleaned.startswith("http://"):
+        cleaned = "https://" + cleaned[len("http://"):]
+    if not cleaned.startswith("https://"):
+        return None
+    return cleaned
+
+
+def resolve_scan_packshot_url(scan, deals: list | None = None) -> str | None:
+    """Best real product photo for Bottle KEY SUMMARY — catalog/deal HTTPS only."""
+    image_brands = st.session_state.get("_image_brand_index")
+    image_skus = st.session_state.get("_image_sku_index")
+    for row in deals or []:
+        photo = resolve_verified_image_url(
+            product_id=getattr(row, "product_id", None),
+            brand=getattr(row, "brand", None) or getattr(scan, "brand", None),
+            product_name=getattr(row, "product_name", None)
+            or getattr(scan, "product_name", None),
+            image_url=getattr(row, "image_url", None),
+            product_url=getattr(row, "product_url", None)
+            or getattr(row, "offline_product_url", None),
+            retailer=getattr(row, "best_retailer", None),
+            image_brands=image_brands,
+            image_skus=image_skus,
+        )
+        https = normalize_https_image_url(photo)
+        if https:
+            return https
+        derived = retailer_packshot_from_product_url(
+            getattr(row, "product_url", None)
+            or getattr(row, "offline_product_url", None)
+        )
+        https = normalize_https_image_url(derived)
+        if https:
+            return https
+    return None
+
+
+def emerald_summary_header_html(
+    *,
+    brand: str,
+    product: str,
+    ingredient: str,
+    strength: str = "",
+    pills_html: str = "",
+    verdict: str = "",
+    meta: str = "",
+) -> str:
+    """Clean emerald text card — used when no reliable packshot URL exists."""
+    strength_bit = (
+        f'<span class="scan-pill">{esc(strength)}</span>' if strength else ""
+    )
+    return (
+        '<div class="emerald-header-card">'
+        '<div class="emerald-header-accent" aria-hidden="true"></div>'
+        '<div class="emerald-header-body">'
+        f'<p class="emerald-brand">{esc(brand or "VitaMatch")}</p>'
+        f"<h3>{esc(product or ingredient or "Supplement")}</h3>"
+        '<div class="scan-info-pills">'
+        + (
+            f'<span class="scan-pill">{esc(ingredient)}</span>'
+            if ingredient
+            else ""
+        )
+        + strength_bit
+        + pills_html
+        + "</div>"
+        + (f'<p class="scan-verdict">{esc(verdict)}</p>' if verdict else "")
+        + (f'<p class="scan-meta">{esc(meta)}</p>' if meta else "")
+        + "</div></div>"
+    )
+
+
+def scan_hero_media_html(
+    *,
+    packshot_url: str | None,
+    brand: str,
+    product: str,
+    ingredient: str,
+    strength: str = "",
+    pills_html: str = "",
+    verdict: str = "",
+    meta: str = "",
+) -> str:
+    """Real HTTPS packshot with onerror → emerald header; else emerald header only."""
+    fallback = emerald_summary_header_html(
+        brand=brand,
+        product=product,
+        ingredient=ingredient,
+        strength=strength,
+        pills_html=pills_html,
+        verdict=verdict,
+        meta=meta,
+    )
+    https = normalize_https_image_url(packshot_url)
+    if not https:
+        return fallback
+    # Real photo on top; caption repeats brand / verdict. Broken img → emerald card.
+    onerr = (
+        "this.onerror=null;this.style.display='none';"
+        "var f=this.nextElementSibling;if(f){f.style.display='block';}"
+        "var c=f&&f.nextElementSibling;if(c){c.style.display='none';}"
+    )
+    caption = (
+        '<div class="scan-packshot-caption">'
+        f'<p class="emerald-brand">{esc(brand or "VitaMatch")}</p>'
+        f"<h3>{esc(product or ingredient or 'Supplement')}</h3>"
+        '<div class="scan-info-pills">'
+        + (f'<span class="scan-pill">{esc(ingredient)}</span>' if ingredient else "")
+        + (f'<span class="scan-pill">{esc(strength)}</span>' if strength else "")
+        + pills_html
+        + "</div>"
+        + (f'<p class="scan-verdict">{esc(verdict)}</p>' if verdict else "")
+        + (f'<p class="scan-meta">{esc(meta)}</p>' if meta else "")
+        + "</div>"
+    )
+    return (
+        '<div class="scan-hero-media">'
+        f'<img class="scan-packshot" src="{img_src_attr(https)}" '
+        f'alt="{esc(product or brand)}" loading="eager" decoding="async" '
+        f'onerror="{onerr}" />'
+        f'<div class="scan-packshot-fallback" style="display:none;">{fallback}</div>'
+        f"{caption}"
+        "</div>"
+    )
+
+
+def short_bullets(text: str, *, limit: int = 3) -> list[str]:
+    """Split long prose into short mobile-friendly bullets."""
+    raw = re.sub(r"\s+", " ", (text or "").strip())
+    if not raw:
+        return []
+    parts = re.split(r"(?<=[.!?。！？])\s+|\s*[;；•·]\s*", raw)
+    out: list[str] = []
+    for part in parts:
+        bit = part.strip(" -–—")
+        if not bit:
+            continue
+        if len(bit) > 110:
+            bit = bit[:107].rstrip() + "…"
+        out.append(bit)
+        if len(out) >= limit:
+            break
+    return out or ([raw[:110] + ("…" if len(raw) > 110 else "")])
+
+
+def bullets_html(lines: list[str]) -> str:
+    if not lines:
+        return ""
+    return (
+        '<ul class="scan-bullets">'
+        + "".join(f"<li>{esc(line)}</li>" for line in lines)
+        + "</ul>"
+    )
 
 
 def toggle_symptom(symptom_id: str) -> None:
@@ -9313,7 +9584,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
     lang = current_lang()
 
     st.markdown(
-        '<div class="checkup-results-wrap">',
+        '<div class="checkup-results-wrap scan-result-blocks">',
         unsafe_allow_html=True,
     )
     flags = merge_red_flags(result, rx_checked=bool(rx_checked))
@@ -9336,24 +9607,79 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         label = re.sub(r"[\uFFFD\u2297\u00D7\u25A1⊗]+", "", label)
         label = re.sub(r"(?i)^(low|high)\s+", "", label)
         label = re.sub(r"\s*\([^)]*\)\s*$", "", label).strip()
-        # Drop leftover OCR glue words.
         label = re.sub(
             r"(?i)\b(detected|cue|redacted|panel|marked)\b", "", label
         ).strip(" -–—")
         return re.sub(r"\s+", " ", label).strip()
 
     def _scrub_report_text(raw: str) -> str:
-        text = re.sub(r"[\uFFFD\u2297\u00D7\u25A1⊗]+", "", raw or "").strip()
+        text_ = re.sub(r"[\uFFFD\u2297\u00D7\u25A1⊗]+", "", raw or "").strip()
         if re.search(
             r"(?i)detected\s*cue|redacted\s*panel|printed\s*reference\s*notes",
-            text,
+            text_,
         ):
             return ""
-        return text
+        return text_
 
-    # ---- Section 1: KEY FOCUS & REFERENCE (once; field-separated cards) ----
-    focus_cards: list[str] = []
+    # Resolve nutrient options first (chips — never empty multiselect ghosts).
+    raw_options = list(result.suggested_nutrients) or [
+        f.nutrient for f in result.findings if f.nutrient
+    ]
+    options: list[str] = []
+    for n in raw_options:
+        label = _clean_nutrient_title(n)
+        if label and label not in options:
+            options.append(label)
+    if not options:
+        options = ["Vitamin B12", "Vitamin D", "Magnesium"]
+
+    prev_sel = st.session_state.get("checkup_selected_nutrients") or []
+    mapped_prev = [
+        label for n in prev_sel if (label := _clean_nutrient_title(n))
+    ]
+    default_sel = [n for n in mapped_prev if n in options] or list(options[:3])
+    selected = [
+        n
+        for n in (st.session_state.get(pick_key) or default_sel)
+        if n in options
+    ] or list(default_sel)
+    st.session_state[pick_key] = selected
+
+    # ---- ① KEY SUMMARY ----
+    focus_bits: list[str] = []
+    for finding in result.findings[:3]:
+        nutrient = _clean_nutrient_title(finding.nutrient or finding.marker or "")
+        if nutrient:
+            focus_bits.append(nutrient)
+    focus_line = " · ".join(dict.fromkeys(focus_bits)) or ", ".join(options[:3])
+    summary_meta = t("checkup_findings", lang)
+    st.markdown(
+        (
+            '<div class="scan-block">'
+            f'<p class="scan-block-label">{esc(t("checkup_block_summary", lang))}</p>'
+            + emerald_summary_header_html(
+                brand="VitaMatch Checkup",
+                product=result.title(lang),
+                ingredient=focus_line,
+                strength="",
+                pills_html="".join(
+                    f'<span class="scan-pill">{esc(n)}</span>' for n in options[:4]
+                ),
+                verdict=t("checkup_summary_verdict", lang),
+                meta=summary_meta,
+            )
+            + "</div>"
+        ),
+        unsafe_allow_html=True,
+    )
+
+    # ---- ② MARKERS & CAUTIONS ----
+    st.markdown(
+        f'<div class="scan-block"><p class="scan-block-label">{esc(t("checkup_block_markers", lang))}</p>',
+        unsafe_allow_html=True,
+    )
     seen_focus_keys: set[str] = set()
+    any_marker = False
     for finding in result.findings[:5]:
         nutrient = _clean_nutrient_title(finding.nutrient or finding.marker or "")
         if not nutrient:
@@ -9363,83 +9689,61 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
             continue
         seen_focus_keys.add(dedupe_key)
         status = normalize_checkup_status(finding.status)
-        # Title = focus topic only (never glue nutrient+focus+status).
         card_title = finding_focus_label(finding, lang)
         status_label = humanize_checkup_status(status, lang)
         sections = build_finding_detail_sections(finding, lang)
         focus_body = _scrub_report_text(sections[0][1] if sections else "")
         if not focus_body:
-            continue
-        focus_cards.append(
-            '<div class="checkup-finding">'
-            '<div class="finding-head">'
-            f'<div class="mk">{esc(card_title)}</div>'
-            f'<div class="finding-status {esc(status)}">{esc(status_label)}</div>'
-            "</div>"
-            f'<p class="detail-body">{esc(focus_body)}</p>'
-            "</div>"
-        )
-    if focus_cards:
-        st.markdown(
-            f'<p class="checkup-section-label">{esc(t("checkup_block_summary", lang))}</p>',
-            unsafe_allow_html=True,
-        )
+            focus_body = finding.blurb(lang)
+        bullets = short_bullets(focus_body, limit=2)
+        any_marker = True
         st.markdown(
             (
-                '<div class="checkup-hero">'
-                f"<h2>{esc(result.title(lang))}</h2>"
-                f'<p class="vm-panel-sub">{esc(t("checkup_findings", lang))}</p>'
+                '<div class="detail-row" style="margin-bottom:0.65rem;">'
+                f'<span class="mk">{esc(card_title)} · '
+                f'<span class="scan-pill">{esc(status_label)}</span></span>'
+                f"{bullets_html(bullets)}"
                 "</div>"
             ),
             unsafe_allow_html=True,
         )
+    if not any_marker:
         st.markdown(
-            f'<p class="checkup-section-label">{esc(t("checkup_block_markers", lang))}</p>',
+            bullets_html(
+                short_bullets(t("checkup_findings", lang), limit=2)
+            ),
             unsafe_allow_html=True,
         )
-        for card_html in focus_cards:
-            st.markdown(card_html, unsafe_allow_html=True)
+    st.markdown("</div>", unsafe_allow_html=True)
 
-    # Resolve nutrient targets from findings / suggestions (rule-based, no LLM).
-    raw_options = list(result.suggested_nutrients) or [
-        f.nutrient for f in result.findings if f.nutrient
-    ]
-    options: list[str] = []
-    for n in raw_options:
-        label = _clean_nutrient_title(n)
-        if label and label not in options:
-            options.append(label)
-    prev_sel = st.session_state.get("checkup_selected_nutrients") or []
-    mapped_prev = [
-        label
-        for n in prev_sel
-        if (label := _clean_nutrient_title(n))
-    ]
-    default_sel = [n for n in mapped_prev if n in options] or list(options)
-    if pick_key not in st.session_state:
-        st.session_state[pick_key] = default_sel
-    else:
-        cur = [
-            label
-            for n in (st.session_state.get(pick_key) or [])
-            if (label := _clean_nutrient_title(n)) and (not options or label in options)
-        ]
-        st.session_state[pick_key] = cur or default_sel
-
-    if options:
-        st.markdown(f"#### {t('checkup_pick_nutrients', lang)}")
-        picked = st.multiselect(
-            t("checkup_pick_nutrients", lang),
-            options=options,
-            key=pick_key,
-            label_visibility="collapsed",
-        )
-    else:
-        picked = list(st.session_state.get(pick_key) or [])
-
-    stack_nutrients = list(picked or default_sel or options)
+    # Nutrient chips (replace broken multiselect empty box)
+    st.markdown(
+        f'<p class="scan-block-label" style="margin-top:0.35rem;">{esc(t("checkup_pick_nutrients", lang))}</p>',
+        unsafe_allow_html=True,
+    )
+    chip_cols = st.columns(min(3, max(1, len(options))))
+    new_selected: list[str] = []
+    for idx, label in enumerate(options):
+        on = label in selected
+        with chip_cols[idx % len(chip_cols)]:
+            clicked = st.button(
+                f"{'✓ ' if on else ''}{label}",
+                key=f"{pick_key}_chip_{idx}_{label}",
+                use_container_width=True,
+                type="primary" if on else "secondary",
+            )
+        if clicked:
+            if on and len(selected) > 1:
+                selected = [x for x in selected if x != label]
+            elif not on:
+                selected = selected + [label]
+            st.session_state[pick_key] = selected
+            st.rerun()
+        if on:
+            new_selected.append(label)
+    # Keep selected in session even if button column order shifts
+    stack_nutrients = list(selected or default_sel or options[:3])
     st.session_state.checkup_selected_nutrients = list(stack_nutrients)
-    # Always materialise a buyable stack — never leave Action Guide / Stack empty.
     st.session_state.checkup_show_deals = True
     st.session_state.selected_nutrients = list(stack_nutrients)
 
@@ -9460,51 +9764,41 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         max_price=float(st.session_state.get("result_budget") or 80),
     )
 
-    # ---- Section 2: DETAILED ACTION GUIDE (product-specific routines) ----
+    # ---- ③ INTAKE ROUTINE (once) ----
     st.markdown(
-        f'<p class="checkup-section-label">{esc(t("checkup_block_routine", lang))}</p>',
+        (
+            '<div class="scan-block">'
+            f'<p class="scan-block-label">{esc(t("checkup_block_routine", lang))}</p>'
+        ),
         unsafe_allow_html=True,
     )
     for block in build_action_guide(stack, lang=lang):
         st.markdown(
-            '<div class="checkup-finding checkup-guide-card">'
-            f'<div class="mk">{esc(block.title)}</div>'
-            f'<p class="detail-body">{esc(block.body)}</p>'
-            "</div>",
+            (
+                '<div class="detail-row">'
+                f'<span class="mk">{esc(block.title)}</span>'
+                f"{bullets_html(short_bullets(block.body, limit=2))}"
+                "</div>"
+            ),
             unsafe_allow_html=True,
         )
+    st.markdown("</div>", unsafe_allow_html=True)
 
-    # ---- Section 3: CUSTOM STACK & BEST PRICE (real SKUs + buy actions) ----
+    # ---- ④ BUY COMPARE & STACK (once; no fake totals / no purchase-report duplicate) ----
+    from offer_integrity import is_price_verified
+
     st.markdown(
-        f'<p class="checkup-section-label">{esc(t("checkup_block_buy", lang))}</p>',
-        unsafe_allow_html=True,
-    )
-    total = stack.estimated_total_aud()
-    if stack.used_fallback:
-        fallback_note = t("checkup_stack_fallback_note", lang)
-    else:
-        fallback_note = ""
-    if total is not None:
-        total_line = t("checkup_stack_total", lang).format(total=total)
-    else:
-        total_line = t("checkup_stack_total_live", lang)
-    stack_body = " · ".join(
-        filter(
-            None,
-            [
-                t("checkup_section_match_help", lang),
-                fallback_note,
-                total_line,
-            ],
-        )
-    )
-    st.markdown(
-        vm_summary_panel(
-            kicker="",
-            title=t("checkup_section_match_title", lang),
-            body=stack_body,
-            css_class="vm-panel checkup-pick-wrap",
-            body_max_chars=0,
+        (
+            '<div class="scan-block">'
+            f'<p class="scan-block-label">{esc(t("checkup_block_buy", lang))}</p>'
+            f'<p class="scan-meta">{esc(t("checkup_section_match_help", lang))}</p>'
+            + (
+                f'<p class="scan-meta">{esc(t("checkup_stack_fallback_note", lang))}</p>'
+                if stack.used_fallback
+                else ""
+            )
+            + f'<p class="scan-meta">{esc(t("checkup_stack_total_live", lang))}</p>'
+            + "</div>"
         ),
         unsafe_allow_html=True,
     )
@@ -9517,6 +9811,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                 if origin.has_coords
                 else None
             )
+            # Prefer showing live-check when price is not verified.
             st.markdown(
                 render_deal_card(
                     idx,
@@ -9531,21 +9826,32 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                 flow_type="checkup_stack",
                 key=f"{key_prefix}_stack_{idx}_{row.product_id}",
             )
+            verified = bool(getattr(row, "price_verified", False)) and is_price_verified(
+                getattr(row, "price_verified_at", None)
+            )
+            if not verified:
+                st.caption(t("scan_price_live_required", lang))
     else:
         st.info(t("checkup_stack_empty_retry", lang))
 
     c1, c2 = st.columns(2)
     with c1:
         if st.button(
-            t("checkup_show_deals", lang),
-            key=f"{key_prefix}_go_deals",
-            type="primary",
+            t("scan_retake_btn", lang),
+            key=f"{key_prefix}_retake_results",
             use_container_width=True,
+            type="primary",
             disabled=False,
         ):
-            st.session_state.checkup_selected_nutrients = list(stack_nutrients)
-            st.session_state.checkup_show_deals = True
-            st.session_state.selected_nutrients = list(stack_nutrients)
+            st.session_state.checkup_result = None
+            for k in (
+                "checkup_compressed_b64",
+                "checkup_compressed_name",
+                "checkup_compressed_mime",
+                "checkup_compressed_meta",
+                "_checkup_compress_ts",
+            ):
+                st.session_state.pop(k, None)
             st.rerun()
     with c2:
         if st.button(
@@ -9558,41 +9864,11 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
             st.session_state.checkup_selected_nutrients = []
             st.session_state.checkup_show_deals = False
             st.session_state["_reset_checkup_pick"] = True
+            st.session_state.pop(pick_key, None)
             st.rerun()
 
-    # Compact purchase tips for the lead SKU (cards already rendered above).
-    if stack.items:
-        top_label, top_row = stack.items[0]
-        from scan_bottle import BottleScan
-
-        tip_scan = BottleScan(
-            brand=top_row.brand,
-            product_name=top_row.product_name,
-            main_ingredient=top_row.main_ingredient or top_label,
-            daily_dose=1.0,
-            total_count=int(getattr(top_row, "unit_count", None) or 0),
-            form="tablets",
-            dose_note_zh="",
-            dose_note_en="",
-            who_zh="",
-            who_en="",
-            source="checkup",
-            who_ko="",
-            dose_note_ko="",
-        )
-        tip_guide = build_guide_card(tip_scan, lang)
-        render_ai_purchase_report(
-            top_row,
-            lang=lang,
-            key_prefix=f"{key_prefix}_rep_{top_row.product_id}",
-            guide=tip_guide,
-            scan_mode=False,
-            catalog=catalog or None,
-            include_pass_checkup=False,
-            compact=True,
-        )
-
     st.markdown("</div>", unsafe_allow_html=True)
+
 
 
 def render_checkup_mode() -> None:
@@ -9610,8 +9886,9 @@ def render_scan_result(scan) -> None:
         st.session_state.get("scan_status_kind") or ""
     ) in {"partial", "fallback", "timeout", "parse_error", "no_key", "error"}
 
-    from stack_engine import build_action_guide, build_stack_plan, routine_lines_for
+    from stack_engine import build_stack_plan, routine_lines_for
     from purchase_report import caution_text
+    from offer_integrity import is_price_verified
 
     strength = (getattr(scan, "strength", None) or "").strip()
     if not strength:
@@ -9637,31 +9914,24 @@ def render_scan_result(scan) -> None:
         max_items=3,
         max_price=float(st.session_state.get("result_budget") or 80),
     )
-    price_summary = (
-        t("scan_price_summary_live", lang)
-        if deals
-        else t("scan_price_summary_none", lang)
-    )
-    if deals and deals[0].sale_price and float(deals[0].sale_price) > 0:
-        best_price = _aud(deals[0].sale_price)
-        price_summary = f"{best_price} · {price_summary}"
 
-    pills = [
-        f'<span class="scan-pill">{esc(scan.main_ingredient)}</span>',
-    ]
-    if strength:
-        pills.append(
-            f'<span class="scan-pill">{esc(t("scan_strength_pill", lang).format(strength=strength))}</span>'
+    # Price line — verified catalog only; otherwise live-check required.
+    price_summary = t("scan_price_live_required", lang)
+    if deals:
+        top = deals[0]
+        verified = bool(getattr(top, "price_verified", False)) and is_price_verified(
+            getattr(top, "price_verified_at", None)
         )
-    pills.append(f'<span class="scan-pill">{daily_lbl} {scan.daily_dose:g}</span>')
-    if scan.total_count:
-        pills.append(f'<span class="scan-pill">{int(scan.total_count)} {esc(scan.form)}</span>')
+        if verified and top.sale_price and float(top.sale_price) > 0:
+            price_summary = f"{_aud(top.sale_price)} · {t('scan_price_summary_live', lang)}"
+        else:
+            price_summary = t("scan_price_live_required", lang)
 
-    bottle = bottle_placeholder_data_uri(
-        scan.brand,
-        scan.main_ingredient,
-        form_label=f"{scan.total_count} {scan.form}",
-    )
+    extra_pills = f'<span class="scan-pill">{daily_lbl} {scan.daily_dose:g}</span>'
+    if scan.total_count:
+        extra_pills += (
+            f'<span class="scan-pill">{int(scan.total_count)} {esc(scan.form)}</span>'
+        )
 
     # Soft recovery strip (never a hard error page).
     if partial:
@@ -9688,6 +9958,18 @@ def render_scan_result(scan) -> None:
                 st.session_state["_scan_focus_search"] = True
                 st.rerun()
 
+    packshot = resolve_scan_packshot_url(scan, deals)
+    hero = scan_hero_media_html(
+        packshot_url=packshot,
+        brand=scan.brand or "VitaMatch",
+        product=scan.product_name or scan.main_ingredient,
+        ingredient=scan.main_ingredient or "",
+        strength=strength,
+        pills_html=extra_pills,
+        verdict=verdict,
+        meta=price_summary,
+    )
+
     st.markdown('<div class="scan-result-blocks">', unsafe_allow_html=True)
 
     # ① Key summary
@@ -9695,14 +9977,8 @@ def render_scan_result(scan) -> None:
         (
             '<div class="scan-block">'
             f'<p class="scan-block-label">{esc(t("scan_block_summary", lang))}</p>'
-            '<div class="scan-info-card" style="margin:0;border:0;box-shadow:none;padding:0 !important;">'
-            f'<div class="scan-info-media"><img src="{img_src_attr(bottle)}" alt="{esc(scan.product_name)}" /></div>'
-            '<div class="scan-info-body">'
-            f"<h3>{esc(scan.brand)} · {esc(scan.product_name)}</h3>"
-            f'<div class="scan-info-pills">{"".join(pills)}</div>'
-            f'<p class="scan-verdict">{esc(verdict)}</p>'
-            f'<p class="scan-meta">{esc(price_summary)}</p>'
-            "</div></div></div>"
+            f"{hero}"
+            "</div>"
         ),
         unsafe_allow_html=True,
     )
@@ -9716,14 +9992,14 @@ def render_scan_result(scan) -> None:
             f'<span class="mk">{esc(scan.main_ingredient)}'
             + (f" · {esc(strength)}" if strength else "")
             + "</span>"
-            f"<p>{esc(dose_line)}</p></div>"
+            f"{bullets_html(short_bullets(dose_line, limit=2))}</div>"
             '<div class="detail-row">'
             f'<span class="mk">{esc(t("scan_absorb_title", lang))}</span>'
-            f"<p>{esc(absorb_line)}</p></div>"
+            f"{bullets_html(short_bullets(absorb_line, limit=2))}</div>"
             + (
                 '<div class="detail-row">'
                 f'<span class="mk">{esc(t("report_caution_title", lang))}</span>'
-                f"<p>{esc(caution_line)}</p></div>"
+                f"{bullets_html(short_bullets(caution_line, limit=2))}</div>"
                 if caution_line
                 else ""
             )
@@ -9739,42 +10015,59 @@ def render_scan_result(scan) -> None:
             f'<p class="scan-block-label">{esc(t("scan_block_routine", lang))}</p>'
             '<div class="detail-row">'
             f'<span class="mk">{esc(t("scan_timing_title", lang))}</span>'
-            f"<p>{esc(timing_line)}</p></div>"
+            f"{bullets_html(short_bullets(timing_line, limit=2))}</div>"
             '<div class="detail-row">'
             f'<span class="mk">{esc(t("scan_who", lang))}</span>'
-            f'<p>{esc(guide.get("who") or "")}</p></div>'
+            f"{bullets_html(short_bullets(guide.get('who') or '', limit=2))}</div>"
             '<div class="detail-row">'
             f'<span class="mk">{esc(t("scan_gp_title", lang))}</span>'
-            f"<p>{esc(gp_line)}</p></div>"
+            f"{bullets_html(short_bullets(gp_line, limit=2))}</div>"
             "</div>"
         ),
         unsafe_allow_html=True,
     )
     st.markdown("</div>", unsafe_allow_html=True)
 
-    # ④ Buy compare & stack
+    # ④ Buy compare & stack (once — no purchase-report routine duplicate)
     st.markdown(
-        f'<p class="scan-block-label">{esc(t("scan_block_buy", lang))}</p>',
+        (
+            '<div class="scan-block">'
+            f'<p class="scan-block-label">{esc(t("scan_block_buy", lang))}</p>'
+            f'<p class="scan-meta">{esc(t("scan_block_buy_help", lang))}</p>'
+            "</div>"
+        ),
         unsafe_allow_html=True,
     )
     origin = render_location_panel(key_prefix="scan")
-    if deals:
-        for rank, row in enumerate(deals, start=1):
+    rows = deals or [rec for _, rec in stack.items]
+    labels = (
+        [None] * len(deals)
+        if deals
+        else [lab for lab, _ in stack.items]
+    )
+    if rows:
+        for rank, row in enumerate(rows, start=1):
             nearest = (
                 find_nearest_store(row.best_retailer or "Store", origin)
                 if origin.has_coords
                 else None
             )
+            nlabel = labels[rank - 1] if rank - 1 < len(labels) else None
             st.markdown(
-                render_deal_card(rank, row, nearest=nearest),
+                render_deal_card(
+                    rank,
+                    row,
+                    nearest=nearest,
+                    nutrient_label=nlabel,
+                ),
                 unsafe_allow_html=True,
             )
             render_tracked_deal_button(
                 row,
-                flow_type="scan",
-                key=f"scan_deal_{rank}_{row.product_id}",
+                flow_type="scan" if deals else "scan_stack",
+                key=f"scan_buy_{rank}_{row.product_id}",
             )
-        best = deals[0]
+        best = rows[0]
         g1, g2 = st.columns(2)
         with g1:
             render_tracked_deal_button(
@@ -9790,74 +10083,8 @@ def render_scan_result(scan) -> None:
                 key=f"scan_gift3_{best.product_id}",
                 label=t("gift_buy_3", lang),
             )
-        render_ai_purchase_report(
-            best,
-            lang=lang,
-            key_prefix=f"scan_rep_{best.product_id}",
-            guide=guide,
-            scan_mode=True,
-            catalog=catalog,
-            compact=True,
-        )
     else:
         st.caption(t("scan_no_deal", lang))
-        # Still show stack / compare actions from nutrient family.
-        if stack.items:
-            for idx, (nlabel, row) in enumerate(stack.items, start=1):
-                nearest = (
-                    find_nearest_store(row.best_retailer or "Store", origin)
-                    if origin.has_coords
-                    else None
-                )
-                st.markdown(
-                    render_deal_card(
-                        idx,
-                        row,
-                        nearest=nearest,
-                        nutrient_label=nlabel,
-                    ),
-                    unsafe_allow_html=True,
-                )
-                render_tracked_deal_button(
-                    row,
-                    flow_type="scan_stack",
-                    key=f"scan_stack_{idx}_{row.product_id}",
-                )
-        synth_id = re.sub(
-            r"[^a-z0-9]+",
-            "-",
-            f"{scan.brand}-{scan.product_name}".lower(),
-        ).strip("-") or "scan-item"
-        synthetic = Recommendation(
-            product_id=f"scan-{synth_id}",
-            brand=scan.brand,
-            product_name=scan.product_name,
-            main_ingredient=scan.main_ingredient,
-            health_tags=None,
-            best_retailer="",
-            sale_price=0.0,
-            regular_price=None,
-            discount_pct=None,
-            unit_price=None,
-            product_url=None,
-            image_url=None,
-            score=0.0,
-            reason="",
-            raw_title=f"{scan.brand} {scan.product_name} {scan.total_count} {scan.form}",
-        )
-        render_ai_purchase_report(
-            synthetic,
-            lang=lang,
-            key_prefix="scan_rep_synth",
-            guide=guide,
-            scan_mode=True,
-            catalog=catalog,
-            compact=True,
-        )
-
-    # Stack action tips (timing already in block ③ — keep buyable add-ons short).
-    for block in build_action_guide(stack, lang=lang)[:1]:
-        st.caption(f"{block.title}: {block.body}")
 
 
 
