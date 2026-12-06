@@ -7796,6 +7796,21 @@ def render_recommend_step() -> None:
             except Exception:
                 st.info(f"{row.brand} · {row.product_name}")
 
+    # Rule-based core fallback so the results page is never an empty shell.
+    if not rows and not per_nutrient:
+        from stack_engine import build_stack_plan
+
+        stack = build_stack_plan(
+            selected_names or prefer,
+            catalog=catalog or None,
+            max_items=3,
+            max_price=float(budget),
+        )
+        per_nutrient = list(stack.items)
+        rows = [rec for _, rec in stack.items]
+        if stack.used_fallback:
+            st.caption(t("checkup_stack_fallback_note", lang))
+
     if not rows and not per_nutrient:
         st.markdown(
             f'<div class="empty">{esc(t("empty_deals", lang))}</div>',
@@ -8797,7 +8812,21 @@ def render_checkup_nutrient_deals(selected_names: list[str], *, key_prefix: str 
         )
     except Exception as exc:  # noqa: BLE001
         st.warning(t("empty_deals", lang) + f" ({type(exc).__name__})")
-        return
+        per_nutrient, rows = [], []
+
+    if not per_nutrient and not rows:
+        from stack_engine import build_stack_plan
+
+        stack = build_stack_plan(
+            selected_names,
+            catalog=catalog or None,
+            max_items=3,
+            max_price=float(st.session_state.get("result_budget") or 80),
+        )
+        per_nutrient = list(stack.items)
+        rows = [rec for _, rec in stack.items]
+        if stack.used_fallback:
+            st.caption(t("checkup_stack_fallback_note", lang))
 
     st.markdown(
         '<div class="deals-flow-mark" aria-hidden="true"></div>'
@@ -9191,26 +9220,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         for card_html in focus_cards:
             st.markdown(card_html, unsafe_allow_html=True)
 
-    # ---- Section 2: DETAILED ACTION GUIDE (one white card per item) ----
-    guide_items = (
-        ("checkup_guide_timing_title", "checkup_guide_timing_body"),
-        ("checkup_guide_select_title", "checkup_guide_select_body"),
-        ("checkup_guide_gp_title", "checkup_guide_gp_body"),
-    )
-    st.markdown(
-        f'<p class="checkup-section-label">{esc(t("checkup_section_lifestyle", lang))}</p>',
-        unsafe_allow_html=True,
-    )
-    for title_key, body_key in guide_items:
-        st.markdown(
-            '<div class="checkup-finding checkup-guide-card">'
-            f'<div class="mk">{esc(t(title_key, lang))}</div>'
-            f'<p class="detail-body">{esc(t(body_key, lang))}</p>'
-            "</div>",
-            unsafe_allow_html=True,
-        )
-
-    # ---- Section 3: CUSTOM STACK & BEST PRICE (full copy; no ellipsis) ----
+    # Resolve nutrient targets from findings / suggestions (rule-based, no LLM).
     raw_options = list(result.suggested_nutrients) or [
         f.nutrient for f in result.findings if f.nutrient
     ]
@@ -9220,48 +9230,24 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         if label and label not in options:
             options.append(label)
     prev_sel = st.session_state.get("checkup_selected_nutrients") or []
-    mapped_prev = []
-    for n in prev_sel:
-        label = _clean_nutrient_title(n)
-        if label:
-            mapped_prev.append(label)
+    mapped_prev = [
+        label
+        for n in prev_sel
+        if (label := _clean_nutrient_title(n))
+    ]
+    default_sel = [n for n in mapped_prev if n in options] or list(options)
+    if pick_key not in st.session_state:
+        st.session_state[pick_key] = default_sel
+    else:
+        cur = [
+            label
+            for n in (st.session_state.get(pick_key) or [])
+            if (label := _clean_nutrient_title(n)) and (not options or label in options)
+        ]
+        st.session_state[pick_key] = cur or default_sel
+
     if options:
-        value_bits = "".join(
-            f'<li>{esc(t(k, lang))}</li>'
-            for k in (
-                "checkup_value_dedupe",
-                "checkup_value_stack",
-                "checkup_value_unit",
-            )
-        )
-        value_html = (
-            f'<ul class="checkup-value-list">{value_bits}</ul>' if value_bits else ""
-        )
-        st.markdown(
-            f'<p class="checkup-section-label">{esc(t("checkup_section_match", lang))}</p>',
-            unsafe_allow_html=True,
-        )
-        st.markdown(
-            vm_summary_panel(
-                kicker="",
-                title=t("checkup_section_match_title", lang),
-                body=t("checkup_section_match_help", lang),
-                css_class="vm-panel checkup-pick-wrap",
-                body_max_chars=0,
-                extra_html=value_html,
-            ),
-            unsafe_allow_html=True,
-        )
-        default_sel = [n for n in mapped_prev if n in options] or list(options)
-        if pick_key not in st.session_state:
-            st.session_state[pick_key] = default_sel
-        else:
-            cur = []
-            for n in st.session_state.get(pick_key) or []:
-                label = _clean_nutrient_title(n)
-                if label in options:
-                    cur.append(label)
-            st.session_state[pick_key] = cur or default_sel
+        st.markdown(f"#### {t('checkup_pick_nutrients', lang)}")
         picked = st.multiselect(
             t("checkup_pick_nutrients", lang),
             options=options,
@@ -9269,7 +9255,104 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
             label_visibility="collapsed",
         )
     else:
-        picked = []
+        picked = list(st.session_state.get(pick_key) or [])
+
+    stack_nutrients = list(picked or default_sel or options)
+    st.session_state.checkup_selected_nutrients = list(stack_nutrients)
+    # Always materialise a buyable stack — never leave Action Guide / Stack empty.
+    st.session_state.checkup_show_deals = True
+    st.session_state.selected_nutrients = list(stack_nutrients)
+
+    catalog: list[dict[str, Any]] = []
+    try:
+        catalog = get_cached_catalog() if db_ready() else []
+        if catalog:
+            warm_image_indexes()
+    except Exception:  # noqa: BLE001
+        catalog = []
+
+    from stack_engine import build_action_guide, build_stack_plan
+
+    stack = build_stack_plan(
+        stack_nutrients,
+        catalog=catalog or None,
+        max_items=3,
+        max_price=float(st.session_state.get("result_budget") or 80),
+    )
+
+    # ---- Section 2: DETAILED ACTION GUIDE (product-specific routines) ----
+    st.markdown(
+        f'<p class="checkup-section-label">{esc(t("checkup_section_lifestyle", lang))}</p>',
+        unsafe_allow_html=True,
+    )
+    for block in build_action_guide(stack, lang=lang):
+        st.markdown(
+            '<div class="checkup-finding checkup-guide-card">'
+            f'<div class="mk">{esc(block.title)}</div>'
+            f'<p class="detail-body">{esc(block.body)}</p>'
+            "</div>",
+            unsafe_allow_html=True,
+        )
+
+    # ---- Section 3: CUSTOM STACK & BEST PRICE (real SKUs + buy actions) ----
+    st.markdown(
+        f'<p class="checkup-section-label">{esc(t("checkup_section_match", lang))}</p>',
+        unsafe_allow_html=True,
+    )
+    total = stack.estimated_total_aud()
+    if stack.used_fallback:
+        fallback_note = t("checkup_stack_fallback_note", lang)
+    else:
+        fallback_note = ""
+    if total is not None:
+        total_line = t("checkup_stack_total", lang).format(total=total)
+    else:
+        total_line = t("checkup_stack_total_live", lang)
+    stack_body = " · ".join(
+        filter(
+            None,
+            [
+                t("checkup_section_match_help", lang),
+                fallback_note,
+                total_line,
+            ],
+        )
+    )
+    st.markdown(
+        vm_summary_panel(
+            kicker="",
+            title=t("checkup_section_match_title", lang),
+            body=stack_body,
+            css_class="vm-panel checkup-pick-wrap",
+            body_max_chars=0,
+        ),
+        unsafe_allow_html=True,
+    )
+
+    origin = current_user_location()
+    if stack.items:
+        for idx, (nlabel, row) in enumerate(stack.items, start=1):
+            nearest = (
+                find_nearest_store(row.best_retailer or "Store", origin)
+                if origin.has_coords
+                else None
+            )
+            st.markdown(
+                render_deal_card(
+                    idx,
+                    row,
+                    nearest=nearest,
+                    nutrient_label=nlabel,
+                ),
+                unsafe_allow_html=True,
+            )
+            render_tracked_deal_button(
+                row,
+                flow_type="checkup_stack",
+                key=f"{key_prefix}_stack_{idx}_{row.product_id}",
+            )
+    else:
+        st.info(t("checkup_stack_empty_retry", lang))
 
     c1, c2 = st.columns(2)
     with c1:
@@ -9278,19 +9361,18 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
             key=f"{key_prefix}_go_deals",
             type="primary",
             use_container_width=True,
+            disabled=False,
         ):
-            if not picked:
-                st.warning(t("checkup_need_nutrient", lang))
-            else:
-                st.session_state.checkup_selected_nutrients = list(picked)
-                st.session_state.checkup_show_deals = True
-                st.session_state.selected_nutrients = list(picked)
-                st.rerun()
+            st.session_state.checkup_selected_nutrients = list(stack_nutrients)
+            st.session_state.checkup_show_deals = True
+            st.session_state.selected_nutrients = list(stack_nutrients)
+            st.rerun()
     with c2:
         if st.button(
             t("checkup_clear", lang),
             key=f"{key_prefix}_clear_btn",
             use_container_width=True,
+            disabled=False,
         ):
             st.session_state.checkup_result = None
             st.session_state.checkup_selected_nutrients = []
@@ -9298,13 +9380,37 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
             st.session_state["_reset_checkup_pick"] = True
             st.rerun()
 
-    if st.session_state.get("checkup_show_deals") and (
-        st.session_state.get("checkup_selected_nutrients") or picked
-    ):
-        names = list(
-            st.session_state.get("checkup_selected_nutrients") or picked or []
+    # Compact purchase tips for the lead SKU (cards already rendered above).
+    if stack.items:
+        top_label, top_row = stack.items[0]
+        from scan_bottle import BottleScan
+
+        tip_scan = BottleScan(
+            brand=top_row.brand,
+            product_name=top_row.product_name,
+            main_ingredient=top_row.main_ingredient or top_label,
+            daily_dose=1.0,
+            total_count=int(getattr(top_row, "unit_count", None) or 0),
+            form="tablets",
+            dose_note_zh="",
+            dose_note_en="",
+            who_zh="",
+            who_en="",
+            source="checkup",
+            who_ko="",
+            dose_note_ko="",
         )
-        render_checkup_nutrient_deals(names, key_prefix=f"{key_prefix}_deals")
+        tip_guide = build_guide_card(tip_scan, lang)
+        render_ai_purchase_report(
+            top_row,
+            lang=lang,
+            key_prefix=f"{key_prefix}_rep_{top_row.product_id}",
+            guide=tip_guide,
+            scan_mode=False,
+            catalog=catalog or None,
+            include_pass_checkup=False,
+            compact=True,
+        )
 
     st.markdown("</div>", unsafe_allow_html=True)
 

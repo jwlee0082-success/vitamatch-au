@@ -1059,14 +1059,34 @@ UI: dict[str, dict[str, str]] = {
      'ko': '나만의 맞춤 조합 & 최저가',
  },
  'checkup_section_match_title': {
-     'zh': '打造更省钱的专属营养组合',
-     'en': 'Build Your Lowest-Cost Custom Stack',
-     'ko': '가장 싸게 사는 나만의 영양제 조합',
+     'zh': '你的可购买组合（1–3 款）',
+     'en': 'Your buyable stack (1–3 SKUs)',
+     'ko': '바로 구매 가능한 조합 (1–3개)',
  },
  'checkup_section_match_help': {
-     'zh': '减少重复囤货与多余瓶数，按单份/单日成本对比，用更低预算买到合适方案。',
-     'en': 'Stop overpaying for overlapping bottles. Compare unit cost per serve and buy only what fits your goal and budget.',
-     'ko': '겹치는 성분을 여러 통 사느라 새는 돈을 줄이고, 1일/1회 섭취 단가를 비교해 가장 합리적으로 구매하세요.',
+     'zh': '下方卡片已匹配目录优惠：可走线上联盟店，或用 Nearby 查附近门店现货。',
+     'en': 'Cards below are matched from the AU catalog — shop approved online partners or check Nearby stores.',
+     'ko': '아래 카드는 호주 카탈로그 매칭 결과입니다. 승인된 온라인 파트너 또는 Nearby 매장에서 확인하세요.',
+ },
+ 'checkup_stack_fallback_note': {
+     'zh': '未匹配到所选成分时，已自动加入核心推荐：B12、维生素 D、镁。',
+     'en': 'No exact match for your picks — showing core fallbacks: B12, Vitamin D, Magnesium.',
+     'ko': '선택 성분 매칭이 없어 핵심 폴백(B12·비타민 D·마그네슘)을 표시합니다.',
+ },
+ 'checkup_stack_total': {
+     'zh': '组合参考合计约 A${total:.2f}（未核验价请点 Check live price）。',
+     'en': 'Stack list total ≈ A${total:.2f} (use Check live price when not verified).',
+     'ko': '조합 합계 약 A${total:.2f} (미검증 시 Check live price 사용).',
+ },
+ 'checkup_stack_total_live': {
+     'zh': '价格以门店/联盟实时页为准 — 请点 Check live price。',
+     'en': 'Prices are live at retailer pages — tap Check live price.',
+     'ko': '가격은 매장·제휴 실시간 페이지 기준 — Check live price를 누르세요.',
+ },
+ 'checkup_stack_empty_retry': {
+     'zh': '暂时无法加载产品卡。请稍后重试或改选营养成分。',
+     'en': 'Could not load product cards right now. Retry or adjust nutrients.',
+     'ko': '제품 카드를 불러오지 못했습니다. 다시 시도하거나 성분을 조정하세요.',
  },
  'checkup_guide_timing_title': {
      'zh': '服用时机与习惯',
