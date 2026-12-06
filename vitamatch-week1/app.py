@@ -7633,6 +7633,7 @@ def _reset_scan_session(*, full: bool = False) -> None:
     st.session_state.scan_demo_reason = ""
     st.session_state.pop("_scan_analyzed_fp", None)
     st.session_state.pop("scan_photo_fresh", None)
+    st.session_state.pop("_scan_status_banner_drawn", None)
     if full:
         st.session_state.scan_result = None
         st.session_state.scan_query = ""
@@ -7887,8 +7888,9 @@ def _execute_bottle_analyse(
         _persist_scan(fb)
         st.session_state.scan_inline_result = True
         st.session_state.scan_status_kind = "partial"
+        # Store note once — UI banner reads scan_status_note only (SSOT).
         st.session_state.scan_status_note = t("scan_partial_note", lang)
-        st.session_state.scan_demo_reason = t("scan_partial_note", lang)
+        st.session_state.scan_demo_reason = ""
     else:
         _persist_scan(result.scan)
         st.session_state.scan_inline_result = True
@@ -7900,13 +7902,14 @@ def _execute_bottle_analyse(
         elif result.status == "partial" or result.status in busy_kinds:
             st.session_state.scan_status_kind = "partial"
             st.session_state.scan_status_note = t("scan_partial_note", lang)
-            st.session_state.scan_demo_reason = t("scan_partial_note", lang)
+            st.session_state.scan_demo_reason = ""
         else:
             st.session_state.scan_status_note = result.message(lang)
-            st.session_state.scan_demo_reason = result.message(lang)
+            st.session_state.scan_demo_reason = ""
 
     st.session_state["_scan_analyzed_fp"] = fp or f"done:{filename_hint or 'bottle'}"
     st.session_state.pop("scan_photo_fresh", None)
+    st.session_state.pop("_scan_status_banner_drawn", None)
     # No st.rerun() — caller renders results in the same run.
 
 
@@ -10039,15 +10042,76 @@ def render_checkup_mode() -> None:
     render_scan_checkup_panel(key_prefix="checkup")
 
 
+def _scan_soft_miss_kinds() -> set[str]:
+    """Status kinds that mean a photo/Vision read was incomplete (not demo/search)."""
+    return {
+        "partial",
+        "fallback",
+        "timeout",
+        "parse_error",
+        "no_key",
+        "error",
+        "auth_error",
+        "quota_error",
+        "http_error",
+        "network_error",
+        "sdk_error",
+    }
+
+
+def _render_scan_status_banner_once(lang: str) -> None:
+    """Single Source of Truth for scan status banners — at most one box per run.
+
+    Shows ``scan_partial_note`` only after a real photo/analyse attempt that was
+    incomplete. Demo / search never use that copy. Empty first-entry state shows nothing.
+    """
+    if st.session_state.get("_scan_status_banner_drawn"):
+        return
+    kind = str(st.session_state.get("scan_status_kind") or "").strip()
+    note = str(st.session_state.get("scan_status_note") or "").strip()
+    if not kind and not note:
+        return
+    # Demo / successful search — friendly note only (never the OCR partial copy).
+    if kind in {"demo", "vision", "cache", "search"}:
+        if note:
+            (st.success if kind in {"vision", "cache", "search"} else st.info)(note)
+        st.session_state["_scan_status_banner_drawn"] = True
+        return
+    hard = {"too_large", "session_limit", "daily_limit"}
+    if kind in hard:
+        st.warning(note or t("scan_partial_note", lang))
+        st.session_state["_scan_status_banner_drawn"] = True
+        return
+    if kind in _scan_soft_miss_kinds():
+        # One partial banner only — never also emit scan_demo_reason / duplicate info.
+        st.info(t("scan_partial_note", lang))
+        st.session_state["_scan_status_banner_drawn"] = True
+        return
+    if note and note != t("scan_partial_note", lang):
+        st.info(note)
+        st.session_state["_scan_status_banner_drawn"] = True
+
+
 def render_scan_result(scan) -> None:
     """Dense 4-block Bottle result: summary → ingredients → routine → buy/stack."""
     lang = current_lang()
     st.session_state.deal_flow_type = "scan"
     guide = build_guide_card(scan, lang)
     source_label = str(scan.source or "unknown")
-    partial = source_label in {"demo", "partial", "free_text", "fallback"} or str(
-        st.session_state.get("scan_status_kind") or ""
-    ) in {"partial", "fallback", "timeout", "parse_error", "no_key", "error"}
+    kind = str(st.session_state.get("scan_status_kind") or "").strip()
+    # Soft styling for incomplete photo reads only — demo/search are full results.
+    soft_miss = kind in _scan_soft_miss_kinds() or source_label in {
+        "partial",
+        "fallback",
+        "free_text",
+    }
+    is_demo_or_search = source_label in {"demo", "search"} or kind in {
+        "demo",
+        "search",
+        "vision",
+        "cache",
+    }
+    partial = soft_miss and not is_demo_or_search
 
     from stack_engine import build_stack_plan, routine_lines_for
     from purchase_report import caution_text
@@ -10067,10 +10131,16 @@ def render_scan_result(scan) -> None:
     gp_line = routine["gp"]
     verdict = t("scan_verdict_partial" if partial else "scan_verdict_fair", lang)
 
-    catalog = get_cached_catalog() if db_ready() else []
-    if catalog:
-        warm_image_indexes()
-    deals = find_matching_deals(scan, limit=3)
+    try:
+        catalog = get_cached_catalog() if db_ready() else []
+        if catalog:
+            warm_image_indexes()
+    except Exception:  # noqa: BLE001
+        catalog = []
+    try:
+        deals = find_matching_deals(scan, limit=3)
+    except Exception:  # noqa: BLE001
+        deals = []
     stack = build_stack_plan(
         [scan.main_ingredient] if scan.main_ingredient else [],
         catalog=catalog or None,
@@ -10096,9 +10166,9 @@ def render_scan_result(scan) -> None:
             f'<span class="scan-pill">{int(scan.total_count)} {esc(scan.form)}</span>'
         )
 
-    # Soft recovery strip (never a hard error page).
+    # Retake/manual CTAs only for true soft OCR misses — banner text lives in
+    # ``_render_scan_status_banner_once`` (never duplicate the info box here).
     if partial:
-        st.info(t("scan_partial_note", lang))
         c_retake, c_manual = st.columns(2)
         with c_retake:
             if st.button(
@@ -10314,25 +10384,37 @@ def render_scan_mode() -> None:
         from scan_bottle import fallback_scan_from_hint
 
         _clear_scan_flow_locks(keep_photo=True)
-        found = search_catalog_scan(query, allow_free_text=True)
+        q = (query or "").strip()
+        found = None
+        try:
+            found = search_catalog_scan(q, allow_free_text=True)
+        except Exception:  # noqa: BLE001
+            found = None
         if found is None:
-            found, _hint = fallback_scan_from_hint(query or "")
+            # Empty query or API/catalog miss → popular demo / hint fallback.
+            found, _hint = fallback_scan_from_hint(q or "magnesium")
+            if found is None:
+                found = sample_by_id("demo_swisse_mag") or sample_by_id(
+                    SAMPLE_BOTTLES[0]["id"]
+                )
+        src = str(getattr(found, "source", "") or "")
+        # Search/demo results are complete 4-block answers — never mark as OCR partial.
+        if src == "search":
+            st.session_state.scan_status_kind = "search"
+            st.session_state.scan_status_note = ""
+            st.session_state.scan_demo_reason = ""
+        elif src == "demo":
+            st.session_state.scan_status_kind = "search"
+            st.session_state.scan_status_note = t("scan_free_text_note", lang)
+            st.session_state.scan_demo_reason = ""
+        else:
+            st.session_state.scan_status_kind = "search"
+            st.session_state.scan_status_note = t("scan_free_text_note", lang)
+            st.session_state.scan_demo_reason = ""
         st.session_state.scan_inline_result = True
-        st.session_state.scan_status_kind = (
-            "search" if getattr(found, "source", "") == "search" else "partial"
-        )
-        st.session_state.scan_status_note = (
-            ""
-            if getattr(found, "source", "") == "search"
-            else t("scan_free_text_note", lang)
-        )
-        st.session_state.scan_demo_reason = (
-            ""
-            if getattr(found, "source", "") == "search"
-            else t("scan_free_text_note", lang)
-        )
-        st.session_state["_scan_analyzed_fp"] = f"search:{query or 'empty'}"
+        st.session_state["_scan_analyzed_fp"] = f"search:{q or 'popular'}"
         st.session_state.pop("scan_photo_fresh", None)
+        st.session_state.pop("_scan_status_banner_drawn", None)
         _persist_scan(found)
 
     with st.expander(t("scan_demo", lang), expanded=False):
@@ -10348,14 +10430,22 @@ def render_scan_mode() -> None:
             with demo_cols[idx % len(demo_cols)]:
                 if st.button(label, key=f"demo_{sample['id']}", use_container_width=True):
                     demo = sample_by_id(sample["id"])
-                    if demo:
+                    if demo is None and SAMPLE_BOTTLES:
+                        demo = sample_by_id(SAMPLE_BOTTLES[0]["id"])
+                    if demo is not None:
+                        # Force demo source so UI never treats this as an OCR miss.
+                        try:
+                            demo.source = "demo"
+                        except Exception:  # noqa: BLE001
+                            pass
                         _clear_scan_flow_locks(keep_photo=True)
                         st.session_state.scan_inline_result = True
                         st.session_state.scan_status_kind = "demo"
                         st.session_state.scan_status_note = t("demo_manual_pick", lang)
-                        st.session_state.scan_demo_reason = t("demo_manual_pick", lang)
+                        st.session_state.scan_demo_reason = ""
                         st.session_state["_scan_analyzed_fp"] = f"demo:{sample['id']}"
                         st.session_state.pop("scan_photo_fresh", None)
+                        st.session_state.pop("_scan_status_banner_drawn", None)
                         _persist_scan(demo)
 
     with st.expander(t("scan_advanced", lang), expanded=False):
@@ -10368,48 +10458,27 @@ def render_scan_mode() -> None:
         st.caption(t("scan_api_note", lang))
 
     # Single sticky result renderer — survives Streamlit reruns; never pending-only.
+    st.session_state.pop("_scan_status_banner_drawn", None)
     scan = scan_from_session(st.session_state.get("scan_result"))
     if scan is None and st.session_state.get("scan_inline_result"):
         from scan_bottle import fallback_scan_from_hint
 
         scan, _hint = fallback_scan_from_hint(
-            str(st.session_state.get("scan_compressed_name") or "")
+            str(st.session_state.get("scan_compressed_name") or "magnesium")
         )
-        _persist_scan(scan)
-        st.session_state.scan_status_kind = (
-            st.session_state.get("scan_status_kind") or "partial"
-        )
-        st.session_state.scan_status_note = (
-            st.session_state.get("scan_status_note") or t("scan_partial_note", lang)
-        )
+        if scan is None:
+            scan = sample_by_id("demo_swisse_mag")
+        if scan is not None:
+            _persist_scan(scan)
+            # Keep existing kind if demo/search; only default soft-miss for photo path.
+            if not st.session_state.get("scan_status_kind"):
+                st.session_state.scan_status_kind = "partial"
+                st.session_state.scan_status_note = t("scan_partial_note", lang)
     if scan is not None:
         st.session_state.scan_inline_result = True
-        note = (st.session_state.get("scan_status_note") or "").strip()
         kind = (st.session_state.get("scan_status_kind") or "").strip()
         hard_limit_kinds = {"too_large", "session_limit", "daily_limit"}
-        if note:
-            if kind in {"vision", "cache", "search"}:
-                st.success(note)
-            elif kind in hard_limit_kinds:
-                st.warning(note)
-            elif kind == "demo":
-                st.info(note)
-            elif kind in {
-                "auth_error",
-                "quota_error",
-                "http_error",
-                "network_error",
-                "sdk_error",
-                "error",
-                "no_key",
-                "fallback",
-                "timeout",
-                "parse_error",
-                "partial",
-            }:
-                st.info(t("scan_partial_note", lang))
-            else:
-                st.info(note)
+        _render_scan_status_banner_once(lang)
         if kind in hard_limit_kinds:
             c_retry, c_retake = st.columns(2)
             with c_retry:
@@ -10433,7 +10502,27 @@ def render_scan_mode() -> None:
                     _reset_scan_session(full=False)
                     st.session_state.scan_inline_result = False
                     st.rerun()
-        render_scan_result(scan)
+        # Always paint the 4-block result after any sample/search/photo attempt.
+        try:
+            render_scan_result(scan)
+        except Exception as exc:  # noqa: BLE001
+            import logging
+
+            logging.getLogger("scan_ui").exception("render_scan_result failed: %s", exc)
+            st.warning(t("scan_partial_note", lang))
+            # Last-resort: still show emerald summary so the page is never empty.
+            st.markdown(
+                emerald_summary_header_html(
+                    brand=getattr(scan, "brand", None) or "VitaMatch",
+                    product=getattr(scan, "product_name", None)
+                    or getattr(scan, "main_ingredient", None)
+                    or "Supplement",
+                    ingredient=getattr(scan, "main_ingredient", None) or "",
+                    verdict=t("scan_verdict_fair", lang),
+                    meta=t("scan_price_live_required", lang),
+                ),
+                unsafe_allow_html=True,
+            )
         b1, b2 = st.columns(2)
         with b1:
             if st.button(
