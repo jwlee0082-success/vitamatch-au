@@ -581,7 +581,112 @@ def _nutrient_family(label: str) -> str:
         return "chromium"
     if any(k in key for k in ("glucose", "bloodsugar", "metabolic")):
         return "chromium"
+    if any(k in key for k in ("niacin", "b3", "nicotinic")):
+        return "niacin"
     return "general"
+
+
+def polish_sentence(text: str) -> str:
+    """Finish casing / punctuation so marker copy never looks truncated or clipped."""
+    raw = re.sub(r"\s+", " ", (text or "").strip(" -–—•·"))
+    if not raw:
+        return ""
+    # Repair older mid-word clamps like "… GP or p…"
+    if raw.endswith("…") or raw.endswith("..."):
+        raw = re.sub(r"(?:\.{3}|…)$", "", raw).rstrip()
+        raw = re.sub(
+            r"\s+(?:or|and|with|your|a|an|the|to|for|of|before)\s+\w{1,3}$",
+            "",
+            raw,
+            flags=re.I,
+        ).rstrip(" ,;:")
+    # Capitalize first alphabetic character without touching units like mg/dL.
+    chars = list(raw)
+    for i, ch in enumerate(chars):
+        if ch.isalpha():
+            chars[i] = ch.upper()
+            break
+    raw = "".join(chars)
+    if raw and raw[-1] not in ".!?。！？":
+        raw += "."
+    return raw
+
+
+def marker_pair_lines(
+    finding: CheckupFinding,
+    *,
+    lang: str = LANG_EN,
+    status_label: str = "",
+) -> tuple[str, str]:
+    """Two complete lines per marker: meaning + caution (no mid-sentence ellipsis)."""
+    nutrient = _bare_nutrient_name(finding.nutrient or finding.marker or "Nutrient")
+    family = _nutrient_family(finding.nutrient or finding.marker or nutrient)
+    status = (finding.status or "noted").strip().lower()
+    sections = build_finding_detail_sections(finding, lang)
+    focus = polish_sentence(sections[0][1] if sections else "")
+    caution_src = sections[3][1] if len(sections) > 3 else ""
+
+    if lang == LANG_ZH:
+        meaning = focus or f"{nutrient} 出现在打印参考区间附近，仅作一般营养参考。"
+        if status == "high":
+            meaning = f"{nutrient} 靠近参考区间偏高侧。{meaning}"
+        elif status == "low":
+            meaning = f"{nutrient} 靠近参考区间偏低侧。{meaning}"
+        elif status == "borderline":
+            meaning = f"{nutrient} 靠近参考区间边界。{meaning}"
+        caution = polish_sentence(
+            caution_src or "开始或调整补充前，请与医生或药师确认。"
+        )
+        return meaning, caution
+    if lang == LANG_KO:
+        meaning = focus or f"{nutrient}는 인쇄 참고 구간 근처의 일반 영양 참고 단서입니다."
+        if status == "high":
+            meaning = f"{nutrient}가 참고치 상단에 가깝습니다. {meaning}"
+        elif status == "low":
+            meaning = f"{nutrient}가 참고치 하단에 가깝습니다. {meaning}"
+        elif status == "borderline":
+            meaning = f"{nutrient}가 참고치 경계에 가깝습니다. {meaning}"
+        caution = polish_sentence(
+            caution_src or "새 영양제를 시작·변경하기 전 의사·약사와 확인하세요."
+        )
+        return meaning, caution
+
+    # English — keep each line a finished sentence (≤ ~140 chars, word-safe).
+    status_bit = {
+        "high": "toward the high side of the printed reference",
+        "low": "toward the low side of the printed reference",
+        "borderline": "near the edge of the printed reference",
+        "noted": "noted beside the printed reference",
+    }.get(status, "noted beside the printed reference")
+    if family == "chromium":
+        meaning = (
+            "Fasting glucose reference is commonly 70–99 mg/dL; chromium is a related "
+            "metabolic nutrition cue on this panel."
+        )
+    elif family == "omega3":
+        meaning = (
+            f"{nutrient} sits {status_bit}. Compare EPA/DHA mg and freshness as shopping "
+            "context only — not a treatment claim."
+        )
+    elif family == "niacin":
+        meaning = (
+            f"{nutrient} (vitamin B3) sits {status_bit}. Use this to compare niacin or "
+            "B-complex strength — not a diagnosis."
+        )
+    else:
+        meaning = focus or (
+            f"{nutrient} sits {status_bit}. Treat this as general nutrition context only."
+        )
+        meaning = polish_sentence(meaning)
+    caution = polish_sentence(
+        caution_src
+        or (
+            f"Confirm {nutrient.lower()} choices with your GP or pharmacist before changing "
+            "supplements, especially with prescriptions."
+        )
+    )
+    _ = status_label
+    return meaning, caution
 
 
 def _bare_nutrient_name(label: str) -> str:
@@ -655,6 +760,11 @@ def finding_focus_label(finding: CheckupFinding, lang: str = LANG_EN) -> str:
             "en": "Blood Sugar & Metabolic Cue",
             "zh": "血糖与代谢参考提示",
             "ko": "혈당·대사 참고 신호",
+        },
+        "niacin": {
+            "en": "Niacin (B3) Cue",
+            "zh": "烟酸（B3）参考提示",
+            "ko": "나이아신(B3) 참고 신호",
         },
         "general": {
             "en": "Nutrition Reference Cue",
@@ -731,18 +841,19 @@ def build_finding_detail_sections(
     focus: dict[str, dict[str, str]] = {
         "chromium": {
             "en": (
-                "Fasting glucose reference range is 70–99 mg/dL. A note related to chromium "
-                "appeared on your scan—review this as general nutrition context with your "
-                "GP or pharmacist."
+                "Fasting glucose reference is commonly 70–99 mg/dL; chromium is a related "
+                "metabolic nutrition cue on this panel."
             ),
-            "zh": (
-                "空腹血糖参考范围为 70–99 mg/dL。您的扫描结果中出现了与铬相关的提示，"
-                "可作为日常营养参考，具体请结合医生或药师建议。"
+            "zh": "空腹血糖参考常为 70–99 mg/dL；铬相关提示仅作代谢营养参考。",
+            "ko": "공복혈당 참고는 보통 70–99 mg/dL이며, 크롬은 관련 대사 영양 단서입니다.",
+        },
+        "niacin": {
+            "en": (
+                "Niacin (vitamin B3) sits near printed reference cues — compare niacin or "
+                "B-complex strength as shopping context only."
             ),
-            "ko": (
-                "공복혈당 참고 범위는 70–99 mg/dL입니다. 스캔 결과에서 크롬(Chromium) 관련 "
-                "메모가 확인되었으며, 진료·복약 상담 시 참고용 영양 정보로 활용하세요."
-            ),
+            "zh": "烟酸（维生素 B3）靠近打印参考提示 — 仅比较烟酸或复合 B 含量，不作诊断。",
+            "ko": "나이아신(비타민 B3)은 인쇄 참고 단서 근처입니다 — B3·복합 B 함량 비교용입니다.",
         },
         "iron": {
             "en": (

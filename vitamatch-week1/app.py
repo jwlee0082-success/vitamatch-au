@@ -9565,10 +9565,11 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
     """
     from checkup_scan import (
         CheckupResult,
-        build_finding_detail_sections,
         finding_focus_label,
+        marker_pair_lines,
         merge_red_flags,
         normalize_label,
+        polish_sentence,
     )
 
     # Always resolve live UI language so dock EN/ZH/KO switches re-render this panel.
@@ -9788,35 +9789,39 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
     ] or list(default_sel)
     st.session_state[pick_key] = selected
 
-    # ---- ① KEY SUMMARY ----
-    focus_bits: list[str] = []
-    for finding in result.findings[:3]:
-        nutrient = _clean_nutrient_title(finding.nutrient or finding.marker or "")
-        if nutrient:
-            focus_bits.append(nutrient)
-    focus_line = " · ".join(dict.fromkeys(focus_bits)) or ", ".join(options[:3])
-    summary_meta = t("checkup_findings", lang)
+    # ---- ① KEY SUMMARY (Bottle-parity emerald card; chips once; disclaimer once) ----
+    unique_chips: list[str] = []
+    for n in options:
+        label = _clean_nutrient_title(n)
+        if label and label.casefold() not in {x.casefold() for x in unique_chips}:
+            unique_chips.append(label)
+    if not unique_chips:
+        unique_chips = ["Vitamin B12", "Vitamin D", "Magnesium"]
+    pills_html = "".join(
+        f'<span class="scan-pill">{esc(n)}</span>' for n in unique_chips[:4]
+    )
+    title_text = polish_sentence(result.title(lang)) if lang == LANG_EN else result.title(lang)
+    # Keep the H3 readable — strip trailing period from titles.
+    title_text = title_text.rstrip(".")
     st.markdown(
         (
             '<div class="scan-block">'
             f'<p class="scan-block-label">{esc(t("checkup_block_summary", lang))}</p>'
             + emerald_summary_header_html(
                 brand="VitaMatch Checkup",
-                product=result.title(lang),
-                ingredient=focus_line,
+                product=title_text,
+                ingredient="",
                 strength="",
-                pills_html="".join(
-                    f'<span class="scan-pill">{esc(n)}</span>' for n in options[:4]
-                ),
-                verdict=t("checkup_summary_verdict", lang),
-                meta=summary_meta,
+                pills_html=pills_html,
+                verdict="",
+                meta=t("checkup_findings", lang),
             )
             + "</div>"
         ),
         unsafe_allow_html=True,
     )
 
-    # ---- ② MARKERS & CAUTIONS ----
+    # ---- ② MARKERS & CAUTIONS (2 finished lines each; no mid-sentence ellipsis) ----
     st.markdown(
         f'<div class="scan-block"><p class="scan-block-label">{esc(t("checkup_block_markers", lang))}</p>',
         unsafe_allow_html=True,
@@ -9834,18 +9839,18 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         status = normalize_checkup_status(finding.status)
         card_title = finding_focus_label(finding, lang)
         status_label = humanize_checkup_status(status, lang)
-        sections = build_finding_detail_sections(finding, lang)
-        focus_body = _scrub_report_text(sections[0][1] if sections else "")
-        if not focus_body:
-            focus_body = finding.blurb(lang)
-        bullets = short_bullets(focus_body, limit=2)
+        meaning, caution = marker_pair_lines(
+            finding, lang=lang, status_label=status_label
+        )
+        meaning = _scrub_report_text(meaning) or meaning
+        caution = _scrub_report_text(caution) or caution
         any_marker = True
         st.markdown(
             (
                 '<div class="detail-row" style="margin-bottom:0.65rem;">'
                 f'<span class="mk">{esc(card_title)} · '
                 f'<span class="scan-pill">{esc(status_label)}</span></span>'
-                f"{bullets_html(bullets)}"
+                f"{bullets_html([meaning, caution])}"
                 "</div>"
             ),
             unsafe_allow_html=True,
@@ -9853,7 +9858,10 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
     if not any_marker:
         st.markdown(
             bullets_html(
-                short_bullets(t("checkup_findings", lang), limit=2)
+                [
+                    t("checkup_findings", lang),
+                    t("checkup_section_match_help", lang),
+                ]
             ),
             unsafe_allow_html=True,
         )
@@ -9864,9 +9872,8 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         f'<p class="scan-block-label" style="margin-top:0.35rem;">{esc(t("checkup_pick_nutrients", lang))}</p>',
         unsafe_allow_html=True,
     )
-    chip_cols = st.columns(min(3, max(1, len(options))))
-    new_selected: list[str] = []
-    for idx, label in enumerate(options):
+    chip_cols = st.columns(min(3, max(1, len(unique_chips))))
+    for idx, label in enumerate(unique_chips):
         on = label in selected
         with chip_cols[idx % len(chip_cols)]:
             clicked = st.button(
@@ -9882,10 +9889,10 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                 selected = selected + [label]
             st.session_state[pick_key] = selected
             st.rerun()
-        if on:
-            new_selected.append(label)
     # Keep selected in session even if button column order shifts
-    stack_nutrients = list(selected or default_sel or options[:3])
+    stack_nutrients = [
+        n for n in (selected or default_sel or unique_chips[:3]) if n in unique_chips
+    ] or list(unique_chips[:3])
     st.session_state.checkup_selected_nutrients = list(stack_nutrients)
     st.session_state.checkup_show_deals = True
     st.session_state.selected_nutrients = list(stack_nutrients)
@@ -9907,7 +9914,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         max_price=float(st.session_state.get("result_budget") or 80),
     )
 
-    # ---- ③ INTAKE ROUTINE (once) ----
+    # ---- ③ INTAKE ROUTINE — Timing & meals / Overlap & watch-outs / GP check ----
     st.markdown(
         (
             '<div class="scan-block">'
@@ -9916,18 +9923,25 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         unsafe_allow_html=True,
     )
     for block in build_action_guide(stack, lang=lang):
+        body = polish_sentence(block.body) if lang == LANG_EN else block.body
+        # Prefer complete sentences over 110-char mid-cuts for routine copy.
+        lines = [ln for ln in re.split(r"(?<=[.!?。！？])\s+", body) if ln.strip()]
+        if len(lines) > 2:
+            lines = lines[:2]
+        if not lines:
+            lines = [body]
         st.markdown(
             (
                 '<div class="detail-row">'
                 f'<span class="mk">{esc(block.title)}</span>'
-                f"{bullets_html(short_bullets(block.body, limit=2))}"
+                f"{bullets_html(lines)}"
                 "</div>"
             ),
             unsafe_allow_html=True,
         )
     st.markdown("</div>", unsafe_allow_html=True)
 
-    # ---- ④ BUY COMPARE & STACK (once; no estimated stack totals) ----
+    # ---- ④ BUY COMPARE & STACK — always show product cards + live CTAs ----
     from offer_integrity import is_price_verified
 
     st.markdown(
@@ -9948,35 +9962,40 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
     # Never render stack.estimated_total_aud — live retailer check only.
 
     origin = current_user_location()
-    if stack.items:
-        for idx, (nlabel, row) in enumerate(stack.items, start=1):
-            nearest = (
-                find_nearest_store(row.best_retailer or "Store", origin)
-                if origin.has_coords
-                else None
-            )
-            # Prefer showing live-check when price is not verified.
-            st.markdown(
-                render_deal_card(
-                    idx,
-                    row,
-                    nearest=nearest,
-                    nutrient_label=nlabel,
-                ),
-                unsafe_allow_html=True,
-            )
-            render_tracked_deal_button(
+    rows = list(stack.items)
+    if not rows:
+        # Absolute last resort — should be rare after stack_engine live-search stubs.
+        from stack_engine import _live_search_recommendation
+
+        rows = [
+            (lab, _live_search_recommendation(lab))
+            for lab in (stack_nutrients or unique_chips)[:3]
+        ]
+    for idx, (nlabel, row) in enumerate(rows, start=1):
+        nearest = (
+            find_nearest_store(row.best_retailer or "Store", origin)
+            if origin.has_coords
+            else None
+        )
+        st.markdown(
+            render_deal_card(
+                idx,
                 row,
-                flow_type="checkup_stack",
-                key=f"{key_prefix}_stack_{idx}_{row.product_id}",
-            )
-            verified = bool(getattr(row, "price_verified", False)) and is_price_verified(
-                getattr(row, "price_verified_at", None)
-            )
-            if not verified:
-                st.caption(t("scan_price_live_required", lang))
-    else:
-        st.info(t("checkup_stack_empty_retry", lang))
+                nearest=nearest,
+                nutrient_label=nlabel,
+            ),
+            unsafe_allow_html=True,
+        )
+        render_tracked_deal_button(
+            row,
+            flow_type="checkup_stack",
+            key=f"{key_prefix}_stack_{idx}_{row.product_id}",
+        )
+        verified = bool(getattr(row, "price_verified", False)) and is_price_verified(
+            getattr(row, "price_verified_at", None)
+        )
+        if not verified:
+            st.caption(t("scan_price_live_required", lang))
 
     c1, c2 = st.columns(2)
     with c1:

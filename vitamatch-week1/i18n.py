@@ -677,9 +677,9 @@ UI: dict[str, dict[str, str]] = {
      'ko': '아래는 카탈로그 매칭 상품입니다. 미검증 가격은 Check live price로 확인하세요.',
  },
  'checkup_summary_verdict': {
-     'zh': '一般营养参考（非诊断）— 按标记成分核对组合。',
-     'en': 'General nutrition reference (non-diagnostic) — build a stack from marked nutrients.',
-     'ko': '일반 영양 참고(비진단) — 표시된 성분으로 스택을 구성하세요.',
+     'zh': '按标记成分核对组合（非诊断）。',
+     'en': 'Build a stack from the marked nutrients below.',
+     'ko': '표시된 성분으로 스택을 구성하세요.',
  },
  'scan_absorb_title': {
      'zh': '重复 / 吸收注意',

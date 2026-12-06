@@ -7,8 +7,10 @@ absorption, and GP/pharmacist checkpoint copy keyed to those products.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import Any, Sequence
+from urllib.parse import quote_plus
 
 from i18n import LANG_EN, LANG_KO, LANG_ZH
 from recommend import (
@@ -62,6 +64,11 @@ _TIMING: dict[str, dict[str, str]] = {
         "zh": "早晨或随餐；高剂量可分次。",
         "ko": "아침 또는 식후; 고용량은 하루 나눠 복용.",
     },
+    "chromium": {
+        "en": "With a main meal — often breakfast or lunch — and keep caffeine spaced.",
+        "zh": "随正餐（常为早餐或午餐）服用，并与咖啡因错开。",
+        "ko": "주식사(아침·점심)와 함께, 카페인과 간격을 두세요.",
+    },
     "default": {
         "en": "Follow the label: usually once daily with food unless noted otherwise.",
         "zh": "按标签：通常每日一次，除非另有说明否则建议随餐。",
@@ -95,6 +102,11 @@ _ABSORB: dict[str, dict[str, str]] = {
         "zh": "鱼油/磷虾油一瓶即可，勿盲目叠加 EPA/DHA。",
         "ko": "피쉬오일·크릴 한 병이면 충분 — EPA/DHA 중복 합산 주의.",
     },
+    "chromium": {
+        "en": "Don’t stack chromium with multiple blood-sugar formulas — one product is enough.",
+        "zh": "勿叠加多款含铬的血糖配方，一款即可。",
+        "ko": "혈당 관련 크롬 제품을 여러 개 겹치지 마세요 — 한 제품이면 충분.",
+    },
     "default": {
         "en": "Check labels so the same active isn’t repeated across multi + single SKUs.",
         "zh": "核对标签，避免复合与单品重复同一活性成分。",
@@ -127,6 +139,11 @@ _GP: dict[str, dict[str, str]] = {
         "en": "Ask: “I’m on blood thinners — is this EPA/DHA dose OK?”",
         "zh": "请问：「我在服用抗凝药，这个 EPA/DHA 剂量可以吗？」",
         "ko": "질문 예: “항응고제 복용 중인데 이 EPA/DHA 용량이 괜찮을까요?”",
+    },
+    "chromium": {
+        "en": "Ask: “Given my glucose notes, is chromium appropriate — and any diabetes-med interactions?”",
+        "zh": "请问：「结合血糖相关备注，补铬是否合适？与降糖药有无相互作用？」",
+        "ko": "질문 예: “혈당 관련 메모를 보면 크롬이 맞을까요? 당뇨약과 상호작용은요?”",
     },
     "default": {
         "en": "Ask your pharmacist to check interactions with any prescription you take daily.",
@@ -171,6 +188,10 @@ def nutrient_family(label: str | None) -> str:
         return "zinc"
     if "vitaminc" in key or key in {"c", "ascorbic"}:
         return "vitamin c"
+    if "chromium" in key or key == "cr":
+        return "chromium"
+    if any(k in key for k in ("niacin", "b3", "nicotinic")):
+        return "b12"  # B-family timing/absorb guidance
     return "default"
 
 
@@ -221,6 +242,31 @@ def normalize_nutrient_labels(labels: Sequence[str] | None) -> list[str]:
     return out
 
 
+def _live_search_recommendation(label: str) -> Recommendation:
+    """Always-visible compare card when catalog has no SKU for this nutrient."""
+    q = quote_plus(label or "vitamin")
+    slug = re.sub(r"[^a-z0-9]+", "-", (label or "nutrient").casefold()).strip("-") or "nutrient"
+    return Recommendation(
+        product_id=f"live-search:{slug}",
+        brand="AU catalog",
+        product_name=f"{label} — compare live deals",
+        main_ingredient=label,
+        health_tags=label,
+        best_retailer="Chemist Warehouse",
+        sale_price=0.0,
+        regular_price=None,
+        discount_pct=None,
+        unit_price=None,
+        product_url=f"https://www.chemistwarehouse.com.au/search?searchtext={q}",
+        image_url=None,
+        score=15.0,
+        reason="No locked SKU — open live search to confirm current price",
+        price_verified=False,
+        offline_retailer="Chemist Warehouse",
+        offline_product_url=f"https://www.chemistwarehouse.com.au/search?searchtext={q}",
+    )
+
+
 def build_stack_plan(
     nutrient_labels: Sequence[str] | None,
     *,
@@ -228,7 +274,7 @@ def build_stack_plan(
     max_items: int = 3,
     max_price: float | None = 80.0,
 ) -> StackPlan:
-    """Pick up to ``max_items`` SKUs; fall back to core B12/D/Mg when empty."""
+    """Pick up to ``max_items`` SKUs; always return cards (catalog or live-search)."""
     products = catalog if catalog is not None else load_catalog()
     labels = normalize_nutrient_labels(nutrient_labels)
     used_fallback = False
@@ -276,14 +322,39 @@ def build_stack_plan(
                     break
         return items
 
-    items = _resolve(labels[:max_items] if labels else [])
+    primary = labels[:max_items] if labels else list(CORE_FALLBACK_NUTRIENTS)[:max_items]
+    items = _resolve(primary if labels else primary)
+    # Keep the user's selected nutrient labels; fill misses with live-search cards
+    # so Omega-3 / Chromium / Niacin still show actionable compare CTAs.
+    if not labels:
+        used_fallback = True
+        labels = list(CORE_FALLBACK_NUTRIENTS)[:max_items]
+        if not items:
+            items = _resolve(labels)
+
+    target_labels = (labels or list(CORE_FALLBACK_NUTRIENTS))[:max_items]
+    have = {lab.casefold() for lab, _ in items}
+    seen_ids = {rec.product_id for _, rec in items}
+    for label in target_labels:
+        if len(items) >= max_items:
+            break
+        if label.casefold() in have:
+            continue
+        used_fallback = True
+        stub = _live_search_recommendation(label)
+        if stub.product_id in seen_ids:
+            continue
+        items.append((label, stub))
+        have.add(label.casefold())
+        seen_ids.add(stub.product_id)
+
     if not items:
         used_fallback = True
-        items = _resolve(list(CORE_FALLBACK_NUTRIENTS)[:max_items])
         labels = list(CORE_FALLBACK_NUTRIENTS)[:max_items]
+        items = [(lab, _live_search_recommendation(lab)) for lab in labels]
 
     return StackPlan(
-        nutrients=labels[:max_items] if labels else list(CORE_FALLBACK_NUTRIENTS)[:max_items],
+        nutrients=target_labels if target_labels else list(CORE_FALLBACK_NUTRIENTS)[:max_items],
         used_fallback=used_fallback,
         items=items[:max_items],
     )
@@ -311,20 +382,20 @@ def build_action_guide(
 
     lk = _lang_key(lang)
     if lk == "zh":
-        titles = ("服用时机（按推荐产品）", "重复与吸收注意", "医生/药师确认问题")
+        titles = ("服用时间与进餐", "重复与注意", "医生/药师确认")
         timing_lead = "根据你的组合："
         absorb_lead = "重点避免："
         empty_products = "核心推荐（B12 / 维生素 D / 镁）"
     elif lk == "ko":
-        titles = ("복용 타이밍 (추천 제품 기준)", "중복·흡수 주의", "의사·약사 확인 질문")
+        titles = ("복용 시간대·식사", "중복·주의 포인트", "GP / 약사 체크")
         timing_lead = "추천 조합 기준: "
         absorb_lead = "핵심 주의: "
         empty_products = "핵심 추천 (B12 / 비타민 D / 마그네슘)"
     else:
         titles = (
-            "When to take (your picks)",
-            "Overlap & absorption watch-outs",
-            "Ask your GP / pharmacist",
+            "Timing & meals",
+            "Overlap & watch-outs",
+            "GP / pharmacist check",
         )
         timing_lead = "For your stack: "
         absorb_lead = "Watch: "
