@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Find every index.html, patch Streamlit's served shell <head>, verify exact tag.
+"""Find every index.html, patch Streamlit's served shell <head>, verify exact tags.
 
-Target tag (must appear early in <head> for crawlers):
+Target tags (must appear early in <head> for crawlers / affiliate verification):
   <meta name='impact-site-verification' value='3997665e-44c6-4071-9961-e0a684f74a3c'>
+  <meta name="commission-factory-verification" content="3642d887bf7a4c48941fb3a28c41ae85" />
 
 Used by:
   - Dockerfile build steps (strict)
@@ -21,7 +22,21 @@ from pathlib import Path
 IMPACT_META_NAME = "impact-site-verification"
 IMPACT_META_VALUE = "3997665e-44c6-4071-9961-e0a684f74a3c"
 IMPACT_META_TAG = (
-    f"<meta name='{IMPACT_META_NAME}' value='{IMPACT_META_VALUE}'>"
+    "<meta name='" + IMPACT_META_NAME + "' value='" + IMPACT_META_VALUE + "'>"
+)
+
+# Exact Commission Factory ownership string — keep content= + double quotes.
+CF_META_NAME = "commission-factory-verification"
+CF_META_VALUE = "3642d887bf7a4c48941fb3a28c41ae85"
+CF_META_TAG = (
+    '<meta name="commission-factory-verification" '
+    'content="3642d887bf7a4c48941fb3a28c41ae85" />'
+)
+
+# Ordered head metas patched into Streamlit's static shell.
+HEAD_META_SPECS: tuple[tuple[str, str, str], ...] = (
+    (IMPACT_META_NAME, IMPACT_META_VALUE, IMPACT_META_TAG),
+    (CF_META_NAME, CF_META_VALUE, CF_META_TAG),
 )
 
 _STREAMLIT_INDEX_MARKERS = ("streamlit", "stapp", "_stcore", "prerenderready")
@@ -127,19 +142,38 @@ def _looks_like_streamlit_shell(path: Path) -> bool:
     return any(marker in sample for marker in _STREAMLIT_INDEX_MARKERS)
 
 
-def _meta_present(html: str) -> bool:
-    if IMPACT_META_TAG in html:
+def _meta_present(html: str, *, name: str, value: str, exact_tag: str) -> bool:
+    if exact_tag in html:
         return True
-    if IMPACT_META_NAME not in html or IMPACT_META_VALUE not in html:
+    if name not in html or value not in html:
         return False
+    # Accept value= or content= variants already in the shell.
     pattern = (
         r"<meta\s+[^>]*name\s*=\s*['\"]"
-        + re.escape(IMPACT_META_NAME)
-        + r"['\"][^>]*value\s*=\s*['\"]"
-        + re.escape(IMPACT_META_VALUE)
-        + r"['\"][^>]*>"
+        + re.escape(name)
+        + r"['\"][^>]*(?:value|content)\s*=\s*['\"]"
+        + re.escape(value)
+        + r"['\"][^>]*/?\s*>"
     )
     return re.search(pattern, html, flags=re.IGNORECASE) is not None
+
+
+def _impact_meta_present(html: str) -> bool:
+    return _meta_present(
+        html,
+        name=IMPACT_META_NAME,
+        value=IMPACT_META_VALUE,
+        exact_tag=IMPACT_META_TAG,
+    )
+
+
+def _cf_meta_present(html: str) -> bool:
+    return _meta_present(
+        html,
+        name=CF_META_NAME,
+        value=CF_META_VALUE,
+        exact_tag=CF_META_TAG,
+    )
 
 
 def find_all_index_html() -> list[Path]:
@@ -184,14 +218,16 @@ def find_all_index_html() -> list[Path]:
     for path in files:
         try:
             text = path.read_text(encoding="utf-8", errors="ignore")
-            has = _meta_present(text)
+            has_impact = _impact_meta_present(text)
+            has_cf = _cf_meta_present(text)
             shell = _looks_like_streamlit_shell(path)
         except Exception as exc:  # noqa: BLE001
             print(f"[impact-meta] FILE path={path} read_error={exc}", flush=True)
             continue
         print(
             f"[impact-meta] FILE path={path} streamlit_shell={shell} "
-            f"meta_present={has} modified_needed={not has}",
+            f"impact={has_impact} cf={has_cf} "
+            f"modified_needed={not (has_impact and has_cf)}",
             flush=True,
         )
     return files
@@ -215,24 +251,46 @@ def find_streamlit_index_html() -> Path | None:
     return paths[0] if paths else None
 
 
-def _remove_existing_impact_metas(html: str) -> str:
-    """Drop any prior Impact verification metas so we can place one early in <head>."""
+def _remove_existing_named_metas(html: str, name: str) -> str:
+    """Drop any prior metas with this name so we can place the canonical tag once."""
     return re.sub(
-        r"\s*<meta\s+[^>]*name\s*=\s*['\"]impact-site-verification['\"][^>]*>\s*",
+        r"\s*<meta\s+[^>]*name\s*=\s*['\"]"
+        + re.escape(name)
+        + r"['\"][^>]*/?\s*>\s*",
         "\n",
         html,
         flags=re.IGNORECASE,
     )
 
 
-def _insert_meta_early_in_head(html: str) -> str | None:
-    """Put the Impact meta near the top of <head> (after charset when present)."""
-    cleaned = _remove_existing_impact_metas(html)
+def _all_exact_metas_early(html: str) -> bool:
+    """True when every required exact tag sits early inside <head>."""
+    head_match = re.search(
+        r"<head[^>]*>(.*?)</head>", html, flags=re.IGNORECASE | re.DOTALL
+    )
+    if not head_match:
+        return False
+    head_html = head_match.group(1)
+    for name, _value, exact_tag in HEAD_META_SPECS:
+        if exact_tag not in html:
+            return False
+        idx = head_html.find(name)
+        if not (0 <= idx <= 2000):
+            return False
+    return True
+
+
+def _insert_metas_early_in_head(html: str) -> str | None:
+    """Put Impact + Commission Factory metas near the top of <head> (after charset)."""
+    cleaned = html
+    for name, _value, _tag in HEAD_META_SPECS:
+        cleaned = _remove_existing_named_metas(cleaned, name)
+
     head_open = re.search(r"<head[^>]*>", cleaned, flags=re.IGNORECASE)
     if head_open is None:
         return None
 
-    # Prefer immediately after charset meta so crawlers see it in the first KB.
+    # Prefer immediately after charset meta so crawlers see tags in the first KB.
     charset = re.search(
         r"<meta[^>]*charset[^>]*>",
         cleaned[head_open.end() : head_open.end() + 1200],
@@ -243,43 +301,53 @@ def _insert_meta_early_in_head(html: str) -> str | None:
     else:
         insert_at = head_open.end()
 
-    return (
-        cleaned[:insert_at]
-        + f"\n    {IMPACT_META_TAG}\n"
-        + cleaned[insert_at:]
-    )
+    block_lines = ["    " + tag for _n, _v, tag in HEAD_META_SPECS]
+    block = "\n" + "\n".join(block_lines) + "\n"
+    return cleaned[:insert_at] + block + cleaned[insert_at:]
 
 
-def _verify_file_contains_meta(path: Path, *, role: str) -> bool:
+def _verify_file_contains_metas(path: Path, *, role: str) -> bool:
     try:
         text = path.read_text(encoding="utf-8")
     except Exception as exc:  # noqa: BLE001
         print(f"[impact-meta] VERIFY FAIL ({role}): cannot read {path} ({exc})", flush=True)
         return False
 
-    exact = IMPACT_META_TAG in text
-    present = exact or _meta_present(text)
-    # Also confirm it sits inside <head>…</head>
-    head_match = re.search(r"<head[^>]*>(.*?)</head>", text, flags=re.IGNORECASE | re.DOTALL)
-    in_head = bool(head_match and IMPACT_META_NAME in head_match.group(1))
-
-    if present:
-        line = next(
-            (ln.strip() for ln in text.splitlines() if IMPACT_META_NAME in ln),
-            IMPACT_META_TAG,
+    head_match = re.search(
+        r"<head[^>]*>(.*?)</head>", text, flags=re.IGNORECASE | re.DOTALL
+    )
+    head_html = head_match.group(1) if head_match else ""
+    all_ok = True
+    for name, value, exact_tag in HEAD_META_SPECS:
+        exact = exact_tag in text
+        present = exact or _meta_present(
+            text, name=name, value=value, exact_tag=exact_tag
         )
-        # Position within file — early head is better for Impact crawlers.
-        pos = text.find(IMPACT_META_NAME)
-        print(f"[impact-meta] VERIFY OK ({role}): {path}", flush=True)
-        print(f"[impact-meta] VERIFY LINE ({role}): {line}", flush=True)
-        print(f"[impact-meta] VERIFY EXACT_TAG ({role}): {'YES' if exact else 'NO'}", flush=True)
-        print(f"[impact-meta] VERIFY IN_HEAD ({role}): {'YES' if in_head else 'NO'}", flush=True)
-        print(f"[impact-meta] VERIFY BYTE_OFFSET ({role}): {pos}", flush=True)
-        return exact and in_head
+        in_head = bool(head_html and name in head_html and value in head_html)
+        line = next(
+            (ln.strip() for ln in text.splitlines() if name in ln),
+            exact_tag,
+        )
+        pos = text.find(name)
+        label = "impact" if name == IMPACT_META_NAME else "cf"
+        print(f"[impact-meta] VERIFY {label} ({role}): path={path}", flush=True)
+        print(f"[impact-meta] VERIFY {label} LINE ({role}): {line}", flush=True)
+        print(
+            f"[impact-meta] VERIFY {label} EXACT_TAG ({role}): "
+            f"{'YES' if exact else 'NO'}",
+            flush=True,
+        )
+        print(
+            f"[impact-meta] VERIFY {label} IN_HEAD ({role}): "
+            f"{'YES' if in_head else 'NO'}",
+            flush=True,
+        )
+        print(f"[impact-meta] VERIFY {label} BYTE_OFFSET ({role}): {pos}", flush=True)
+        if not (exact and in_head and present):
+            all_ok = False
+            print(f"[impact-meta] VERIFY FAIL {label} ({role}): expected {exact_tag}", flush=True)
 
-    print(f"[impact-meta] VERIFY FAIL ({role}): tag missing in {path}", flush=True)
-    print(f"[impact-meta] EXPECTED: {IMPACT_META_TAG}", flush=True)
-    return False
+    return all_ok
 
 
 def _patch_one(path: Path, *, role: str) -> bool:
@@ -289,24 +357,11 @@ def _patch_one(path: Path, *, role: str) -> bool:
         print(f"[impact-meta] FAIL ({role}): cannot read {path} ({exc})", flush=True)
         return False
 
-    # Always rewrite to early-head placement even if a late-head copy exists.
-    already_early = False
-    if IMPACT_META_TAG in html:
-        head_match = re.search(
-            r"<head[^>]*>(.*?)</head>", html, flags=re.IGNORECASE | re.DOTALL
-        )
-        if head_match:
-            head_html = head_match.group(1)
-            # Consider "early" if it appears before the first stylesheet/script modulepreload burst
-            # or within the first 1500 chars of head.
-            idx = head_html.find(IMPACT_META_NAME)
-            already_early = 0 <= idx <= 1500
+    if _all_exact_metas_early(html):
+        print(f"[impact-meta] OK ({role}): required metas already early in <head>: {path}", flush=True)
+        return _verify_file_contains_metas(path, role=role)
 
-    if already_early and _meta_present(html):
-        print(f"[impact-meta] OK ({role}): already early in <head>: {path}", flush=True)
-        return _verify_file_contains_meta(path, role=role)
-
-    updated = _insert_meta_early_in_head(html)
+    updated = _insert_metas_early_in_head(html)
     if updated is None:
         print(f"[impact-meta] FAIL ({role}): no <head> in {path}", flush=True)
         return False
@@ -317,14 +372,18 @@ def _patch_one(path: Path, *, role: str) -> bool:
         print(f"[impact-meta] FAIL ({role}): cannot write {path} ({exc})", flush=True)
         return False
 
-    print(f"[impact-meta] OK ({role}): wrote early <head> meta into {path}", flush=True)
-    print(f"[impact-meta] INSERTED TAG ({role}): {IMPACT_META_TAG}", flush=True)
-    # Re-read from disk for the verification log the user requested.
-    return _verify_file_contains_meta(path, role=role)
+    print(f"[impact-meta] OK ({role}): wrote early <head> metas into {path}", flush=True)
+    for _n, _v, tag in HEAD_META_SPECS:
+        print(f"[impact-meta] INSERTED TAG ({role}): {tag}", flush=True)
+    return _verify_file_contains_metas(path, role=role)
 
 
 def ensure_impact_meta(*, strict: bool = False) -> bool:
-    """Scan all index.html files, patch served Streamlit shell, verify on disk."""
+    """Scan all index.html files, patch served Streamlit shell, verify on disk.
+
+    Ensures both Impact and Commission Factory verification metas are present
+    as exact strings inside the served document <head>.
+    """
     print("[impact-meta] === BEGIN ensure_impact_meta ===", flush=True)
     all_files = find_all_index_html()
     served = served_streamlit_index_html()
@@ -346,18 +405,27 @@ def ensure_impact_meta(*, strict: bool = False) -> bool:
             print(f"[impact-meta] SKIP non-streamlit index: {path}", flush=True)
 
     # Final disk proof for the served file.
-    final_ok = _verify_file_contains_meta(served, role="SERVED_FINAL")
+    final_ok = _verify_file_contains_metas(served, role="SERVED_FINAL")
     if ok_served and final_ok:
-        print(f"[impact-meta] VERIFY PASS: SERVED file contains exact tag: {served}", flush=True)
+        print(
+            f"[impact-meta] VERIFY PASS: SERVED file contains Impact + CF tags: {served}",
+            flush=True,
+        )
         print("[impact-meta] === END ensure_impact_meta ===", flush=True)
         return True
 
-    print(f"[impact-meta] VERIFY FAIL: SERVED file missing exact tag: {served}", flush=True)
+    print(
+        f"[impact-meta] VERIFY FAIL: SERVED file missing required head metas: {served}",
+        flush=True,
+    )
     print("[impact-meta] === END ensure_impact_meta ===", flush=True)
     if strict:
         raise SystemExit(1)
     return False
 
+# Back-compat alias used by docs / callers that ask for CF specifically.
+ensure_head_verification_metas = ensure_impact_meta
+ensure_commission_factory_meta = ensure_impact_meta
 
 def main(argv: list[str] | None = None) -> int:
     args = list(argv if argv is not None else sys.argv[1:])

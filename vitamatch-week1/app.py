@@ -754,9 +754,11 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-# Impact.com site verification — token must appear in Streamlit's static <head>.
+# Affiliate / partner site verification — tokens must appear in Streamlit's static <head>.
 try:
     from ensure_impact_meta import (
+        CF_META_TAG as COMMISSION_FACTORY_META_TAG,
+        CF_META_VALUE as COMMISSION_FACTORY_META_VALUE,
         IMPACT_META_TAG as IMPACT_SITE_VERIFICATION_TAG,
         IMPACT_META_VALUE as IMPACT_SITE_VERIFICATION,
         ensure_impact_meta as _ensure_impact_meta_file,
@@ -766,7 +768,12 @@ except Exception:  # noqa: BLE001
     IMPACT_SITE_VERIFICATION = "3997665e-44c6-4071-9961-e0a684f74a3c"
     IMPACT_SITE_VERIFICATION_TAG = (
         "<meta name='impact-site-verification' "
-        f"value='{IMPACT_SITE_VERIFICATION}'>"
+        "value='" + IMPACT_SITE_VERIFICATION + "'>"
+    )
+    COMMISSION_FACTORY_META_VALUE = "3642d887bf7a4c48941fb3a28c41ae85"
+    COMMISSION_FACTORY_META_TAG = (
+        '<meta name="commission-factory-verification" '
+        'content="3642d887bf7a4c48941fb3a28c41ae85" />'
     )
 
     def _ensure_impact_meta_file(*, strict: bool = False) -> bool:  # type: ignore[misc]
@@ -778,30 +785,44 @@ except Exception:  # noqa: BLE001
 
 
 def _inject_impact_site_verification() -> None:
-    """Patch Streamlit index.html once per browser session (avoid iframe tax each rerun)."""
+    """Patch Streamlit index.html once per browser session (avoid iframe tax each rerun).
+
+    Writes Impact + Commission Factory metas into the real document <head>
+    (streamlit/static/index.html), not into a body markdown block.
+    """
     if st.session_state.get("_impact_meta_injected"):
         return
     ok = _ensure_impact_meta_file(strict=False)
     print(
-        f"[impact-meta] app startup patch={'OK' if ok else 'FAIL'} "
-        f"(value={IMPACT_SITE_VERIFICATION})",
+        "[impact-meta] app startup patch="
+        + ("OK" if ok else "FAIL")
+        + " (impact="
+        + IMPACT_SITE_VERIFICATION
+        + " cf="
+        + COMMISSION_FACTORY_META_VALUE
+        + ")",
         flush=True,
     )
-    # Re-read every discovered index.html and log whether the exact tag string exists.
+    # Re-read every discovered index.html and log whether the exact tag strings exist.
     for path in _find_streamlit_index_paths():
         try:
             text = path.read_text(encoding="utf-8")
         except Exception as exc:  # noqa: BLE001
             print(f"[impact-meta] app VERIFY FAIL read {path}: {exc}", flush=True)
             continue
-        present = IMPACT_SITE_VERIFICATION_TAG in text or (
+        impact_ok = IMPACT_SITE_VERIFICATION_TAG in text or (
             "impact-site-verification" in text and IMPACT_SITE_VERIFICATION in text
         )
+        cf_ok = COMMISSION_FACTORY_META_TAG in text or (
+            "commission-factory-verification" in text
+            and COMMISSION_FACTORY_META_VALUE in text
+        )
         print(
-            f"[impact-meta] app VERIFY {'PASS' if present else 'FAIL'}: {path}",
+            f"[impact-meta] app VERIFY impact={'PASS' if impact_ok else 'FAIL'} "
+            f"cf={'PASS' if cf_ok else 'FAIL'}: {path}",
             flush=True,
         )
-        if present:
+        if impact_ok:
             line = next(
                 (
                     ln.strip()
@@ -810,40 +831,58 @@ def _inject_impact_site_verification() -> None:
                 ),
                 IMPACT_SITE_VERIFICATION_TAG,
             )
-            print(f"[impact-meta] app VERIFY LINE: {line}", flush=True)
+            print(f"[impact-meta] app VERIFY IMPACT LINE: {line}", flush=True)
+        if cf_ok:
+            line = next(
+                (
+                    ln.strip()
+                    for ln in text.splitlines()
+                    if "commission-factory-verification" in ln
+                ),
+                COMMISSION_FACTORY_META_TAG,
+            )
+            print(f"[impact-meta] app VERIFY CF LINE: {line}", flush=True)
     st.session_state["_impact_meta_injected"] = True
     components.html(
-        f"""
+        """
 <script>
-(function () {{
-  var NAME = "impact-site-verification";
-  var VALUE = {json.dumps(IMPACT_SITE_VERIFICATION)};
+(function () {
+  var TAGS = [
+    {name: "impact-site-verification", attr: "value", value: """
+        + json.dumps(IMPACT_SITE_VERIFICATION)
+        + """},
+    {name: "commission-factory-verification", attr: "content", value: """
+        + json.dumps(COMMISSION_FACTORY_META_VALUE)
+        + """}
+  ];
   var docs = [];
-  try {{ docs.push(document); }} catch (e) {{}}
-  try {{
+  try { docs.push(document); } catch (e) {}
+  try {
     if (window.parent && window.parent.document) docs.push(window.parent.document);
-  }} catch (e) {{}}
-  try {{
+  } catch (e) {}
+  try {
     if (window.top && window.top.document) docs.push(window.top.document);
-  }} catch (e) {{}}
-  docs.forEach(function (doc) {{
-    try {{
+  } catch (e) {}
+  docs.forEach(function (doc) {
+    try {
       if (!doc || !doc.head) return;
-      if (doc.querySelector('meta[name="' + NAME + '"]')) return;
-      var m = doc.createElement("meta");
-      m.setAttribute("name", NAME);
-      m.setAttribute("value", VALUE);
-      doc.head.appendChild(m);
-    }} catch (e) {{}}
-  }});
-}})();
+      TAGS.forEach(function (spec) {
+        if (doc.querySelector('meta[name="' + spec.name + '"]')) return;
+        var m = doc.createElement("meta");
+        m.setAttribute("name", spec.name);
+        m.setAttribute(spec.attr, spec.value);
+        doc.head.appendChild(m);
+      });
+    } catch (e) {}
+  });
+})();
 </script>
 """,
         height=0,
     )
 
 
-# Patch once at process start so the next HTML shell fetch includes the meta.
+# Patch once at process start so the next HTML shell fetch includes the metas.
 _ensure_impact_meta_file(strict=False)
 
 CAPSULE_LOGO_SVG = (
