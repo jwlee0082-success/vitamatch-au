@@ -350,7 +350,7 @@ UI: dict[str, dict[str, str]] = {
  'show_top': {'zh': '显示数量', 'en': 'Show top', 'ko': '표시 개수'},
  'lowest_price': {'zh': '最低价', 'en': 'Lowest price', 'ko': '최저가'},
  'by_price': {'zh': '价格 ', 'en': 'Deal #', 'ko': '가격 '},
- 'view_deal': {'zh': '查看最低价 →', 'en': 'View Lowest Price →', 'ko': '최저가 딜 보기 →'},
+ 'view_deal': {'zh': '查看最低价', 'en': 'View Lowest Price', 'ko': '최저가 딜 보기'},
  # Legacy key kept for older call sites — never claim verification by default.
  'affiliate_note': {'zh': '联盟合作链接 · 请在商店核对现价',
                     'en': 'Affiliate partner link · Check current price in store',
@@ -401,9 +401,9 @@ UI: dict[str, dict[str, str]] = {
      'ko': '카드에서 온라인과 매장을 바로 비교하세요.',
  },
  'check_live_price_stock': {
-     'zh': '查看实时价格与库存 →',
-     'en': 'Check Live Price & Stock →',
-     'ko': '실시간 가격·재고 확인 →',
+     'zh': '查看实时价格与库存',
+     'en': 'Check Live Price & Stock',
+     'ko': '실시간 가격·재고 확인',
  },
  'affiliate_disclosure_short': {
      'zh': '含联盟合作链接，点击或购买可能产生佣金，价格不变。',
@@ -411,9 +411,9 @@ UI: dict[str, dict[str, str]] = {
      'ko': '제휴 링크가 포함됩니다. 추가 비용 없이 수수료가 발생할 수 있습니다.',
  },
  'buy_at_partner': {
-     'zh': '在 {retailer} 购买 →',
-     'en': 'Shop {retailer} →',
-     'ko': '{retailer}에서 구매 →',
+     'zh': '在 {retailer} 购买',
+     'en': 'Shop {retailer}',
+     'ko': '{retailer}에서 구매',
  },
  'weekly_deal_badge': {
      'zh': '本周特惠',
@@ -430,9 +430,9 @@ UI: dict[str, dict[str, str]] = {
      'en': '~{_aud} / unit (estimate)',
      'ko': '약 {_aud}/정 (추정)',
  },
- 'gift_buy_2': {'zh': '买 2 瓶 →', 'en': 'Buy 2 bottles →', 'ko': '2병 구매 →'},
- 'gift_buy_3': {'zh': '买 3 瓶 →', 'en': 'Buy 3 bottles →', 'ko': '3병 구매 →'},
- 'open_tracked': {'zh': '查看最低价 →', 'en': 'View Lowest Price →', 'ko': '최저가 딜 보기 →'},
+ 'gift_buy_2': {'zh': '买 2 瓶', 'en': 'Buy 2 bottles', 'ko': '2병 구매'},
+ 'gift_buy_3': {'zh': '买 3 瓶', 'en': 'Buy 3 bottles', 'ko': '3병 구매'},
+ 'open_tracked': {'zh': '查看最低价', 'en': 'View Lowest Price', 'ko': '최저가 딜 보기'},
  'vision_too_large': {'zh': '图片过大，压缩后仍无法分析，请靠近标签重拍。',
                       'en': 'Photo still too large after compress — retake closer to the label.',
                       'ko': '압축 후에도 이미지가 너무 큽니다. 라벨에 더 가까이 다시 찍어 주세요.'},
@@ -1199,9 +1199,14 @@ UI: dict[str, dict[str, str]] = {
      'ko': '아래 카드는 호주 카탈로그 매칭 결과입니다. 승인된 온라인 파트너 또는 Nearby 매장에서 확인하세요.',
  },
  'checkup_stack_fallback_note': {
-     'zh': '未匹配到所选成分时，已自动加入核心推荐：B12、维生素 D、镁。',
-     'en': 'No exact match for your picks — showing core fallbacks: B12, Vitamin D, Magnesium.',
-     'ko': '선택 성분 매칭이 없어 핵심 폴백(B12·비타민 D·마그네슘)을 표시합니다.',
+     'zh': '为你的组合精选的澳洲推荐产品。',
+     'en': 'Recommended Australian picks for your stack.',
+     'ko': '선택 성분에 맞는 호주 추천 제품입니다.',
+ },
+ 'checkup_stack_picks_header': {
+     'zh': '为你的组合精选的澳洲推荐产品',
+     'en': 'Recommended Australian picks for your stack',
+     'ko': '내 스택을 위한 호주 추천 제품',
  },
  'checkup_stack_total': {
      'zh': 'Live price check required — 请点各卡片 Check live price。',

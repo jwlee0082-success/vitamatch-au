@@ -5506,6 +5506,18 @@ def nutrient_deal_tag_html(nutrient_label: str, *, lang: str) -> str:
     )
 
 
+def cta_arrow_label(label: str) -> str:
+    """Normalize CTA copy: fix typos, strip raw '->', append one clean arrow."""
+    text = html.unescape((label or "").strip())
+    text = (
+        text.replace("afflilate", "affiliate")
+        .replace("Afflilate", "Affiliate")
+        .replace("AFFLILATE", "AFFILIATE")
+    )
+    text = re.sub(r"(?:\s*(?:→|->|›|»|>))+$", "", text).strip()
+    return f"{text} →" if text else ""
+
+
 def teal_pill_cta_html(href: str, label: str) -> str:
     """Full-width deep-teal action button (46px / 14px / 700) for outbound links.
 
@@ -5514,9 +5526,7 @@ def teal_pill_cta_html(href: str, label: str) -> str:
     """
     from affiliate import normalize_outbound_url
 
-    text = html.unescape((label or "").strip())
-    if text and not text.endswith("→"):
-        text = f"{text} →"
+    text = cta_arrow_label(label)
     style = (
         "display:flex;justify-content:center;align-items:center;width:100%;"
         "padding:0.45rem 0.85rem;border-radius:14px;background:#0f766e;color:#ffffff;"
@@ -7340,7 +7350,7 @@ def render_deal_card(
         + ("".join(online_btns) if online_btns else f'<p style="margin:0;font-size:0.75rem;color:#64748B;">{esc(check_price)}</p>')
         + (
             f'<p class="aff-note" style="margin:0.2rem 0 0;font-size:0.65rem;font-weight:600;'
-            f'color:#6B7280;">{esc(t("affiliate_disclosure_short", lang))}</p>'
+            f'color:#6B7280;">{esc(t("affiliate_disclosure_short", lang).replace("afflilate", "affiliate"))}</p>'
             if online_btns
             else ""
         )
@@ -7634,6 +7644,7 @@ def _reset_scan_session(*, full: bool = False) -> None:
     st.session_state.pop("_scan_analyzed_fp", None)
     st.session_state.pop("scan_photo_fresh", None)
     st.session_state.pop("_scan_status_banner_drawn", None)
+    st.session_state.pop("_scan_attempted", None)
     if full:
         st.session_state.scan_result = None
         st.session_state.scan_query = ""
@@ -7908,6 +7919,7 @@ def _execute_bottle_analyse(
             st.session_state.scan_demo_reason = ""
 
     st.session_state["_scan_analyzed_fp"] = fp or f"done:{filename_hint or 'bottle'}"
+    st.session_state["_scan_attempted"] = True
     st.session_state.pop("scan_photo_fresh", None)
     st.session_state.pop("_scan_status_banner_drawn", None)
     # No st.rerun() — caller renders results in the same run.
@@ -8247,9 +8259,7 @@ def render_tracked_deal_button(
         )
         return
 
-    tap_label = btn_label.strip()
-    if not tap_label.endswith("→"):
-        tap_label = f"{tap_label} →"
+    tap_label = cta_arrow_label(btn_label)
     btn_kind = "secondary" if button_type == "secondary" else "primary"
     if st.button(tap_label, key=key, use_container_width=True, type=btn_kind, on_click=_record_click):
         pass
@@ -9951,13 +9961,10 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         (
             '<div class="scan-block">'
             f'<p class="scan-block-label">{esc(t("checkup_block_buy", lang))}</p>'
+            f'<p class="scan-meta" style="font-weight:700;color:#0F766E;">'
+            f'{esc(t("checkup_stack_picks_header", lang))}</p>'
             f'<p class="scan-meta">{esc(t("checkup_section_match_help", lang))}</p>'
-            + (
-                f'<p class="scan-meta">{esc(t("checkup_stack_fallback_note", lang))}</p>'
-                if stack.used_fallback
-                else ""
-            )
-            + f'<p class="scan-meta">{esc(t("checkup_stack_total_live", lang))}</p>'
+            f'<p class="scan-meta">{esc(t("checkup_stack_total_live", lang))}</p>'
             + "</div>"
         ),
         unsafe_allow_html=True,
@@ -10060,20 +10067,23 @@ def _scan_soft_miss_kinds() -> set[str]:
 
 
 def _render_scan_status_banner_once(lang: str) -> None:
-    """Single Source of Truth for scan status banners — at most one box per run.
+    """Single Source of Truth — at most ONE status box per script run.
 
-    Shows ``scan_partial_note`` only after a real photo/analyse attempt that was
-    incomplete. Demo / search never use that copy. Empty first-entry state shows nothing.
+    ``scan_partial_note`` ("Built from what we could read…") renders only when:
+    - a real photo/analyse attempt ran this session (``_scan_attempted``), and
+    - status kind is a soft OCR/match miss.
+    Empty entry, demo, and search never show that copy.
     """
     if st.session_state.get("_scan_status_banner_drawn"):
         return
     kind = str(st.session_state.get("scan_status_kind") or "").strip()
     note = str(st.session_state.get("scan_status_note") or "").strip()
-    if not kind and not note:
+    attempted = bool(st.session_state.get("_scan_attempted"))
+    if not attempted:
+        # First paint / empty capture — never show a leftover partial box.
         return
-    # Demo / successful search — friendly note only (never the OCR partial copy).
     if kind in {"demo", "vision", "cache", "search"}:
-        if note:
+        if note and note != t("scan_partial_note", lang):
             (st.success if kind in {"vision", "cache", "search"} else st.info)(note)
         st.session_state["_scan_status_banner_drawn"] = True
         return
@@ -10083,7 +10093,6 @@ def _render_scan_status_banner_once(lang: str) -> None:
         st.session_state["_scan_status_banner_drawn"] = True
         return
     if kind in _scan_soft_miss_kinds():
-        # One partial banner only — never also emit scan_demo_reason / duplicate info.
         st.info(t("scan_partial_note", lang))
         st.session_state["_scan_status_banner_drawn"] = True
         return
@@ -10413,6 +10422,7 @@ def render_scan_mode() -> None:
             st.session_state.scan_demo_reason = ""
         st.session_state.scan_inline_result = True
         st.session_state["_scan_analyzed_fp"] = f"search:{q or 'popular'}"
+        st.session_state["_scan_attempted"] = True
         st.session_state.pop("scan_photo_fresh", None)
         st.session_state.pop("_scan_status_banner_drawn", None)
         _persist_scan(found)
@@ -10444,6 +10454,7 @@ def render_scan_mode() -> None:
                         st.session_state.scan_status_note = t("demo_manual_pick", lang)
                         st.session_state.scan_demo_reason = ""
                         st.session_state["_scan_analyzed_fp"] = f"demo:{sample['id']}"
+                        st.session_state["_scan_attempted"] = True
                         st.session_state.pop("scan_photo_fresh", None)
                         st.session_state.pop("_scan_status_banner_drawn", None)
                         _persist_scan(demo)
@@ -10509,8 +10520,7 @@ def render_scan_mode() -> None:
             import logging
 
             logging.getLogger("scan_ui").exception("render_scan_result failed: %s", exc)
-            st.warning(t("scan_partial_note", lang))
-            # Last-resort: still show emerald summary so the page is never empty.
+            # Do NOT re-emit scan_partial_note here — banner SSOT already handled it.
             st.markdown(
                 emerald_summary_header_html(
                     brand=getattr(scan, "brand", None) or "VitaMatch",

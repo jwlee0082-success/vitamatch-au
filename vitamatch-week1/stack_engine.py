@@ -242,16 +242,152 @@ def normalize_nutrient_labels(labels: Sequence[str] | None) -> list[str]:
     return out
 
 
+_JUNK_SKU = re.compile(
+    r"\b(bites?|gummies?|gummy|serum|cream|lotion|shampoo|toothpaste|"
+    r"ashwagandha|barrier|milky|candy|chocolate|soft\s*gel\s*bites)\b",
+    re.I,
+)
+
+# Prefer pharmacy-style oral supplements when expanding stack queries.
+_STACK_QUERY_EXPAND: dict[str, tuple[str, ...]] = {
+    "omega-3": ("Fish Oil", "Omega-3", "Krill Oil", "Odourless Fish Oil"),
+    "omega3": ("Fish Oil", "Omega-3", "Krill Oil"),
+    "omega": ("Fish Oil", "Omega-3", "Krill Oil"),
+    "niacin": ("Vitamin B3", "Niacin", "Vitamin B Complex"),
+    "vitamin b3": ("Vitamin B3", "Niacin"),
+    "b3": ("Vitamin B3", "Niacin"),
+    "chromium": ("Chromium", "Chromium Picolinate"),
+    "vitamin d": ("Vitamin D", "Vitamin D3"),
+    "magnesium": ("Magnesium",),
+    "iron": ("Iron",),
+    "vitamin b12": ("Vitamin B12", "B12"),
+    "b12": ("Vitamin B12", "B12"),
+}
+
+_CURATED_AU_PICKS: dict[str, dict[str, str]] = {
+    "omega-3": {
+        "brand": "Blackmores",
+        "product_name": "Odourless Fish Oil",
+        "ingredient": "Omega-3",
+        "strength": "1000 mg",
+        "search": "Blackmores Odourless Fish Oil",
+    },
+    "chromium": {
+        "brand": "Nature's Own",
+        "product_name": "Chromium 400µg",
+        "ingredient": "Chromium",
+        "strength": "400 µg",
+        "search": "Chromium picolinate",
+    },
+    "niacin": {
+        "brand": "Nature's Own",
+        "product_name": "Vitamin B3",
+        "ingredient": "Niacin",
+        "strength": "Vitamin B3",
+        "search": "Nature's Own Vitamin B3",
+    },
+    "vitamin d": {
+        "brand": "Blackmores",
+        "product_name": "Vitamin D3",
+        "ingredient": "Vitamin D",
+        "strength": "1000 IU",
+        "search": "Blackmores Vitamin D3",
+    },
+    "magnesium": {
+        "brand": "Swisse",
+        "product_name": "Ultiboost Magnesium",
+        "ingredient": "Magnesium",
+        "strength": "Magnesium",
+        "search": "Swisse Ultiboost Magnesium",
+    },
+    "vitamin b12": {
+        "brand": "Nature's Own",
+        "product_name": "Vitamin B12",
+        "ingredient": "Vitamin B12",
+        "strength": "B12",
+        "search": "Nature's Own Vitamin B12",
+    },
+}
+
+
+def _stack_family_key(label: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", (label or "").casefold())
+
+
+def _queries_for_stack_label(label: str) -> list[str]:
+    key = _stack_family_key(label)
+    # Normalize common keys.
+    if "omega" in key:
+        key = "omega-3"
+    elif key in {"b3", "vitaminb3", "niacin"}:
+        key = "niacin"
+    elif "chromium" in key:
+        key = "chromium"
+    elif "vitamind" in key or key in {"d3", "vitd"}:
+        key = "vitamin d"
+    elif "b12" in key or "cobalamin" in key:
+        key = "vitamin b12"
+    expanded = _STACK_QUERY_EXPAND.get(key) or _STACK_QUERY_EXPAND.get(label.casefold())
+    out = list(expanded) if expanded else []
+    if label and label not in out:
+        out.insert(0, label)
+    return out or [label or "Vitamin D"]
+
+
+def _is_credible_stack_sku(rec: Recommendation, nutrient_label: str) -> bool:
+    """Reject snacks/topicals and weak DHA-candy matches for oral stacks."""
+    blob = f"{rec.brand or ''} {rec.product_name or ''} {rec.main_ingredient or ''}"
+    if _JUNK_SKU.search(blob):
+        return False
+    # Avoid tiny novelty prices that are almost never real AU bottles.
+    try:
+        price = float(rec.sale_price or 0)
+    except (TypeError, ValueError):
+        price = 0.0
+    if 0 < price < 8:
+        # Allow only when name clearly matches a known supplement form.
+        if not re.search(r"\b(oil|capsule|tablet|softgel|magnesium|iron|vitamin)\b", blob, re.I):
+            return False
+    fam = nutrient_family(nutrient_label)
+    ing = (rec.main_ingredient or "").casefold()
+    name = (rec.product_name or "").casefold()
+    if fam == "omega":
+        if not any(k in f"{ing} {name}" for k in ("omega", "fish oil", "krill", "epa")):
+            # Lone "dha" candy hits are not credible Omega-3 bottles.
+            if "dha" in f"{ing} {name}" and "fish" not in f"{ing} {name}":
+                return False
+    return True
+
+
 def _live_search_recommendation(label: str) -> Recommendation:
-    """Always-visible compare card when catalog has no SKU for this nutrient."""
-    q = quote_plus(label or "vitamin")
+    """Curated AU compare card when catalog has no credible SKU for this nutrient."""
+    key = _stack_family_key(label)
+    if "omega" in key:
+        key = "omega-3"
+    elif key in {"b3", "vitaminb3", "niacin"}:
+        key = "niacin"
+    elif "chromium" in key:
+        key = "chromium"
+    elif "vitamind" in key or key in {"d3", "vitd"}:
+        key = "vitamin d"
+    elif "magnesium" in key:
+        key = "magnesium"
+    elif "b12" in key:
+        key = "vitamin b12"
+    curated = _CURATED_AU_PICKS.get(key)
+    brand = (curated or {}).get("brand") or "Chemist Warehouse"
+    product = (curated or {}).get("product_name") or f"{label} support"
+    ingredient = (curated or {}).get("ingredient") or label
+    strength = (curated or {}).get("strength") or ""
+    search = (curated or {}).get("search") or label or "vitamin"
+    q = quote_plus(search)
     slug = re.sub(r"[^a-z0-9]+", "-", (label or "nutrient").casefold()).strip("-") or "nutrient"
     return Recommendation(
-        product_id=f"live-search:{slug}",
-        brand="AU catalog",
-        product_name=f"{label} — compare live deals",
-        main_ingredient=label,
-        health_tags=label,
+        product_id=f"au-pick:{slug}",
+        brand=brand,
+        product_name=product,
+        main_ingredient=ingredient,
+        health_tags=ingredient,
         best_retailer="Chemist Warehouse",
         sale_price=0.0,
         regular_price=None,
@@ -259,9 +395,10 @@ def _live_search_recommendation(label: str) -> Recommendation:
         unit_price=None,
         product_url=f"https://www.chemistwarehouse.com.au/search?searchtext={q}",
         image_url=None,
-        score=15.0,
-        reason="No locked SKU — open live search to confirm current price",
+        score=40.0,
+        reason=f"Recommended AU pick for {ingredient} — confirm live price",
         price_verified=False,
+        strength=strength or None,
         offline_retailer="Chemist Warehouse",
         offline_product_url=f"https://www.chemistwarehouse.com.au/search?searchtext={q}",
     )
@@ -279,9 +416,64 @@ def build_stack_plan(
     labels = normalize_nutrient_labels(nutrient_labels)
     used_fallback = False
 
+    def _best_for_label(label: str) -> Recommendation | None:
+        """Pick a credible AU bottle for one nutrient (expanded queries + junk filter)."""
+        ranked: list[Recommendation] = []
+        for q in _queries_for_stack_label(label):
+            try:
+                hit = best_deal_for_nutrient(
+                    q, max_price=max_price, catalog=products
+                )
+            except Exception:  # noqa: BLE001
+                hit = None
+            if hit is None:
+                continue
+            if not _is_credible_stack_sku(hit, label):
+                continue
+            ranked.append(hit)
+        if not ranked:
+            return None
+
+        def _rank(rec: Recommendation) -> tuple:
+            blob = f"{rec.brand} {rec.product_name}".casefold()
+            brand_bonus = 0 if any(
+                b in blob
+                for b in (
+                    "blackmores",
+                    "swisse",
+                    "nature's own",
+                    "natures own",
+                    "healthy care",
+                    "cenovis",
+                    "bioglan",
+                )
+            ) else 1
+            try:
+                price = float(rec.sale_price or 999)
+            except (TypeError, ValueError):
+                price = 999.0
+            return (brand_bonus, price)
+
+        ranked.sort(key=_rank)
+        return ranked[0]
+
     def _resolve(cands: list[str]) -> list[tuple[str, Recommendation]]:
         if not cands:
             return []
+        items: list[tuple[str, Recommendation]] = []
+        seen: set[str] = set()
+        # Prefer per-nutrient credible picks (avoids junk “DHA bites” cheapest hits).
+        for label in cands:
+            best = _best_for_label(label)
+            if best is None or best.product_id in seen:
+                continue
+            seen.add(best.product_id)
+            items.append((label, best))
+            if len(items) >= max_items:
+                break
+        if items:
+            return items
+        # Legacy multi-nutrient recommender as secondary path.
         try:
             per, _rows = recommend_for_selected_nutrients(
                 cands,
@@ -293,33 +485,15 @@ def build_stack_plan(
             )
         except Exception:  # noqa: BLE001
             per = []
-        items: list[tuple[str, Recommendation]] = []
-        seen: set[str] = set()
         for label, rec in per:
             if rec.product_id in seen:
+                continue
+            if not _is_credible_stack_sku(rec, label):
                 continue
             seen.add(rec.product_id)
             items.append((label, rec))
             if len(items) >= max_items:
                 break
-        # Per-nutrient miss → try best_deal individually.
-        if len(items) < min(max_items, len(cands)):
-            have = {lab.casefold() for lab, _ in items}
-            for label in cands:
-                if label.casefold() in have:
-                    continue
-                try:
-                    best = best_deal_for_nutrient(
-                        label, max_price=max_price, catalog=products
-                    )
-                except Exception:  # noqa: BLE001
-                    best = None
-                if best is None or best.product_id in seen:
-                    continue
-                seen.add(best.product_id)
-                items.append((label, best))
-                if len(items) >= max_items:
-                    break
         return items
 
     primary = labels[:max_items] if labels else list(CORE_FALLBACK_NUTRIENTS)[:max_items]
@@ -365,53 +539,39 @@ def build_action_guide(
     *,
     lang: str = LANG_EN,
 ) -> list[ActionGuideBlock]:
-    """Concrete timing / absorption / GP blocks from the chosen SKUs."""
+    """Timing / overlap / GP tips from selected nutrients — never raw SKU names."""
+    nutrient_labels = list(stack.nutrients) or [lab for lab, _ in stack.items]
+    if not nutrient_labels:
+        nutrient_labels = list(CORE_FALLBACK_NUTRIENTS)[:3]
     families = [
-        nutrient_family(lab or rec.main_ingredient)
-        for lab, rec in stack.items
+        nutrient_family(lab) for lab in nutrient_labels
     ] or ["default"]
-    # Prefer first product's family for primary timing; merge unique absorb notes.
-    primary = families[0]
-    product_bits: list[str] = []
-    for lab, rec in stack.items[:3]:
-        pack = ""
-        count = getattr(rec, "unit_count", None) or getattr(rec, "total_count", None)
-        if count:
-            pack = f" · {int(count)} ct" if lang == LANG_EN else f" · {int(count)}"
-        product_bits.append(f"{rec.brand} {rec.product_name}{pack}".strip())
+    # Unique families keep tips short and relevant.
+    family_order = list(dict.fromkeys(families))
 
     lk = _lang_key(lang)
     if lk == "zh":
         titles = ("服用时间与进餐", "重复与注意", "医生/药师确认")
-        timing_lead = "根据你的组合："
-        absorb_lead = "重点避免："
-        empty_products = "核心推荐（B12 / 维生素 D / 镁）"
+        nutrient_lead = "针对 " + "、".join(nutrient_labels[:3]) + "："
     elif lk == "ko":
         titles = ("복용 시간대·식사", "중복·주의 포인트", "GP / 약사 체크")
-        timing_lead = "추천 조합 기준: "
-        absorb_lead = "핵심 주의: "
-        empty_products = "핵심 추천 (B12 / 비타민 D / 마그네슘)"
+        nutrient_lead = ", ".join(nutrient_labels[:3]) + " 기준: "
     else:
         titles = (
             "Timing & meals",
             "Overlap & watch-outs",
             "GP / pharmacist check",
         )
-        timing_lead = "For your stack: "
-        absorb_lead = "Watch: "
-        empty_products = "Core picks (B12 / Vitamin D / Magnesium)"
+        nutrient_lead = "For " + ", ".join(nutrient_labels[:3]) + ": "
 
-    names = ", ".join(product_bits) if product_bits else empty_products
-    timing_lines = [_pick(_TIMING, fam, lang) for fam in dict.fromkeys(families)]
-    absorb_lines = [_pick(_ABSORB, fam, lang) for fam in dict.fromkeys(families)]
-    gp_lines = [_pick(_GP, fam, lang) for fam in dict.fromkeys(families)][:2]
+    timing_lines = [_pick(_TIMING, fam, lang) for fam in family_order]
+    absorb_lines = [_pick(_ABSORB, fam, lang) for fam in family_order]
+    gp_lines = [_pick(_GP, fam, lang) for fam in family_order][:2]
 
-    timing_body = f"{timing_lead}{names}. " + " ".join(timing_lines[:2])
-    absorb_body = absorb_lead + " ".join(absorb_lines[:2])
+    # Nutrient tips only — never inject brand/SKU strings like “Ozi Choice … 30 ct”.
+    timing_body = nutrient_lead + " ".join(timing_lines[:3])
+    absorb_body = " ".join(absorb_lines[:3])
     gp_body = " ".join(gp_lines)
-
-    # Touch primary so unused-var lints stay quiet in some checkers.
-    _ = primary
 
     return [
         ActionGuideBlock(titles[0], timing_body),
