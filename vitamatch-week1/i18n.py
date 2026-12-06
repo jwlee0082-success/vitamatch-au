@@ -601,6 +601,86 @@ UI: dict[str, dict[str, str]] = {
  'no_match_product': {'zh': '未找到匹配产品',
                       'en': 'No matching product found',
                       'ko': '일치하는 제품을 찾지 못했습니다'},
+ 'scan_free_text_note': {
+     'zh': '目录中无完全匹配 SKU — 已根据你输入的品牌/成分/含量生成分析。',
+     'en': 'No exact catalog SKU — built this analysis from the brand, ingredient and strength you entered.',
+     'ko': '카탈로그에 완전 일치 SKU가 없어 입력한 브랜드·성분·함량으로 분석을 구성했습니다.',
+ },
+ 'scan_partial_note': {
+     'zh': '已根据可读信息生成分析。可用更清晰照片重拍，或直接选择产品/成分。',
+     'en': 'Built from what we could read. Retake with a clearer photo, or pick a product/ingredient yourself.',
+     'ko': '읽힌 범위로 분석을 구성했습니다. 더 선명한 사진으로 다시 찍거나 제품/성분을 직접 선택하세요.',
+ },
+ 'scan_retake_btn': {
+     'zh': '换一张照片重拍',
+     'en': 'Retake with another photo',
+     'ko': '다른 사진으로 다시 찍기',
+ },
+ 'scan_manual_pick_btn': {
+     'zh': '直接选择产品/成分',
+     'en': 'Pick product / ingredient',
+     'ko': '직접 제품/성분 선택',
+ },
+ 'scan_block_summary': {
+     'zh': '① 核心摘要',
+     'en': '① Key summary',
+     'ko': '① 핵심 요약',
+ },
+ 'scan_block_ingredients': {
+     'zh': '② 成分与注意',
+     'en': '② Ingredients & cautions',
+     'ko': '② 성분 & 주의 포인트',
+ },
+ 'scan_block_routine': {
+     'zh': '③ 服用节奏',
+     'en': '③ Intake routine',
+     'ko': '③ 복용 루틴 가이드',
+ },
+ 'scan_block_buy': {
+     'zh': '④ 购买比较与组合',
+     'en': '④ Buy compare & stack',
+     'ko': '④ 구매 비교 & 스택 액션',
+ },
+ 'scan_verdict_fair': {
+     'zh': '标签信息可读 — 按成分核对剂量与重复补充。',
+     'en': 'Label readable — check dose vs any stacked bottles.',
+     'ko': '라벨 판독 가능 — 함량·중복 보충을 확인하세요.',
+ },
+ 'scan_verdict_partial': {
+     'zh': '部分可读 — 以下为可读范围内的实用分析。',
+     'en': 'Partial read — practical analysis from what was visible.',
+     'ko': '부분 판독 — 보이는 범위의 실용 분석입니다.',
+ },
+ 'scan_price_summary_live': {
+     'zh': '下方为目录对比价；点 Check live price 看实时库存。',
+     'en': 'Catalog compare below — tap Check live price for live stock.',
+     'ko': '아래는 카탈로그 비교가 — Check live price로 실시간 재고 확인.',
+ },
+ 'scan_price_summary_none': {
+     'zh': '暂无同款目录价 — 可按成分比较相近优惠，或改选产品。',
+     'en': 'No exact catalog price yet — compare nearby nutrient deals or pick another product.',
+     'ko': '동일 SKU 카탈로그가가 없습니다 — 유사 성분 딜을 비교하거나 제품을 다시 고르세요.',
+ },
+ 'scan_absorb_title': {
+     'zh': '重复 / 吸收注意',
+     'en': 'Overlap / absorption',
+     'ko': '중복·흡수 주의',
+ },
+ 'scan_timing_title': {
+     'zh': '服用时间与进餐',
+     'en': 'Timing & meals',
+     'ko': '복용 시간대·식사',
+ },
+ 'scan_gp_title': {
+     'zh': '药师 / GP 核对',
+     'en': 'Pharmacist / GP check',
+     'ko': '약사·GP 체크',
+ },
+ 'scan_strength_pill': {
+     'zh': '含量 {strength}',
+     'en': '{strength}',
+     'ko': '{strength}',
+ },
  'demo_manual_pick': {'zh': '你手动选择了演示样例',
                       'en': 'You manually selected a demo sample',
                       'ko': '직접 데모 샘플을 선택했습니다'},
@@ -1009,9 +1089,34 @@ UI: dict[str, dict[str, str]] = {
      'ko': '검진 결과지 스캔',
  },
  'checkup_compress_hint': {
-     'zh': '上传已打码体检单：自动压缩（最长边 1400–1600px · JPEG 0.82）后分析，Zero-Retention 不保存原图。',
-     'en': 'Upload a redacted check-up report — we compress (long edge 1400–1600px · JPEG 0.82), analyse, then Zero-Retention discard (never kept).',
-     'ko': '가린 검진 결과지를 업로드하세요. 최장변 1400–1600px · JPEG 0.82로 압축·분석 후 Zero-Retention으로 원본을 저장하지 않습니다.',
+     'zh': '上传已打码体检单：自动压缩（最长边 ≤1280px · JPEG 0.82）后分析，Zero-Retention 不保存原图。',
+     'en': 'Upload a redacted check-up report — we compress (long edge ≤1280px · JPEG 0.82), analyse, then Zero-Retention discard (never kept).',
+     'ko': '가린 검진 결과지를 업로드하세요. 최장변 ≤1280px · JPEG 0.82로 압축·분석 후 Zero-Retention으로 원본을 저장하지 않습니다.',
+ },
+ 'checkup_partial_note': {
+     'zh': '报告读取不完整 — 已给出可读范围内的参考分析。可换清晰照片重拍，或直接勾选营养成分。',
+     'en': 'Report read was partial — here is a reference from what we could use. Retake a clearer photo, or pick nutrients yourself.',
+     'ko': '결과지 판독이 불완전합니다 — 읽힌 범위의 참고 분석입니다. 선명한 사진으로 다시 찍거나 성분을 직접 선택하세요.',
+ },
+ 'checkup_block_summary': {
+     'zh': '① 核心摘要',
+     'en': '① Key summary',
+     'ko': '① 핵심 요약',
+ },
+ 'checkup_block_markers': {
+     'zh': '② 指标与注意',
+     'en': '② Markers & cautions',
+     'ko': '② 지표 & 주의 포인트',
+ },
+ 'checkup_block_routine': {
+     'zh': '③ 服用节奏',
+     'en': '③ Intake routine',
+     'ko': '③ 복용 루틴 가이드',
+ },
+ 'checkup_block_buy': {
+     'zh': '④ 购买比较与组合',
+     'en': '④ Buy compare & stack',
+     'ko': '④ 구매 비교 & 스택 액션',
  },
  'checkup_pdf_optional': {
      'zh': '可选：上传已打码 PDF（图片请用上方拍照/相册）。',

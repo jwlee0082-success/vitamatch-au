@@ -144,6 +144,17 @@ def _lang_key(lang: str) -> str:
     return "en"
 
 
+def routine_lines_for(ingredient: str | None, lang: str = LANG_EN) -> dict[str, str]:
+    """Timing / absorption / GP one-liners for a single nutrient label."""
+    family = nutrient_family(ingredient)
+    return {
+        "timing": _pick(_TIMING, family, lang),
+        "absorb": _pick(_ABSORB, family, lang),
+        "gp": _pick(_GP, family, lang),
+        "family": family,
+    }
+
+
 def nutrient_family(label: str | None) -> str:
     key = "".join(ch for ch in (label or "").lower() if ch.isalnum())
     if any(k in key for k in ("iron", "ferritin", "ferrous")):

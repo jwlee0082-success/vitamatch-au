@@ -167,9 +167,9 @@
       };
 
       // Defaults — overridable via Streamlit args.
-      // Bottle ≤1024 for fast mobile upload; checkup ≤1400 for readable numbers.
-      let MAX_EDGE = 1024;
-      let JPEG_Q = 0.78;
+      // Long edge ≤1280 + q≈0.82 keeps ingredient/panel text readable on mobile.
+      let MAX_EDGE = 1280;
+      let JPEG_Q = 0.82;
       let MODE = "bottle"; // bottle | checkup
 
       const camBtn = document.getElementById("camBtn");
@@ -312,12 +312,12 @@
           }
         }
 
-        // Prefer ≥1400 long edge for checkup readability when source allows.
-        const minEdge = MODE === "checkup" ? Math.min(1400, MAX_EDGE) : 1;
+        // Prefer a readable long edge (≥1100) when the source photo allows it.
+        const minEdge = Math.min(1100, MAX_EDGE);
         let scale = Math.min(1, MAX_EDGE / Math.max(sw, sh, 1));
-        if (MODE === "checkup" && Math.max(sw, sh) * scale < minEdge && Math.max(sw, sh) >= minEdge * 0.6) {
+        if (Math.max(sw, sh) * scale < minEdge && Math.max(sw, sh) >= minEdge * 0.6) {
           scale = Math.min(MAX_EDGE / Math.max(sw, sh, 1), minEdge / Math.max(sw, sh, 1));
-          if (scale > 1) scale = Math.min(scale, 1.15); // gentle upscale only
+          if (scale > 1) scale = Math.min(scale, 1.12); // gentle upscale only
         }
         const w = Math.max(1, Math.round(sw * scale));
         const h = Math.max(1, Math.round(sh * scale));
@@ -339,12 +339,12 @@
         const canvas = drawCompressed(img);
         setProgress(72, labels.compressing, "");
         let blob = await canvasToBlob(canvas, JPEG_Q);
-        // Soft second pass for bulky dumps — checkup keeps ≥1400 edge & q≥0.78.
-        const bulkyLimit = MODE === "checkup" ? 1600 * 1024 : 850 * 1024;
+        // Soft second pass for bulky dumps — keep ≥1100 edge & q≥0.78 for OCR.
+        const bulkyLimit = MODE === "checkup" ? 1400 * 1024 : 1100 * 1024;
         if (blob && blob.size > bulkyLimit) {
-          const floor = MODE === "checkup" ? 1400 : 1200;
+          const floor = 1100;
           const scale2 = Math.min(1, floor / Math.max(canvas.width, canvas.height, 1));
-          const q2 = MODE === "checkup" ? Math.max(0.78, Math.min(JPEG_Q, 0.8)) : Math.min(JPEG_Q, 0.7);
+          const q2 = Math.max(0.78, Math.min(JPEG_Q, 0.8));
           if (scale2 < 1) {
             const c2 = document.createElement("canvas");
             c2.width = Math.max(1, Math.round(canvas.width * scale2));
@@ -427,14 +427,14 @@
         guideHint.textContent = labels.guide;
         MODE = (args.mode === "checkup") ? "checkup" : "bottle";
         if (typeof args.max_edge === "number" && args.max_edge >= 640) {
-          MAX_EDGE = Math.min(1600, Math.round(args.max_edge));
+          MAX_EDGE = Math.min(1280, Math.round(args.max_edge));
         } else {
-          MAX_EDGE = MODE === "checkup" ? 1600 : 1400;
+          MAX_EDGE = 1280;
         }
         if (typeof args.jpeg_quality === "number" && args.jpeg_quality > 0.4 && args.jpeg_quality <= 0.95) {
           JPEG_Q = args.jpeg_quality;
         } else {
-          JPEG_Q = MODE === "checkup" ? 0.82 : 0.78;
+          JPEG_Q = 0.82;
         }
         guide.classList.toggle("checkup", MODE === "checkup");
         resize();

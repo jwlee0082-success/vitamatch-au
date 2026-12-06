@@ -36,11 +36,11 @@ from scan_bottle import (
 )
 
 # Cost / latency controls for real uploads (samples never hit Vision).
-# Readable panel scan: long edge 1400–1600px, JPEG q≈0.82 (keep numbers sharp).
-CHECKUP_MAX_EDGE_PX = 1600
-CHECKUP_MIN_EDGE_PX = 1400
+# Cap long edge at 1280px with q≈0.82 — keeps panel numbers sharp without crushing type.
+CHECKUP_MAX_EDGE_PX = 1280
+CHECKUP_MIN_EDGE_PX = 1100
 CHECKUP_JPEG_QUALITY = 82
-CHECKUP_TARGET_BYTES = 1600 * 1024
+CHECKUP_TARGET_BYTES = 1400 * 1024
 # Vision transport — keep below Railway/proxy idle limits; allow env override.
 CHECKUP_VISION_TIMEOUT_SEC = int(
     os.getenv("CHECKUP_VISION_TIMEOUT_SEC") or VISION_HTTP_TIMEOUT_SEC or 20
@@ -1575,36 +1575,40 @@ def analyze_checkup_upload(
     raw_for_retry = None  # type: ignore[assignment]
 
     if result is None:
-        # Soft filename heuristic only — never invent a clinical reading.
+        # Soft filename heuristic → always a partial analysis (never a hard dead-end).
         low = (filename or "").lower()
         if any(k in low for k in ("iron", "ferritin", "vitamin d", "fatigue", "피로", "铁", "维生素d")):
             result = sample_by_id("sample_fatigue_d_iron")
             if result:
                 result.source = "heuristic"
                 result.discarded_upload = True
-                return result, "heuristic_sample", cache
+                return result, "partial", cache
         if any(k in low for k in ("liver", "lipid", "alt", "omega", "간", "지질", "肝", "血脂")):
             result = sample_by_id("sample_lipid_liver")
             if result:
                 result.source = "heuristic"
                 result.discarded_upload = True
-                return result, "heuristic_sample", cache
-        if status == "no_vision_key" or not vision_keys_present():
-            logger.error("checkup_vision final status=no_vision_key (upload not saved)")
-            return None, "no_vision_key", cache
-        if status in {
-            "vision_parse_error",
-            "vision_http_error",
-            "timeout",
-            "vision_error",
-            "compress_fail",
-        }:
-            logger.error(
-                "checkup_vision final status=%s (upload not saved; safe to retry)",
-                status,
+                return result, "partial", cache
+        # Unreadable / Vision busy / no key — still surface a core-nutrient reference
+        # so the UI can show retake + manual pick alongside a usable stack.
+        soft = sample_by_id("sample_fatigue_d_iron")
+        if soft is not None:
+            soft.source = "partial"
+            soft.title_en = (
+                "Partial check-up read — core nutrient reference (retake for a sharper panel)"
             )
-            return None, status, cache
-        return None, "unreadable", cache
+            soft.title_zh = "体检信息读取不完整 — 已生成核心营养参考（可换清晰照片重拍）"
+            soft.title_ko = (
+                "검진지 판독이 불완전합니다 — 핵심 영양 참고를 구성했습니다 "
+                "(선명한 사진으로 다시 촬영 가능)"
+            )
+            soft.discarded_upload = True
+            logger.warning(
+                "checkup_vision soft partial status=%s (upload not saved)",
+                status or "unreadable",
+            )
+            return soft, "partial", cache
+        return None, status or "unreadable", cache
 
     result.discarded_upload = True
     cache = cache_put_result(cache, cache_key, result)

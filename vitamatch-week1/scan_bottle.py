@@ -26,8 +26,9 @@ from recommend import Recommendation, load_catalog, recommend_supplements
 # Raw phone photos can be ~5–12MB; compress first, then enforce prepared size.
 MAX_RAW_UPLOAD_BYTES = 20 * 1024 * 1024
 MAX_UPLOAD_BYTES = 4 * 1024 * 1024  # post-compress safety ceiling
-VISION_MAX_EDGE = 1024
-VISION_JPEG_QUALITY = 78
+# Keep ingredient-panel text readable — 1280 long edge + q≈82 beats 1024 crush.
+VISION_MAX_EDGE = 1280
+VISION_JPEG_QUALITY = 82
 # Keep Vision under ~15s so mobile users fall back to search/sample instead of hanging.
 VISION_HTTP_TIMEOUT_SEC = 15
 DEFAULT_SESSION_SCAN_LIMIT = 5
@@ -69,9 +70,10 @@ class BottleScan:
     dose_note_en: str
     who_zh: str
     who_en: str
-    source: str  # vision_gemini | vision_openai | demo | search
+    source: str  # vision_gemini | vision_openai | demo | search | free_text | partial
     who_ko: str = ""
     dose_note_ko: str = ""
+    strength: str = ""  # e.g. "500mg" / "1000IU" when read from label or query
 
 
 SAMPLE_BOTTLES: list[dict[str, Any]] = [
@@ -306,6 +308,170 @@ def _guide_for(ingredient: str) -> dict[str, str]:
     return INGREDIENT_GUIDES["default"]
 
 
+# AU shelf brands — used to seed free-text / OCR fallbacks without a catalog hit.
+_KNOWN_BRANDS: tuple[str, ...] = (
+    "cenovis",
+    "swisse",
+    "blackmores",
+    "nature's own",
+    "natures own",
+    "nature own",
+    "ostelin",
+    "bioglan",
+    "ethical nutrients",
+    "inner health",
+    "thompson's",
+    "thompsons",
+    "healthy care",
+    "musashi",
+    "caruso's",
+    "carusos",
+    "herbs of gold",
+    "brauer",
+    "elevit",
+    "ferrograd",
+    "centrum",
+    "now foods",
+    "life space",
+    "always vitamin",
+)
+
+_STRENGTH_RE = re.compile(
+    r"(\d+(?:[.,]\d+)?)\s*(mg|mcg|µg|ug|iu|g)\b",
+    re.I,
+)
+
+_INGREDIENT_HINTS: tuple[tuple[str, str], ...] = (
+    (r"vitamin\s*c|ascorbic|sugarless\s*c\b|\bc\s*\d", "Vitamin C"),
+    (r"vitamin\s*d|vit\s*d|\bd3\b", "Vitamin D"),
+    (r"vitamin\s*b12|b[\s\-]?12|cobalamin|methylcobalamin", "Vitamin B12"),
+    (r"magnesium|mag\b", "Magnesium"),
+    (r"omega|fish\s*oil|krill", "Omega-3"),
+    (r"\biron\b|ferrous|ferrograd|ferritin", "Iron"),
+    (r"zinc", "Zinc"),
+    (r"coq10|co[\s\-]?q[\s\-]?10|ubiquinol", "CoQ10"),
+    (r"probiotic|lactobacillus|bifido", "Probiotic"),
+    (r"calcium", "Calcium"),
+    (r"glucosamine", "Glucosamine"),
+    (r"multivitamin|multi[\s\-]?vit", "Multivitamin"),
+)
+
+
+def _title_case_product(text: str) -> str:
+    cleaned = re.sub(r"\s+", " ", (text or "").strip(" -–—_|."))
+    if not cleaned:
+        return "Supplement"
+    # Keep common dosage tokens uppercase.
+    parts: list[str] = []
+    for tok in cleaned.split(" "):
+        if _STRENGTH_RE.fullmatch(tok):
+            parts.append(tok.upper().replace("MCG", "mcg").replace("MG", "mg"))
+        elif tok.lower() in {"c", "d", "d3", "b12", "coq10"}:
+            parts.append(tok.upper())
+        else:
+            parts.append(tok[:1].upper() + tok[1:] if tok else tok)
+    return " ".join(parts)
+
+
+def detect_ingredient_label(text: str) -> str:
+    blob = (text or "").lower()
+    for pattern, label in _INGREDIENT_HINTS:
+        if re.search(pattern, blob, re.I):
+            return label
+    return "Supplement"
+
+
+def extract_strength_label(text: str) -> str:
+    match = _STRENGTH_RE.search(text or "")
+    if not match:
+        return ""
+    num = match.group(1).replace(",", ".")
+    unit = match.group(2).lower().replace("µg", "mcg").replace("ug", "mcg")
+    if unit == "iu":
+        unit = "IU"
+    return f"{num}{unit}"
+
+
+def scan_from_free_text(
+    query: str,
+    *,
+    source: str = "free_text",
+) -> BottleScan:
+    """Build an analysis BottleScan from brand/ingredient/dose text (no catalog required).
+
+    Example: \"Cenovis Sugarless C 500mg\" → brand Cenovis, Vitamin C, 500mg.
+    """
+    raw = re.sub(r"[_\-]+", " ", (query or "").strip())
+    raw = re.sub(r"\s+", " ", raw)
+    if len(raw) < 2:
+        guide = _guide_for("Supplement")
+        return BottleScan(
+            brand="Unknown",
+            product_name="Supplement",
+            main_ingredient="Supplement",
+            daily_dose=1.0,
+            total_count=60,
+            form="tablets",
+            dose_note_zh=guide["dose_zh"],
+            dose_note_en=guide["dose_en"],
+            who_zh=guide["who_zh"],
+            who_en=guide["who_en"],
+            source=source,
+            who_ko=guide.get("who_ko") or "",
+            dose_note_ko=guide.get("dose_ko") or "",
+            strength="",
+        )
+
+    low = raw.lower()
+    brand = "Unknown"
+    rest = raw
+    for known in sorted(_KNOWN_BRANDS, key=len, reverse=True):
+        if low.startswith(known) or f" {known} " in f" {low} ":
+            brand = _title_case_product(known.replace("natures own", "Nature's Own"))
+            # Strip first occurrence of brand tokens from the remainder.
+            pattern = re.compile(re.escape(known), re.I)
+            rest = pattern.sub(" ", raw, count=1).strip()
+            break
+    if brand == "Unknown":
+        tokens = raw.split()
+        if tokens:
+            brand = _title_case_product(tokens[0])
+            rest = " ".join(tokens[1:]).strip() or raw
+
+    strength = extract_strength_label(raw)
+    ingredient = detect_ingredient_label(f"{brand} {rest} {raw}")
+    product_name = _title_case_product(rest) if rest else _title_case_product(raw)
+    if strength and strength.lower() not in product_name.lower():
+        product_name = f"{product_name} {strength}".strip()
+
+    guide = _guide_for(ingredient)
+    # Fold strength into the dose tip when Vision/search did not supply one.
+    dose_en = guide["dose_en"]
+    dose_zh = guide["dose_zh"]
+    dose_ko = guide.get("dose_ko") or ""
+    if strength:
+        dose_en = f"Label strength {strength}. " + dose_en
+        dose_zh = f"标签含量 {strength}。" + dose_zh
+        dose_ko = f"라벨 함량 {strength}. " + dose_ko
+
+    return BottleScan(
+        brand=brand,
+        product_name=product_name,
+        main_ingredient=ingredient,
+        daily_dose=1.0,
+        total_count=60,
+        form="tablets",
+        dose_note_zh=dose_zh,
+        dose_note_en=dose_en,
+        who_zh=guide["who_zh"],
+        who_en=guide["who_en"],
+        source=source,
+        who_ko=guide.get("who_ko") or "",
+        dose_note_ko=dose_ko,
+        strength=strength,
+    )
+
+
 def months_label(days: float, lang: str) -> str:
     months = days / 30.0
     if lang == LANG_ZH:
@@ -493,18 +659,25 @@ def match_sample_from_hint(hint: str | None) -> tuple[BottleScan | None, str | N
 
 
 def fallback_scan_from_hint(hint: str | None = None) -> tuple[BottleScan, str | None]:
-    """Hint-aware demo fallback; catalog search next; last resort is first sample with note."""
+    """Always return an analysable BottleScan — never a hard miss.
+
+    Prefer filename/OCR hint → demo keyword → catalog → free-text parse of the
+    readable brand/ingredient/dose (e.g. Cenovis Sugarless C 500mg).
+    """
     matched, key = match_sample_from_hint(hint)
     if matched is not None:
         return matched, key
-    # Try catalog text search on the raw hint tokens.
     q = re.sub(r"[_\-.]+", " ", hint or "").strip()
     if len(q) >= 3:
-        found = search_catalog_scan(q)
+        found = search_catalog_scan(q, allow_free_text=False)
         if found is not None:
             found.source = "demo"
             return found, q.split()[0]
-    # No keyword — return Magnesium only as a placeholder the user can replace.
+        # No catalog SKU — still build a result from the readable text.
+        free = scan_from_free_text(q, source="partial")
+        token = free.brand if free.brand != "Unknown" else (q.split()[0] if q else None)
+        return free, token
+    # Empty hint — soft demo placeholder the user can retake / re-pick.
     return clone_scan(SAMPLE_BOTTLES[0]["scan"], source="demo"), None
 
 
@@ -529,6 +702,18 @@ def _parse_json_blob(text: str) -> dict[str, Any]:
 
 def _scan_from_dict(data: dict[str, Any], source: str) -> BottleScan:
     ingredient = str(data.get("main_ingredient") or data.get("ingredient") or "Supplement")
+    brand = str(data.get("brand") or "Unknown").strip() or "Unknown"
+    product_name = str(
+        data.get("product_name") or data.get("name") or "Supplement"
+    ).strip() or "Supplement"
+    strength = str(data.get("strength") or "").strip()
+    if not strength:
+        strength = extract_strength_label(f"{product_name} {ingredient}")
+    # If Vision left ingredient vague, infer from product title (e.g. Sugarless C 500mg).
+    if ingredient.strip().lower() in {"", "supplement", "unknown", "n/a"}:
+        inferred = detect_ingredient_label(f"{brand} {product_name}")
+        if inferred != "Supplement":
+            ingredient = inferred
     guide = _guide_for(ingredient)
     daily = data.get("daily_dose") or data.get("servings_per_day") or 1
     try:
@@ -540,9 +725,11 @@ def _scan_from_dict(data: dict[str, Any], source: str) -> BottleScan:
         total_i = int(float(total))
     except (TypeError, ValueError):
         total_i = 60
+    if strength and strength.lower() not in product_name.lower():
+        product_name = f"{product_name} {strength}".strip()
     return BottleScan(
-        brand=str(data.get("brand") or "Unknown").strip() or "Unknown",
-        product_name=str(data.get("product_name") or data.get("name") or "Supplement").strip(),
+        brand=brand,
+        product_name=product_name,
         main_ingredient=ingredient.strip(),
         daily_dose=max(daily_f, 0.5),
         total_count=max(total_i, 1),
@@ -554,6 +741,7 @@ def _scan_from_dict(data: dict[str, Any], source: str) -> BottleScan:
         source=source,
         who_ko=str(data.get("who_ko") or guide.get("who_ko") or ""),
         dose_note_ko=str(data.get("dose_note_ko") or guide.get("dose_ko") or ""),
+        strength=strength,
     )
 
 
@@ -561,7 +749,9 @@ def vision_prompt(lang: str = LANG_EN) -> str:
     """Vision JSON schema; when lang=ko also request Korean who/dose notes."""
     base = (
         "You are reading an Australian supplement bottle label photo. "
+        "Always return a best-effort reading even if the SKU is unfamiliar. "
         "Return ONLY compact JSON with keys: brand, product_name, main_ingredient, "
+        "strength (e.g. 500mg / 1000IU / empty string), "
         "daily_dose (number of tablets/capsules per day), total_count (integer), "
         "form (tablets|capsules|softgels)"
     )
@@ -571,15 +761,19 @@ def vision_prompt(lang: str = LANG_EN) -> str:
             + ", who_ko (1 short Korean sentence: who it suits / benefits), "
             "dose_note_ko (1 short Korean sentence: daily serving tip), "
             "gift_bottles (integer 2 or 3 recommended gift pack size). "
-            "Write who_ko and dose_note_ko in natural Korean. If unsure, make a best estimate."
+            "Write who_ko and dose_note_ko in natural Korean. "
+            "Never refuse — estimate brand/ingredient/strength from readable text."
         )
     if lang == LANG_ZH:
         return (
             base
             + ", who_zh (1 short Chinese sentence), dose_note_zh (1 short Chinese serving tip). "
-            "If unsure, make a best estimate."
+            "Never refuse — estimate brand/ingredient/strength from readable text."
         )
-    return base + ". If unsure, make a best estimate."
+    return (
+        base
+        + ". Never refuse — estimate brand/ingredient/strength from any readable label text."
+    )
 
 
 # Back-compat alias for older call sites.
@@ -650,15 +844,15 @@ def prepare_vision_image(image_bytes: bytes) -> tuple[bytes, str]:
             )
         prepared = _encode(img, VISION_JPEG_QUALITY)
         if len(prepared) > MAX_UPLOAD_BYTES:
-            # Second pass: smaller edge + lower quality for stubborn photos.
+            # Second pass: keep ≥1100 edge so tiny panel type stays readable.
             w2, h2 = img.size
-            scale2 = min(1.0, 1024 / float(max(w2, h2, 1)))
+            scale2 = min(1.0, 1100 / float(max(w2, h2, 1)))
             if scale2 < 1.0:
                 img = img.resize(
                     (max(1, int(w2 * scale2)), max(1, int(h2 * scale2))),
                     Image.Resampling.LANCZOS,
                 )
-            prepared = _encode(img, 70)
+            prepared = _encode(img, 74)
         if len(prepared) > MAX_UPLOAD_BYTES:
             raise VisionLimitError(
                 "file_too_large",
@@ -1118,6 +1312,8 @@ def _ko_status_line(status: str, hint: str | None = None, extra: str = "") -> st
         "error": "스캔 서버가 일시적으로 바쁩니다. 다시 시도하거나 아래 검색/샘플을 이용해 주세요." + hint_bit,
         "cache": "로컬 스캔 캐시에서 불러왔습니다 (Vision 미호출).",
         "vision": "Vision 인식에 성공했습니다.",
+        "partial": "읽힌 브랜드·성분·함량으로 분석을 구성했습니다. 다른 사진으로 다시 찍거나 제품/성분을 직접 선택할 수 있습니다."
+        + hint_bit,
     }
     base = mapping.get(status, "데모 결과를 표시합니다." + hint_bit)
     return f"{extra} {base}".strip() if extra else base
@@ -1191,26 +1387,31 @@ def analyze_upload_or_fallback(
                 brand_l = (scan.brand or "").strip().lower()
                 name_l = (scan.product_name or "").strip().lower()
                 weak = brand_l in {"", "unknown"} and name_l in {"", "unknown", "supplement"}
-                if weak and filename_hint:
-                    fb, hint = fallback_scan_from_hint(filename_hint)
-                    if hint:
-                        return _pack(
-                            fb,
+                if weak:
+                    # Prefer free-text / filename enrichment over a dead-end miss.
+                    fb, hint = fallback_scan_from_hint(
+                        filename_hint
+                        or f"{scan.brand} {scan.product_name} {scan.main_ingredient}"
+                    )
+                    return _pack(
+                        fb,
+                        "partial" if fb.source in {"partial", "free_text"} else "fallback",
+                        detail=(
+                            f"{en} Partial label read — showing best-effort analysis"
+                            + (f" using “{hint}”." if hint else ".")
+                        ),
+                        detail_zh=(
+                            f"{zh} 标签信息不完整，已根据可读内容生成分析"
+                            + (f"（参考 “{hint}”）。" if hint else "。")
+                        ),
+                        detail_ko=_ko_status_line(
                             "fallback",
-                            detail=(
-                                f"{en} Label was unreadable, so demo matched filename hint “{hint}”."
-                            ),
-                            detail_zh=(
-                                f"{zh} 但瓶身无法辨认，已按文件名提示匹配 “{hint}” 的演示结果。"
-                            ),
-                            detail_ko=_ko_status_line(
-                                "fallback",
-                                hint,
-                                extra="Vision은 응답했지만 라벨을 읽지 못했습니다.",
-                            ),
-                            hint=hint,
-                            provider=provider,
-                        )
+                            hint,
+                            extra="라벨이 불완전해 읽힌 범위로 분석을 생성했습니다.",
+                        ),
+                        hint=hint,
+                        provider=provider,
+                    )
                 return _pack(
                     scan,
                     status,
@@ -1325,8 +1526,19 @@ def sample_by_id(sample_id: str) -> BottleScan | None:
     return None
 
 
-def search_catalog_scan(query: str) -> BottleScan | None:
-    q = re.sub(r"\s+", " ", (query or "").strip().lower())
+def search_catalog_scan(
+    query: str,
+    *,
+    allow_free_text: bool = True,
+) -> BottleScan | None:
+    """Resolve a BottleScan from catalog / demo / free-text.
+
+    When ``allow_free_text`` is True (default), a catalog miss still returns a
+    synthetic scan built from the typed brand·ingredient·dose — never None for
+    queries with ≥2 characters.
+    """
+    original = re.sub(r"\s+", " ", (query or "").strip())
+    q = original.lower()
     if len(q) < 2:
         return None
     init_db(DB_PATH)
@@ -1353,11 +1565,21 @@ def search_catalog_scan(query: str) -> BottleScan | None:
             blob = f"{scan.brand} {scan.product_name} {scan.main_ingredient}".lower()
             if all(tok in blob for tok in q.split()[:3]):
                 return scan
+        if allow_free_text:
+            return scan_from_free_text(original, source="free_text")
         return None
     row = rows[0]
     ingredient = row["main_ingredient"] or "Supplement"
     guide = _guide_for(str(ingredient))
     total = int(row["total_count"] or 60)
+    strength = ""
+    dose_amt = row["dose_amount"] if "dose_amount" in row.keys() else None
+    dose_unit = row["dose_unit"] if "dose_unit" in row.keys() else None
+    if dose_amt not in (None, "") and dose_unit:
+        try:
+            strength = f"{float(dose_amt):g}{str(dose_unit).strip()}"
+        except (TypeError, ValueError):
+            strength = f"{dose_amt}{dose_unit}".strip()
     return BottleScan(
         brand=str(row["brand"] or "Unknown"),
         product_name=str(row["product_name"] or row["raw_title"] or "Supplement"),
@@ -1372,6 +1594,7 @@ def search_catalog_scan(query: str) -> BottleScan | None:
         who_ko=guide.get("who_ko") or "",
         dose_note_ko=guide.get("dose_ko") or "",
         source="search",
+        strength=strength,
     )
 
 

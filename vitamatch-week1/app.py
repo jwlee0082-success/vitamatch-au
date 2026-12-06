@@ -1825,12 +1825,87 @@ st.markdown(
     font-weight: 500;
     display: -webkit-box;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
     overflow: hidden;
+  }
+  .scan-result-blocks {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    margin: 0.35rem 0 0.85rem;
+  }
+  .scan-block {
+    background: #ffffff;
+    border: 1px solid #D1FAE5;
+    border-radius: 16px;
+    padding: 0.85rem 0.95rem;
+    box-shadow: 0 1px 0 rgba(15, 118, 110, 0.04);
+  }
+  .scan-block-label {
+    margin: 0 0 0.45rem;
+    font-size: 0.68rem;
+    font-weight: 750;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #0F766E;
+  }
+  .scan-block h3 {
+    margin: 0 0 0.35rem;
+    font-family: var(--font-display) !important;
+    font-size: clamp(1rem, 4.2vw, 1.15rem);
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    color: #0B1220;
+    line-height: 1.3;
+  }
+  .scan-block .scan-verdict {
+    margin: 0.2rem 0 0.35rem;
+    font-size: 0.88rem;
+    font-weight: 650;
+    color: #134E4A;
+    line-height: 1.4;
+  }
+  .scan-block .scan-meta {
+    margin: 0;
+    font-size: 0.8rem;
+    color: #64748B;
+    line-height: 1.4;
+    font-weight: 500;
+  }
+  .scan-block .detail-row {
+    margin: 0 0 0.55rem;
+  }
+  .scan-block .detail-row:last-child { margin-bottom: 0; }
+  .scan-block .detail-row .mk {
+    display: block;
+    margin: 0 0 0.18rem;
+    font-size: 0.72rem;
+    font-weight: 750;
+    color: #0F766E;
+    letter-spacing: 0.03em;
+  }
+  .scan-block .detail-row p {
+    margin: 0;
+    font-size: 0.86rem;
+    line-height: 1.45;
+    color: #334155;
+    font-weight: 500;
+  }
+  .scan-soft-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    margin: 0.35rem 0 0.65rem;
   }
   @media (max-width: 420px) {
     .scan-info-card {
+      grid-template-columns: 1fr;
+    }
+    .scan-block {
+      padding: 0.75rem 0.8rem;
+    }
+    .scan-soft-actions {
       grid-template-columns: 1fr;
     }
   }
@@ -7348,22 +7423,17 @@ def _execute_checkup_analyse(
         _clear_checkup_analyze_locks()
 
     if result is None:
+        # Empty upload only — every other miss should already soft-partial in checkup_scan.
         fail_key = {
             "too_large": "checkup_status_large",
-            "no_vision_key": "checkup_status_no_key",
             "empty": "checkup_status_empty",
             "compress_fail": "checkup_status_compress",
-            "vision_http_error": "checkup_status_vision_http",
-            "timeout": "checkup_status_vision_http",
-            "vision_parse_error": "checkup_status_vision_parse",
-            "vision_error": "checkup_status_vision_error",
-            "unreadable": "checkup_status_unreadable",
         }.get(status, "checkup_status_fail")
         st.session_state["_checkup_analyze_err"] = fail_key
         st.rerun()
         return
 
-    # Success — discard upload bytes (Zero-Retention) then show result.
+    # Success / partial — discard upload bytes (Zero-Retention) then show result.
     for k in (
         "checkup_compressed_b64",
         "checkup_compressed_name",
@@ -7383,9 +7453,14 @@ def _execute_checkup_analyse(
         discarded=True,
         input_kind=source_kind,
     )
-    st.session_state["_checkup_analyze_ok"] = (
-        "cache" if status == "cache_hit" else "ok"
-    )
+    if status == "partial" or str(result.source) == "partial":
+        st.session_state["_checkup_analyze_partial"] = True
+        st.session_state.pop("_checkup_analyze_ok", None)
+    else:
+        st.session_state.pop("_checkup_analyze_partial", None)
+        st.session_state["_checkup_analyze_ok"] = (
+            "cache" if status == "cache_hit" else "ok"
+        )
     st.rerun()
 
 
@@ -7399,17 +7474,17 @@ def render_compress_capture(
 ) -> dict[str, Any] | None:
     """Client JPEG compress before Streamlit upload.
 
-    ``mode="checkup"`` uses readable report compress (edge ≤1400, q≈0.82).
-    Bottle mode caps at ≤1024px for faster mobile upload/Vision.
+    Bottle + Checkup both cap long edge at ≤1280px with q≈0.82 so small
+    ingredient / panel type stays readable while uploads stay fast.
     """
     lang = current_lang()
     is_checkup = mode == "checkup"
     q = (
         float(jpeg_quality)
         if isinstance(jpeg_quality, (int, float))
-        else (0.82 if is_checkup else 0.78)
+        else 0.82
     )
-    edge = 1400 if is_checkup else 1024
+    edge = 1280
     payload = _compress_photo_component(
         camera_label=t("compress_camera", lang),
         gallery_label=t("compress_gallery", lang),
@@ -9131,12 +9206,65 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
 
             err_key = st.session_state.pop("_checkup_analyze_err", None)
             if isinstance(err_key, str) and err_key:
-                st.warning(t(err_key, lang))
+                st.info(t("checkup_partial_note", lang))
+                c_r, c_m = st.columns(2)
+                with c_r:
+                    if st.button(
+                        t("scan_retake_btn", lang),
+                        key=f"{key_prefix}_retake_err",
+                        use_container_width=True,
+                        type="primary",
+                    ):
+                        for k in (
+                            "checkup_compressed_b64",
+                            "checkup_compressed_name",
+                            "checkup_compressed_mime",
+                            "checkup_compressed_meta",
+                            "_checkup_compress_ts",
+                        ):
+                            st.session_state.pop(k, None)
+                        st.rerun()
+                with c_m:
+                    if st.button(
+                        t("scan_manual_pick_btn", lang),
+                        key=f"{key_prefix}_manual_err",
+                        use_container_width=True,
+                    ):
+                        st.session_state["_checkup_focus_pick"] = True
+                        st.rerun()
             ok_flash = st.session_state.pop("_checkup_analyze_ok", None)
             if ok_flash == "cache":
                 st.success(t("checkup_status_cache", lang))
             elif ok_flash == "ok":
                 st.success(t("checkup_status_ok", lang))
+            if st.session_state.pop("_checkup_analyze_partial", None):
+                st.info(t("checkup_partial_note", lang))
+                c_r2, c_m2 = st.columns(2)
+                with c_r2:
+                    if st.button(
+                        t("scan_retake_btn", lang),
+                        key=f"{key_prefix}_retake_partial",
+                        use_container_width=True,
+                        type="primary",
+                    ):
+                        st.session_state.checkup_result = None
+                        for k in (
+                            "checkup_compressed_b64",
+                            "checkup_compressed_name",
+                            "checkup_compressed_mime",
+                            "checkup_compressed_meta",
+                            "_checkup_compress_ts",
+                        ):
+                            st.session_state.pop(k, None)
+                        st.rerun()
+                with c_m2:
+                    if st.button(
+                        t("scan_manual_pick_btn", lang),
+                        key=f"{key_prefix}_manual_partial",
+                        use_container_width=True,
+                    ):
+                        st.session_state["_checkup_focus_pick"] = True
+                        st.rerun()
 
             # Drop leftover multi-phase locks so the CTA never stays stuck.
             if not st.session_state.get("_checkup_analyzing"):
@@ -9253,7 +9381,20 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         )
     if focus_cards:
         st.markdown(
-            f'<p class="checkup-section-label">{esc(t("checkup_section_summary", lang))}</p>',
+            f'<p class="checkup-section-label">{esc(t("checkup_block_summary", lang))}</p>',
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            (
+                '<div class="checkup-hero">'
+                f"<h2>{esc(result.title(lang))}</h2>"
+                f'<p class="vm-panel-sub">{esc(t("checkup_findings", lang))}</p>'
+                "</div>"
+            ),
+            unsafe_allow_html=True,
+        )
+        st.markdown(
+            f'<p class="checkup-section-label">{esc(t("checkup_block_markers", lang))}</p>',
             unsafe_allow_html=True,
         )
         for card_html in focus_cards:
@@ -9321,7 +9462,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
 
     # ---- Section 2: DETAILED ACTION GUIDE (product-specific routines) ----
     st.markdown(
-        f'<p class="checkup-section-label">{esc(t("checkup_section_lifestyle", lang))}</p>',
+        f'<p class="checkup-section-label">{esc(t("checkup_block_routine", lang))}</p>',
         unsafe_allow_html=True,
     )
     for block in build_action_guide(stack, lang=lang):
@@ -9335,7 +9476,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
 
     # ---- Section 3: CUSTOM STACK & BEST PRICE (real SKUs + buy actions) ----
     st.markdown(
-        f'<p class="checkup-section-label">{esc(t("checkup_section_match", lang))}</p>',
+        f'<p class="checkup-section-label">{esc(t("checkup_block_buy", lang))}</p>',
         unsafe_allow_html=True,
     )
     total = stack.estimated_total_aud()
@@ -9460,97 +9601,179 @@ def render_checkup_mode() -> None:
 
 
 def render_scan_result(scan) -> None:
+    """Dense 4-block Bottle result: summary → ingredients → routine → buy/stack."""
     lang = current_lang()
     st.session_state.deal_flow_type = "scan"
     guide = build_guide_card(scan, lang)
+    source_label = str(scan.source or "unknown")
+    partial = source_label in {"demo", "partial", "free_text", "fallback"} or str(
+        st.session_state.get("scan_status_kind") or ""
+    ) in {"partial", "fallback", "timeout", "parse_error", "no_key", "error"}
+
+    from stack_engine import build_action_guide, build_stack_plan, routine_lines_for
+    from purchase_report import caution_text
+
+    strength = (getattr(scan, "strength", None) or "").strip()
+    if not strength:
+        from scan_bottle import extract_strength_label
+
+        strength = extract_strength_label(f"{scan.product_name} {scan.main_ingredient}")
+    daily_lbl = "每日" if lang == LANG_ZH else ("하루" if lang == LANG_KO else "Daily")
+    dose_line = guide.get("dose") or f"{daily_lbl} {scan.daily_dose:g} · {scan.total_count} {scan.form}"
+    caution_line = caution_text(scan.main_ingredient, lang)
+    routine = routine_lines_for(scan.main_ingredient, lang)
+    timing_line = routine["timing"]
+    absorb_line = routine["absorb"]
+    gp_line = routine["gp"]
+    verdict = t("scan_verdict_partial" if partial else "scan_verdict_fair", lang)
+
+    catalog = get_cached_catalog() if db_ready() else []
+    if catalog:
+        warm_image_indexes()
+    deals = find_matching_deals(scan, limit=3)
+    stack = build_stack_plan(
+        [scan.main_ingredient] if scan.main_ingredient else [],
+        catalog=catalog or None,
+        max_items=3,
+        max_price=float(st.session_state.get("result_budget") or 80),
+    )
+    price_summary = (
+        t("scan_price_summary_live", lang)
+        if deals
+        else t("scan_price_summary_none", lang)
+    )
+    if deals and deals[0].sale_price and float(deals[0].sale_price) > 0:
+        best_price = _aud(deals[0].sale_price)
+        price_summary = f"{best_price} · {price_summary}"
+
+    pills = [
+        f'<span class="scan-pill">{esc(scan.main_ingredient)}</span>',
+    ]
+    if strength:
+        pills.append(
+            f'<span class="scan-pill">{esc(t("scan_strength_pill", lang).format(strength=strength))}</span>'
+        )
+    pills.append(f'<span class="scan-pill">{daily_lbl} {scan.daily_dose:g}</span>')
+    if scan.total_count:
+        pills.append(f'<span class="scan-pill">{int(scan.total_count)} {esc(scan.form)}</span>')
+
     bottle = bottle_placeholder_data_uri(
         scan.brand,
         scan.main_ingredient,
         form_label=f"{scan.total_count} {scan.form}",
     )
-    source_label = scan.source or "unknown"
-    daily_lbl = "每日" if lang == LANG_ZH else ("하루" if lang == LANG_KO else "Daily")
-    dose_line = clip_copy(
-        guide.get("dose")
-        or f"{daily_lbl} {scan.daily_dose:g} · {scan.total_count} {scan.form}",
-        max_chars=88,
-    )
-    caution_line = clip_copy(caution_text(scan.main_ingredient, lang), max_chars=88)
-    scan_kicker = (
-        "瓶身识别" if lang == LANG_ZH else ("라벨 스캔" if lang == LANG_KO else "Bottle scan")
-    )
+
+    # Soft recovery strip (never a hard error page).
+    if partial:
+        st.info(t("scan_partial_note", lang))
+        c_retake, c_manual = st.columns(2)
+        with c_retake:
+            if st.button(
+                t("scan_retake_btn", lang),
+                key="scan_result_retake",
+                use_container_width=True,
+                type="primary",
+                disabled=False,
+            ):
+                _reset_scan_session(full=False)
+                st.session_state.scan_inline_result = False
+                st.rerun()
+        with c_manual:
+            if st.button(
+                t("scan_manual_pick_btn", lang),
+                key="scan_result_manual",
+                use_container_width=True,
+                disabled=False,
+            ):
+                st.session_state["_scan_focus_search"] = True
+                st.rerun()
+
+    st.markdown('<div class="scan-result-blocks">', unsafe_allow_html=True)
+
+    # ① Key summary
     st.markdown(
         (
-            '<div class="scan-info-card">'
-            f'<div class="scan-info-media">'
-            f'<img src="{img_src_attr(bottle)}" alt="{esc(scan.product_name)}" />'
-            "</div>"
+            '<div class="scan-block">'
+            f'<p class="scan-block-label">{esc(t("scan_block_summary", lang))}</p>'
+            '<div class="scan-info-card" style="margin:0;border:0;box-shadow:none;padding:0 !important;">'
+            f'<div class="scan-info-media"><img src="{img_src_attr(bottle)}" alt="{esc(scan.product_name)}" /></div>'
             '<div class="scan-info-body">'
-            f'<p class="vm-kicker">{esc(scan_kicker)}</p>'
             f"<h3>{esc(scan.brand)} · {esc(scan.product_name)}</h3>"
-            '<div class="scan-info-pills">'
-            f'<span class="scan-pill">{esc(scan.main_ingredient)}</span>'
-            f'<span class="scan-pill">{daily_lbl} {scan.daily_dose:g}</span>'
-            f'<span class="scan-pill">{scan.total_count} {esc(scan.form)}</span>'
-            "</div>"
-            f'<p class="scan-info-dose">{esc(dose_line)}</p>'
-            + (
-                f'<p class="scan-info-dose" style="margin-top:0.25rem;">{esc(caution_line)}</p>'
-                if caution_line
-                else ""
-            )
-            + "</div></div>"
+            f'<div class="scan-info-pills">{"".join(pills)}</div>'
+            f'<p class="scan-verdict">{esc(verdict)}</p>'
+            f'<p class="scan-meta">{esc(price_summary)}</p>'
+            "</div></div></div>"
         ),
         unsafe_allow_html=True,
     )
-    # Soft consumer note for demo fallback — never expose raw source/debug labels.
-    if str(source_label).startswith("demo") or source_label == "demo":
-        reason = (st.session_state.get("scan_demo_reason") or "").strip()
-        if not reason:
-            reason = t("demo_vision_unusable", lang)
-        demo_why = t("scan_demo_why", lang)
-        try:
-            st.info(demo_why.format(reason=reason))
-        except Exception:  # noqa: BLE001
-            st.info(f"{demo_why} {reason}")
 
-    gift_body = clip_copy(guide["gift"], max_chars=78)
-    tip_key = {
-        DEST_KR: "scan_gift_customs_tip_kr",
-        DEST_CN: "scan_gift_customs_tip_cn",
-        DEST_AU: "scan_gift_customs_tip_au",
-    }.get(current_destination(), "scan_gift_customs_tip")
-    tip = clip_copy(t(tip_key, lang), max_chars=56)
-    if tip and tip not in gift_body:
-        gift_body = clip_copy(f"{gift_body} {tip}", max_chars=96)
-
-    # Compact who / duration / gift strip (dose+caution live in the AI report).
-    cards = [
-        (t("scan_who", lang), clip_copy(guide["who"], max_chars=86)),
-        (t("scan_duration", lang), clip_copy(guide["duration"], max_chars=64)),
-        (t("scan_gift", lang), gift_body),
-    ]
+    # ② Ingredients & cautions
     st.markdown(
-        '<div class="guide-grid">'
-        + "".join(
-            f'<div class="guide-card"><h4>{esc(title)}</h4><p>{esc(body)}</p></div>'
-            for title, body in cards
-        )
-        + "</div>",
+        (
+            '<div class="scan-block">'
+            f'<p class="scan-block-label">{esc(t("scan_block_ingredients", lang))}</p>'
+            '<div class="detail-row">'
+            f'<span class="mk">{esc(scan.main_ingredient)}'
+            + (f" · {esc(strength)}" if strength else "")
+            + "</span>"
+            f"<p>{esc(dose_line)}</p></div>"
+            '<div class="detail-row">'
+            f'<span class="mk">{esc(t("scan_absorb_title", lang))}</span>'
+            f"<p>{esc(absorb_line)}</p></div>"
+            + (
+                '<div class="detail-row">'
+                f'<span class="mk">{esc(t("report_caution_title", lang))}</span>'
+                f"<p>{esc(caution_line)}</p></div>"
+                if caution_line
+                else ""
+            )
+            + "</div>"
+        ),
         unsafe_allow_html=True,
     )
 
-    # 1) Price-first deals, then 2–4) Smart Save → cautions → synergy → basket/share → Pass.
-    st.markdown(f"### {t('scan_deal', lang)}")
-    origin = render_location_panel(key_prefix="scan")
-    deals = find_matching_deals(scan, limit=3)
-    catalog = get_cached_catalog() if db_ready() else []
-    if catalog:
-        warm_image_indexes()
+    # ③ Intake routine
+    st.markdown(
+        (
+            '<div class="scan-block">'
+            f'<p class="scan-block-label">{esc(t("scan_block_routine", lang))}</p>'
+            '<div class="detail-row">'
+            f'<span class="mk">{esc(t("scan_timing_title", lang))}</span>'
+            f"<p>{esc(timing_line)}</p></div>"
+            '<div class="detail-row">'
+            f'<span class="mk">{esc(t("scan_who", lang))}</span>'
+            f'<p>{esc(guide.get("who") or "")}</p></div>'
+            '<div class="detail-row">'
+            f'<span class="mk">{esc(t("scan_gp_title", lang))}</span>'
+            f"<p>{esc(gp_line)}</p></div>"
+            "</div>"
+        ),
+        unsafe_allow_html=True,
+    )
+    st.markdown("</div>", unsafe_allow_html=True)
 
+    # ④ Buy compare & stack
+    st.markdown(
+        f'<p class="scan-block-label">{esc(t("scan_block_buy", lang))}</p>',
+        unsafe_allow_html=True,
+    )
+    origin = render_location_panel(key_prefix="scan")
     if deals:
-        for row in deals:
-            attach_nearest_store(row, origin.as_dict())
+        for rank, row in enumerate(deals, start=1):
+            nearest = (
+                find_nearest_store(row.best_retailer or "Store", origin)
+                if origin.has_coords
+                else None
+            )
+            st.markdown(
+                render_deal_card(rank, row, nearest=nearest),
+                unsafe_allow_html=True,
+            )
+            render_tracked_deal_button(
+                row,
+                flow_type="scan",
+                key=f"scan_deal_{rank}_{row.product_id}",
+            )
         best = deals[0]
         g1, g2 = st.columns(2)
         with g1:
@@ -9567,21 +9790,6 @@ def render_scan_result(scan) -> None:
                 key=f"scan_gift3_{best.product_id}",
                 label=t("gift_buy_3", lang),
             )
-        for rank, row in enumerate(deals, start=1):
-            nearest = (
-                find_nearest_store(row.best_retailer or "Store", origin)
-                if origin.has_coords
-                else None
-            )
-            st.markdown(
-                render_deal_card(rank, row, nearest=nearest),
-                unsafe_allow_html=True,
-            )
-            render_tracked_deal_button(
-                row,
-                flow_type="scan",
-                key=f"scan_deal_{rank}_{row.product_id}",
-            )
         render_ai_purchase_report(
             best,
             lang=lang,
@@ -9589,9 +9797,32 @@ def render_scan_result(scan) -> None:
             guide=guide,
             scan_mode=True,
             catalog=catalog,
+            compact=True,
         )
     else:
-        st.info(t("scan_no_deal", lang))
+        st.caption(t("scan_no_deal", lang))
+        # Still show stack / compare actions from nutrient family.
+        if stack.items:
+            for idx, (nlabel, row) in enumerate(stack.items, start=1):
+                nearest = (
+                    find_nearest_store(row.best_retailer or "Store", origin)
+                    if origin.has_coords
+                    else None
+                )
+                st.markdown(
+                    render_deal_card(
+                        idx,
+                        row,
+                        nearest=nearest,
+                        nutrient_label=nlabel,
+                    ),
+                    unsafe_allow_html=True,
+                )
+                render_tracked_deal_button(
+                    row,
+                    flow_type="scan_stack",
+                    key=f"scan_stack_{idx}_{row.product_id}",
+                )
         synth_id = re.sub(
             r"[^a-z0-9]+",
             "-",
@@ -9621,7 +9852,13 @@ def render_scan_result(scan) -> None:
             guide=guide,
             scan_mode=True,
             catalog=catalog,
+            compact=True,
         )
+
+    # Stack action tips (timing already in block ③ — keep buyable add-ons short).
+    for block in build_action_guide(stack, lang=lang)[:1]:
+        st.caption(f"{block.title}: {block.body}")
+
 
 
 def render_scan_mode() -> None:
@@ -9685,11 +9922,15 @@ def render_scan_mode() -> None:
                         result = None
             _clear_scan_flow_locks(keep_photo=True)
             if result is None:
-                # Never st.stop() — keep nav / retry / search usable.
+                # Soft partial from filename — never a hard miss screen.
+                from scan_bottle import fallback_scan_from_hint
+
+                fb, _hint = fallback_scan_from_hint(filename_hint)
+                _persist_scan(fb)
                 st.session_state.scan_inline_result = True
-                st.session_state.scan_status_kind = "timeout"
-                st.session_state.scan_status_note = t("vision_busy", lang)
-                st.session_state.scan_demo_reason = t("vision_busy", lang)
+                st.session_state.scan_status_kind = "partial"
+                st.session_state.scan_status_note = t("scan_partial_note", lang)
+                st.session_state.scan_demo_reason = t("scan_partial_note", lang)
                 st.rerun()
                 return
             _persist_scan(result.scan)
@@ -9708,14 +9949,17 @@ def render_scan_mode() -> None:
                 "timeout",
                 "parse_error",
             }
-            if result.status in {"vision", "cache"}:
+            if result.status in {"vision", "cache", "search"}:
                 st.session_state.scan_status_note = result.message(lang)
                 st.session_state.scan_demo_reason = ""
                 st.session_state.pop("scan_compressed_b64", None)
-            elif result.status in busy_kinds:
-                st.session_state.scan_status_note = t("vision_busy", lang)
-                st.session_state.scan_demo_reason = t("vision_busy", lang)
-                # Keep compressed photo so Try again can re-run without re-capture.
+            elif result.status == "partial" or (
+                result.scan is not None and result.status in busy_kinds
+            ):
+                # Always keep a usable result; soft note + retake / manual pick.
+                st.session_state.scan_status_kind = "partial"
+                st.session_state.scan_status_note = t("scan_partial_note", lang)
+                st.session_state.scan_demo_reason = t("scan_partial_note", lang)
             else:
                 st.session_state.scan_status_note = result.message(lang)
                 st.session_state.scan_demo_reason = result.message(lang)
@@ -9724,10 +9968,8 @@ def render_scan_mode() -> None:
     if st.session_state.get("scan_inline_result"):
         note = (st.session_state.get("scan_status_note") or "").strip()
         kind = (st.session_state.get("scan_status_kind") or "").strip()
-        busy_kinds = {
-            "too_large",
-            "session_limit",
-            "daily_limit",
+        hard_limit_kinds = {"too_large", "session_limit", "daily_limit"}
+        soft_kinds = {
             "auth_error",
             "quota_error",
             "http_error",
@@ -9738,84 +9980,115 @@ def render_scan_mode() -> None:
             "fallback",
             "timeout",
             "parse_error",
+            "partial",
         }
+        scan_preview = scan_from_session(st.session_state.get("scan_result"))
         if note:
             if kind in {"vision", "cache"}:
                 st.success(note)
-            elif kind in busy_kinds:
-                st.warning(note if kind in {"too_large", "session_limit", "daily_limit"} else t("vision_busy", lang))
-                c_retry, c_reset = st.columns(2)
-                with c_retry:
-                    retry_clicked = st.button(
-                        t("vision_retry", lang),
-                        key="scan_vision_retry",
-                        use_container_width=True,
-                        type="primary",
-                        disabled=False,
+            elif kind in hard_limit_kinds:
+                st.warning(note)
+            elif kind in soft_kinds and scan_preview is None:
+                # No result yet — soft nudge + retry. When a scan exists, block ① handles CTAs.
+                st.info(t("scan_partial_note", lang))
+            elif kind not in soft_kinds:
+                st.info(note)
+        retry_clicked = False
+        # Re-analyse controls when photo still held and we need another try.
+        if kind in hard_limit_kinds or (kind in soft_kinds and scan_preview is None):
+            c_retry, c_retake = st.columns(2)
+            with c_retry:
+                retry_clicked = st.button(
+                    t("vision_retry", lang),
+                    key="scan_vision_retry",
+                    use_container_width=True,
+                    type="primary",
+                    disabled=False,
+                )
+            with c_retake:
+                if st.button(
+                    t("scan_retake_btn", lang),
+                    key="scan_vision_retake",
+                    use_container_width=True,
+                    disabled=False,
+                ):
+                    _reset_scan_session(full=False)
+                    st.session_state.scan_inline_result = False
+                    st.rerun()
+            if retry_clicked:
+                # Re-run with the last compressed photo if still in session.
+                b64 = st.session_state.get("scan_compressed_b64")
+                if isinstance(b64, str) and b64:
+                    try:
+                        raw = base64.b64decode(b64)
+                    except Exception:  # noqa: BLE001
+                        raw = b""
+                    mime = str(
+                        st.session_state.get("scan_compressed_mime") or "image/jpeg"
                     )
-                with c_reset:
-                    if st.button(
-                        t("start_over", lang),
-                        key="scan_vision_start_over",
-                        use_container_width=True,
-                        disabled=False,
-                    ):
-                        _reset_scan_session(full=True)
-                        st.rerun()
-                if retry_clicked:
-                    # Re-run with the last compressed photo if still in session.
-                    b64 = st.session_state.get("scan_compressed_b64")
-                    if isinstance(b64, str) and b64:
-                        try:
-                            raw = base64.b64decode(b64)
-                        except Exception:  # noqa: BLE001
-                            raw = b""
-                        mime = str(
-                            st.session_state.get("scan_compressed_mime") or "image/jpeg"
-                        )
-                        fname = str(
-                            st.session_state.get("scan_compressed_name") or ""
-                        )
-                        st.session_state["_scan_analyzing"] = True
-                        with st.spinner(t("scan_analyzing", lang)):
-                            with timed("scan_vision_retry", detail=f"vision={has_key}"):
-                                try:
-                                    result = analyze_upload_or_fallback(
-                                        raw,
-                                        mime=mime,
-                                        session_id=ensure_anon_session_id(),
-                                        use_vision=has_key,
-                                        filename_hint=fname,
-                                        lang=lang,
-                                    )
-                                except Exception as exc:  # noqa: BLE001
-                                    st.warning(t("vision_busy", lang))
-                                    st.caption(f"{type(exc).__name__}")
-                                    result = None
-                        _clear_scan_flow_locks(keep_photo=True)
-                        if result is None:
-                            st.session_state.scan_status_kind = "timeout"
-                            st.session_state.scan_status_note = t("vision_busy", lang)
-                            st.session_state.scan_demo_reason = t("vision_busy", lang)
-                            st.session_state.scan_inline_result = True
-                            st.rerun()
-                            return
-                        _persist_scan(result.scan)
-                        st.session_state.scan_status_kind = result.status
-                        if result.status in {"vision", "cache"}:
-                            st.session_state.scan_status_note = result.message(lang)
-                            st.session_state.scan_demo_reason = ""
-                            st.session_state.pop("scan_compressed_b64", None)
-                        else:
-                            st.session_state.scan_status_note = t("vision_busy", lang)
-                            st.session_state.scan_demo_reason = t("vision_busy", lang)
+                    fname = str(
+                        st.session_state.get("scan_compressed_name") or ""
+                    )
+                    st.session_state["_scan_analyzing"] = True
+                    with st.spinner(t("scan_analyzing", lang)):
+                        with timed("scan_vision_retry", detail=f"vision={has_key}"):
+                            try:
+                                result = analyze_upload_or_fallback(
+                                    raw,
+                                    mime=mime,
+                                    session_id=ensure_anon_session_id(),
+                                    use_vision=has_key,
+                                    filename_hint=fname,
+                                    lang=lang,
+                                )
+                            except Exception as exc:  # noqa: BLE001
+                                st.caption(f"{type(exc).__name__}")
+                                result = None
+                    _clear_scan_flow_locks(keep_photo=True)
+                    if result is None:
+                        # Soft partial from filename rather than a dead-end error.
+                        from scan_bottle import fallback_scan_from_hint
+
+                        fb, _hint = fallback_scan_from_hint(fname)
+                        _persist_scan(fb)
+                        st.session_state.scan_status_kind = "partial"
+                        st.session_state.scan_status_note = t("scan_partial_note", lang)
+                        st.session_state.scan_demo_reason = t("scan_partial_note", lang)
                         st.session_state.scan_inline_result = True
                         st.rerun()
+                        return
+                    _persist_scan(result.scan)
+                    busy_retry = {
+                        "auth_error",
+                        "quota_error",
+                        "http_error",
+                        "network_error",
+                        "sdk_error",
+                        "error",
+                        "no_key",
+                        "fallback",
+                        "timeout",
+                        "parse_error",
+                        "partial",
+                    }
+                    if result.status in {"vision", "cache"}:
+                        st.session_state.scan_status_kind = result.status
+                        st.session_state.scan_status_note = result.message(lang)
+                        st.session_state.scan_demo_reason = ""
+                        st.session_state.pop("scan_compressed_b64", None)
+                    elif result.status in busy_retry:
+                        st.session_state.scan_status_kind = "partial"
+                        st.session_state.scan_status_note = t("scan_partial_note", lang)
+                        st.session_state.scan_demo_reason = t("scan_partial_note", lang)
                     else:
-                        _reset_scan_session(full=False)
-                        st.rerun()
-            else:
-                st.info(note)
+                        st.session_state.scan_status_kind = result.status
+                        st.session_state.scan_status_note = result.message(lang)
+                        st.session_state.scan_demo_reason = result.message(lang)
+                    st.session_state.scan_inline_result = True
+                    st.rerun()
+                else:
+                    _reset_scan_session(full=False)
+                    st.rerun()
         scan = scan_from_session(st.session_state.get("scan_result"))
         if scan:
             render_scan_result(scan)
@@ -9859,14 +10132,25 @@ def render_scan_mode() -> None:
         label_visibility="collapsed",
     )
     if st.button(t("scan_search_btn", lang), use_container_width=True, key="scan_search_go"):
-        found = search_catalog_scan(query)
+        found = search_catalog_scan(query, allow_free_text=True)
         if found:
-            st.session_state.scan_inline_result = False
-            st.session_state.scan_demo_reason = ""
+            st.session_state.scan_inline_result = True
+            st.session_state.scan_status_kind = (
+                "search" if found.source == "search" else "partial"
+            )
+            st.session_state.scan_status_note = (
+                ""
+                if found.source == "search"
+                else t("scan_free_text_note", lang)
+            )
+            st.session_state.scan_demo_reason = (
+                "" if found.source == "search" else t("scan_free_text_note", lang)
+            )
             _persist_scan(found)
             st.rerun()
         else:
-            st.warning(t("no_match_product", lang))
+            # Query too short — nudge without a hard miss page.
+            st.info(t("scan_partial_note", lang))
 
     with st.expander(t("scan_demo", lang), expanded=False):
         st.caption(t("scan_demo_hint", lang))
