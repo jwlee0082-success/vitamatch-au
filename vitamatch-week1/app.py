@@ -7645,6 +7645,7 @@ def _reset_scan_session(*, full: bool = False) -> None:
     st.session_state.pop("scan_photo_fresh", None)
     st.session_state.pop("_scan_status_banner_drawn", None)
     st.session_state.pop("_scan_attempted", None)
+    st.session_state.pop("_scan_just_submitted", None)
     if full:
         st.session_state.scan_result = None
         st.session_state.scan_query = ""
@@ -7899,8 +7900,9 @@ def _execute_bottle_analyse(
         _persist_scan(fb)
         st.session_state.scan_inline_result = True
         st.session_state.scan_status_kind = "partial"
-        # Store note once — UI banner reads scan_status_note only (SSOT).
-        st.session_state.scan_status_note = t("scan_partial_note", lang)
+        # Fallback result is on screen — do NOT sticky-set scan_partial_note
+        # (banner only fires on just_submitted + zero results).
+        st.session_state.scan_status_note = ""
         st.session_state.scan_demo_reason = ""
     else:
         _persist_scan(result.scan)
@@ -7912,7 +7914,8 @@ def _execute_bottle_analyse(
             # Keep photo for display continuity; mark analysed via fingerprint.
         elif result.status == "partial" or result.status in busy_kinds:
             st.session_state.scan_status_kind = "partial"
-            st.session_state.scan_status_note = t("scan_partial_note", lang)
+            # Soft OCR miss still paints a 4-block result — never sticky partial banner.
+            st.session_state.scan_status_note = ""
             st.session_state.scan_demo_reason = ""
         else:
             st.session_state.scan_status_note = result.message(lang)
@@ -7920,8 +7923,14 @@ def _execute_bottle_analyse(
 
     st.session_state["_scan_analyzed_fp"] = fp or f"done:{filename_hint or 'bottle'}"
     st.session_state["_scan_attempted"] = True
+    st.session_state["_scan_just_submitted"] = True
     st.session_state.pop("scan_photo_fresh", None)
     st.session_state.pop("_scan_status_banner_drawn", None)
+    # If a usable scan exists, never keep the soft-miss sticky note around.
+    if st.session_state.get("scan_result") is not None:
+        note = str(st.session_state.get("scan_status_note") or "").strip()
+        if note == t("scan_partial_note", lang):
+            st.session_state.scan_status_note = ""
     # No st.rerun() — caller renders results in the same run.
 
 
@@ -8382,8 +8391,12 @@ def render_recommend_step() -> None:
         )
         per_nutrient = list(stack.items)
         rows = [rec for _, rec in stack.items]
-        if stack.used_fallback:
-            st.caption(t("checkup_stack_fallback_note", lang))
+        # Always positive AU picks header — never "No exact match / core fallbacks".
+        st.markdown(
+            f'<p class="scan-meta" style="font-weight:750;color:#0F766E;">'
+            f'{esc(t("checkup_stack_picks_header", lang))}</p>',
+            unsafe_allow_html=True,
+        )
 
     if not rows and not per_nutrient:
         st.markdown(
@@ -9399,8 +9412,11 @@ def render_checkup_nutrient_deals(selected_names: list[str], *, key_prefix: str 
         )
         per_nutrient = list(stack.items)
         rows = [rec for _, rec in stack.items]
-        if stack.used_fallback:
-            st.caption(t("checkup_stack_fallback_note", lang))
+        st.markdown(
+            f'<p class="scan-meta" style="font-weight:750;color:#0F766E;">'
+            f'{esc(t("checkup_stack_picks_header", lang))}</p>',
+            unsafe_allow_html=True,
+        )
 
     st.markdown(
         '<div class="deals-flow-mark" aria-hidden="true"></div>'
@@ -9918,7 +9934,12 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
     except Exception:  # noqa: BLE001
         catalog = []
 
-    from stack_engine import build_action_guide, build_stack_plan
+    from stack_engine import (
+        build_action_guide,
+        build_stack_plan,
+        checkup_stack_cards_html,
+        guaranteed_stack_picks,
+    )
 
     stack = build_stack_plan(
         stack_nutrients,
@@ -9928,6 +9949,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
     )
 
     # ---- ③ INTAKE ROUTINE — Timing & meals / Overlap & watch-outs / GP check ----
+    # Nutrient tips only — never inject catalog SKUs (e.g. Ozi Choice …).
     st.markdown(
         (
             '<div class="scan-block">'
@@ -9935,14 +9957,25 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         ),
         unsafe_allow_html=True,
     )
-    for block in build_action_guide(stack, lang=lang):
+    for block in build_action_guide(
+        stack, lang=lang, nutrient_labels=stack_nutrients
+    ):
         body = polish_sentence(block.body) if lang == LANG_EN else block.body
-        # Prefer complete sentences over 110-char mid-cuts for routine copy.
+        # Hard scrub any leftover brand/SKU leak from older helper paths.
+        body = re.sub(
+            r"(?i)\b(ozi\s*choice|a2\s*milky\s*bites(?:\s*dha)?|milky\s*bites|"
+            r"for your stack:)\b[^.]*\.?",
+            "",
+            body or "",
+        )
+        body = re.sub(r"\s{2,}", " ", body).strip(" -–—,.;")
         lines = [ln for ln in re.split(r"(?<=[.!?。！？])\s+", body) if ln.strip()]
         if len(lines) > 2:
             lines = lines[:2]
         if not lines:
-            lines = [body]
+            lines = [body] if body else []
+        if not lines:
+            continue
         st.markdown(
             (
                 '<div class="detail-row">'
@@ -9954,58 +9987,33 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         )
     st.markdown("</div>", unsafe_allow_html=True)
 
-    # ---- ④ BUY COMPARE & STACK — always show product cards + live CTAs ----
-    from offer_integrity import is_price_verified
-
+    # ---- ④ BUY COMPARE & STACK — always emit 2–3 HTML cards (never hide) ----
+    picks = guaranteed_stack_picks(
+        stack_nutrients or unique_chips,
+        catalog=catalog or None,
+        max_items=3,
+    )
     st.markdown(
         (
             '<div class="scan-block">'
             f'<p class="scan-block-label">{esc(t("checkup_block_buy", lang))}</p>'
-            f'<p class="scan-meta" style="font-weight:700;color:#0F766E;">'
-            f'{esc(t("checkup_stack_picks_header", lang))}</p>'
-            f'<p class="scan-meta">{esc(t("checkup_section_match_help", lang))}</p>'
-            f'<p class="scan-meta">{esc(t("checkup_stack_total_live", lang))}</p>'
+            + checkup_stack_cards_html(
+                picks,
+                header=t("checkup_stack_picks_header", lang),
+                live_price_label=t("check_live_price_stock", lang),
+            )
+            + f'<p class="scan-meta">{esc(t("checkup_stack_total_live", lang))}</p>'
             + "</div>"
         ),
         unsafe_allow_html=True,
     )
-    # Never render stack.estimated_total_aud — live retailer check only.
-
-    origin = current_user_location()
-    rows = list(stack.items)
-    if not rows:
-        # Absolute last resort — should be rare after stack_engine live-search stubs.
-        from stack_engine import _live_search_recommendation
-
-        rows = [
-            (lab, _live_search_recommendation(lab))
-            for lab in (stack_nutrients or unique_chips)[:3]
-        ]
-    for idx, (nlabel, row) in enumerate(rows, start=1):
-        nearest = (
-            find_nearest_store(row.best_retailer or "Store", origin)
-            if origin.has_coords
-            else None
-        )
-        st.markdown(
-            render_deal_card(
-                idx,
-                row,
-                nearest=nearest,
-                nutrient_label=nlabel,
-            ),
-            unsafe_allow_html=True,
-        )
+    # Tracked CTAs under each guaranteed pick (Streamlit buttons stay interactive).
+    for idx, (_nlabel, row) in enumerate(picks, start=1):
         render_tracked_deal_button(
             row,
             flow_type="checkup_stack",
             key=f"{key_prefix}_stack_{idx}_{row.product_id}",
         )
-        verified = bool(getattr(row, "price_verified", False)) and is_price_verified(
-            getattr(row, "price_verified_at", None)
-        )
-        if not verified:
-            st.caption(t("scan_price_live_required", lang))
 
     c1, c2 = st.columns(2)
     with c1:
@@ -10069,34 +10077,61 @@ def _scan_soft_miss_kinds() -> set[str]:
 def _render_scan_status_banner_once(lang: str) -> None:
     """Single Source of Truth — at most ONE status box per script run.
 
-    ``scan_partial_note`` ("Built from what we could read…") renders only when:
-    - a real photo/analyse attempt ran this session (``_scan_attempted``), and
-    - status kind is a soft OCR/match miss.
-    Empty entry, demo, and search never show that copy.
+    ``scan_partial_note`` ("Built from what we could read…") renders ONLY when:
+    - scan/search was just clicked this run (``_scan_just_submitted`` / just_ran), AND
+    - there is no usable ``scan_result`` (zero results).
+    Never on empty entry, tab switch, or when a result (incl. fallback) already exists.
     """
     if st.session_state.get("_scan_status_banner_drawn"):
         return
+
+    just_submitted = bool(st.session_state.pop("_scan_just_submitted", None))
+    has_result = scan_from_session(st.session_state.get("scan_result")) is not None
     kind = str(st.session_state.get("scan_status_kind") or "").strip()
     note = str(st.session_state.get("scan_status_note") or "").strip()
-    attempted = bool(st.session_state.get("_scan_attempted"))
-    if not attempted:
-        # First paint / empty capture — never show a leftover partial box.
+    partial = t("scan_partial_note", lang)
+
+    # Sticky partial note must never survive once a result is on screen.
+    if has_result and note == partial:
+        st.session_state.scan_status_note = ""
+        note = ""
+
+    # Results present → never render the soft-miss "Built from…" copy.
+    if has_result:
+        if just_submitted and note and note != partial:
+            if kind in {"vision", "cache", "search"}:
+                st.success(note)
+            elif kind in {"too_large", "session_limit", "daily_limit"}:
+                st.warning(note)
+            elif kind == "demo":
+                st.info(note)
+            else:
+                st.info(note)
+            st.session_state["_scan_status_banner_drawn"] = True
         return
-    if kind in {"demo", "vision", "cache", "search"}:
-        if note and note != t("scan_partial_note", lang):
-            (st.success if kind in {"vision", "cache", "search"} else st.info)(note)
-        st.session_state["_scan_status_banner_drawn"] = True
+
+    # Zero results — only after a real submit this run.
+    if not just_submitted:
         return
+
     hard = {"too_large", "session_limit", "daily_limit"}
     if kind in hard:
-        st.warning(note or t("scan_partial_note", lang))
+        st.warning(note or partial)
         st.session_state["_scan_status_banner_drawn"] = True
         return
-    if kind in _scan_soft_miss_kinds():
-        st.info(t("scan_partial_note", lang))
+
+    # Soft miss / empty analyse with nothing to paint → one partial banner.
+    if (
+        kind in _scan_soft_miss_kinds()
+        or kind in {"", "partial"}
+        or note == partial
+        or not note
+    ):
+        st.info(partial)
         st.session_state["_scan_status_banner_drawn"] = True
         return
-    if note and note != t("scan_partial_note", lang):
+
+    if note and note != partial:
         st.info(note)
         st.session_state["_scan_status_banner_drawn"] = True
 
@@ -10423,6 +10458,7 @@ def render_scan_mode() -> None:
         st.session_state.scan_inline_result = True
         st.session_state["_scan_analyzed_fp"] = f"search:{q or 'popular'}"
         st.session_state["_scan_attempted"] = True
+        st.session_state["_scan_just_submitted"] = True
         st.session_state.pop("scan_photo_fresh", None)
         st.session_state.pop("_scan_status_banner_drawn", None)
         _persist_scan(found)
@@ -10455,6 +10491,7 @@ def render_scan_mode() -> None:
                         st.session_state.scan_demo_reason = ""
                         st.session_state["_scan_analyzed_fp"] = f"demo:{sample['id']}"
                         st.session_state["_scan_attempted"] = True
+                        st.session_state["_scan_just_submitted"] = True
                         st.session_state.pop("scan_photo_fresh", None)
                         st.session_state.pop("_scan_status_banner_drawn", None)
                         _persist_scan(demo)
@@ -10481,10 +10518,14 @@ def render_scan_mode() -> None:
             scan = sample_by_id("demo_swisse_mag")
         if scan is not None:
             _persist_scan(scan)
-            # Keep existing kind if demo/search; only default soft-miss for photo path.
+            # Keep existing kind if demo/search. Do NOT sticky-set scan_partial_note
+            # when a fallback result exists — banner only fires on just_submitted + 0 results.
             if not st.session_state.get("scan_status_kind"):
                 st.session_state.scan_status_kind = "partial"
-                st.session_state.scan_status_note = t("scan_partial_note", lang)
+            if str(st.session_state.get("scan_status_note") or "").strip() == t(
+                "scan_partial_note", lang
+            ):
+                st.session_state.scan_status_note = ""
     if scan is not None:
         st.session_state.scan_inline_result = True
         kind = (st.session_state.get("scan_status_kind") or "").strip()

@@ -1199,14 +1199,14 @@ UI: dict[str, dict[str, str]] = {
      'ko': '아래 카드는 호주 카탈로그 매칭 결과입니다. 승인된 온라인 파트너 또는 Nearby 매장에서 확인하세요.',
  },
  'checkup_stack_fallback_note': {
-     'zh': '为你的组合精选的澳洲推荐产品。',
-     'en': 'Recommended Australian picks for your stack.',
-     'ko': '선택 성분에 맞는 호주 추천 제품입니다.',
+     'zh': '精选澳洲推荐产品',
+     'en': 'Recommended Australian picks',
+     'ko': '호주 추천 제품',
  },
  'checkup_stack_picks_header': {
-     'zh': '为你的组合精选的澳洲推荐产品',
-     'en': 'Recommended Australian picks for your stack',
-     'ko': '내 스택을 위한 호주 추천 제품',
+     'zh': '精选澳洲推荐产品',
+     'en': 'Recommended Australian picks',
+     'ko': '호주 추천 제품',
  },
  'checkup_stack_total': {
      'zh': 'Live price check required — 请点各卡片 Check live price。',

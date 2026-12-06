@@ -7,6 +7,7 @@ absorption, and GP/pharmacist checkpoint copy keyed to those products.
 
 from __future__ import annotations
 
+import html
 import re
 from dataclasses import dataclass
 from typing import Any, Sequence
@@ -534,47 +535,152 @@ def build_stack_plan(
     )
 
 
+def _scrub_sku_names_from_tip(text: str) -> str:
+    """Hard scrub catalog brand/SKU leaks from intake tips."""
+    raw = re.sub(r"\s+", " ", (text or "").strip())
+    if not raw:
+        return ""
+    # Drop known junk / accidental catalog titles if a caller concatenates them.
+    raw = re.sub(
+        r"(?i)\b(ozi\s*choice|a2\s*milky\s*bites(?:\s*dha)?|milky\s*bites|"
+        r"\d+\s*ct|for your stack:\s*)\b[^.]*\.?",
+        "",
+        raw,
+    )
+    raw = re.sub(r"\s{2,}", " ", raw).strip(" -–—,.;")
+    return raw
+
+
 def build_action_guide(
     stack: StackPlan,
     *,
     lang: str = LANG_EN,
+    nutrient_labels: Sequence[str] | None = None,
 ) -> list[ActionGuideBlock]:
     """Timing / overlap / GP tips from selected nutrients — never raw SKU names."""
-    nutrient_labels = list(stack.nutrients) or [lab for lab, _ in stack.items]
-    if not nutrient_labels:
-        nutrient_labels = list(CORE_FALLBACK_NUTRIENTS)[:3]
-    families = [
-        nutrient_family(lab) for lab in nutrient_labels
-    ] or ["default"]
-    # Unique families keep tips short and relevant.
+    labels = normalize_nutrient_labels(nutrient_labels) or list(stack.nutrients) or [
+        lab for lab, _ in stack.items
+    ]
+    if not labels:
+        labels = list(CORE_FALLBACK_NUTRIENTS)[:3]
+    families = [nutrient_family(lab) for lab in labels] or ["default"]
     family_order = list(dict.fromkeys(families))
 
     lk = _lang_key(lang)
     if lk == "zh":
         titles = ("服用时间与进餐", "重复与注意", "医生/药师确认")
-        nutrient_lead = "针对 " + "、".join(nutrient_labels[:3]) + "："
+        nutrient_lead = "针对 " + "、".join(labels[:3]) + "："
     elif lk == "ko":
         titles = ("복용 시간대·식사", "중복·주의 포인트", "GP / 약사 체크")
-        nutrient_lead = ", ".join(nutrient_labels[:3]) + " 기준: "
+        nutrient_lead = ", ".join(labels[:3]) + " 기준: "
     else:
         titles = (
             "Timing & meals",
             "Overlap & watch-outs",
             "GP / pharmacist check",
         )
-        nutrient_lead = "For " + ", ".join(nutrient_labels[:3]) + ": "
+        nutrient_lead = "For " + ", ".join(labels[:3]) + ": "
 
     timing_lines = [_pick(_TIMING, fam, lang) for fam in family_order]
     absorb_lines = [_pick(_ABSORB, fam, lang) for fam in family_order]
     gp_lines = [_pick(_GP, fam, lang) for fam in family_order][:2]
 
-    # Nutrient tips only — never inject brand/SKU strings like “Ozi Choice … 30 ct”.
-    timing_body = nutrient_lead + " ".join(timing_lines[:3])
-    absorb_body = " ".join(absorb_lines[:3])
-    gp_body = " ".join(gp_lines)
+    timing_body = _scrub_sku_names_from_tip(nutrient_lead + " ".join(timing_lines[:3]))
+    absorb_body = _scrub_sku_names_from_tip(" ".join(absorb_lines[:3]))
+    gp_body = _scrub_sku_names_from_tip(" ".join(gp_lines))
 
     return [
         ActionGuideBlock(titles[0], timing_body),
         ActionGuideBlock(titles[1], absorb_body),
         ActionGuideBlock(titles[2], gp_body),
     ]
+
+
+def guaranteed_stack_picks(
+    nutrient_labels: Sequence[str] | None,
+    *,
+    catalog: list[dict[str, Any]] | None = None,
+    max_items: int = 3,
+) -> list[tuple[str, Recommendation]]:
+    """Always return 2–3 AU picks for Checkup ④ — never an empty list."""
+    plan = build_stack_plan(
+        nutrient_labels,
+        catalog=catalog,
+        max_items=max_items,
+        max_price=80.0,
+    )
+    items = list(plan.items)
+    labels = normalize_nutrient_labels(nutrient_labels) or list(plan.nutrients)
+    if len(labels) < 2:
+        labels = list(dict.fromkeys(labels + list(CORE_FALLBACK_NUTRIENTS)))[:3]
+    have = {lab.casefold() for lab, _ in items}
+    for lab in labels:
+        if len(items) >= max(2, min(max_items, 3)):
+            break
+        if lab.casefold() in have:
+            continue
+        items.append((lab, _live_search_recommendation(lab)))
+        have.add(lab.casefold())
+    while len(items) < 2:
+        lab = CORE_FALLBACK_NUTRIENTS[len(items) % len(CORE_FALLBACK_NUTRIENTS)]
+        items.append((lab, _live_search_recommendation(lab)))
+    return items[: max(3, max_items)]
+
+
+def checkup_stack_cards_html(
+    picks: Sequence[tuple[str, Recommendation]],
+    *,
+    header: str,
+    live_price_label: str,
+) -> str:
+    """Self-contained HTML for 2–3 stack cards (always visible; no Streamlit hide)."""
+    cards: list[str] = []
+    for idx, (nlabel, rec) in enumerate(picks[:3], start=1):
+        brand = html.escape((rec.brand or "AU pick").strip())
+        name = html.escape((rec.product_name or nlabel or "Supplement").strip())
+        ingredient = html.escape((rec.main_ingredient or nlabel or "").strip())
+        strength = html.escape((getattr(rec, "strength", None) or "").strip())
+        nlab = html.escape((nlabel or "").strip() or "Pick")
+        href = (rec.product_url or rec.offline_product_url or "").strip()
+        if not href.startswith("http"):
+            href = (
+                "https://www.chemistwarehouse.com.au/search?searchtext="
+                + quote_plus(f"{rec.brand or ''} {rec.product_name or nlabel or ''}")
+            )
+        safe_href = html.escape(href, quote=True)
+        try:
+            price = float(rec.sale_price or 0)
+        except (TypeError, ValueError):
+            price = 0.0
+        price_bit = (
+            f"A${price:.2f}" if price > 0 else html.escape(live_price_label)
+        )
+        meta = " · ".join(x for x in (ingredient, strength, price_bit) if x)
+        cards.append(
+            (
+                '<div class="checkup-au-card" style="margin:0 0 0.65rem;padding:0.85rem 0.95rem;'
+                "border:1px solid #99F6E4;border-radius:14px;background:#FFFFFF;"
+                'box-sizing:border-box;">'
+                f'<p style="margin:0 0 0.2rem;font-size:0.68rem;font-weight:800;'
+                f'letter-spacing:0.04em;text-transform:uppercase;color:#0F766E;">'
+                f"{idx}. {nlab}</p>"
+                f'<p style="margin:0;font-size:0.95rem;font-weight:750;color:#0B1220;">'
+                f"{brand}</p>"
+                f'<p style="margin:0.15rem 0 0;font-size:0.88rem;font-weight:600;color:#334155;">'
+                f"{name}</p>"
+                f'<p style="margin:0.25rem 0 0.55rem;font-size:0.78rem;color:#64748B;">{meta}</p>'
+                f'<a href="{safe_href}" target="_blank" rel="noopener noreferrer" '
+                'style="display:inline-flex;align-items:center;justify-content:center;'
+                "min-height:42px;padding:0.4rem 0.9rem;border-radius:12px;background:#0F766E;"
+                'color:#FFFFFF;font-weight:700;text-decoration:none;">'
+                f"{html.escape(live_price_label)} →</a>"
+                "</div>"
+            )
+        )
+    return (
+        f'<div class="checkup-au-stack">'
+        f'<p class="scan-meta" style="font-weight:750;color:#0F766E;margin:0 0 0.55rem;">'
+        f"{html.escape(header)}</p>"
+        + "".join(cards)
+        + "</div>"
+    )
