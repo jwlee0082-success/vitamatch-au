@@ -6655,6 +6655,9 @@ def emerald_summary_header_html(
     meta: str = "",
 ) -> str:
     """Clean emerald text card — used when no reliable packshot URL exists."""
+    # Assign outside f-strings — nested quotes break on Python 3.11 (Railway).
+    brand_label = brand or "VitaMatch"
+    title_label = product or ingredient or "Supplement"
     strength_bit = (
         f'<span class="scan-pill">{esc(strength)}</span>' if strength else ""
     )
@@ -6662,8 +6665,8 @@ def emerald_summary_header_html(
         '<div class="emerald-header-card">'
         '<div class="emerald-header-accent" aria-hidden="true"></div>'
         '<div class="emerald-header-body">'
-        f'<p class="emerald-brand">{esc(brand or "VitaMatch")}</p>'
-        f"<h3>{esc(product or ingredient or "Supplement")}</h3>"
+        f'<p class="emerald-brand">{esc(brand_label)}</p>'
+        f"<h3>{esc(title_label)}</h3>"
         '<div class="scan-info-pills">'
         + (
             f'<span class="scan-pill">{esc(ingredient)}</span>'
@@ -6709,10 +6712,12 @@ def scan_hero_media_html(
         "var f=this.nextElementSibling;if(f){f.style.display='block';}"
         "var c=f&&f.nextElementSibling;if(c){c.style.display='none';}"
     )
+    brand_label = brand or "VitaMatch"
+    title_label = product or ingredient or "Supplement"
     caption = (
         '<div class="scan-packshot-caption">'
-        f'<p class="emerald-brand">{esc(brand or "VitaMatch")}</p>'
-        f"<h3>{esc(product or ingredient or 'Supplement')}</h3>"
+        f'<p class="emerald-brand">{esc(brand_label)}</p>'
+        f"<h3>{esc(title_label)}</h3>"
         '<div class="scan-info-pills">'
         + (f'<span class="scan-pill">{esc(ingredient)}</span>' if ingredient else "")
         + (f'<span class="scan-pill">{esc(strength)}</span>' if strength else "")
