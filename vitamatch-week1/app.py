@@ -7611,6 +7611,8 @@ def _reset_scan_session(*, full: bool = False) -> None:
     st.session_state.scan_status_note = ""
     st.session_state.scan_status_kind = ""
     st.session_state.scan_demo_reason = ""
+    st.session_state.pop("_scan_analyzed_fp", None)
+    st.session_state.pop("scan_photo_fresh", None)
     if full:
         st.session_state.scan_result = None
         st.session_state.scan_query = ""
@@ -7701,6 +7703,8 @@ def _execute_checkup_analyse(
             "compress_fail": "checkup_status_compress",
         }.get(status, "checkup_status_fail")
         st.session_state["_checkup_analyze_err"] = fail_key
+        st.session_state["_checkup_analyzed_fp"] = _checkup_input_fingerprint(pdf_file)
+        st.session_state.pop("checkup_photo_fresh", None)
         st.rerun()
         return
 
@@ -7732,6 +7736,125 @@ def _execute_checkup_analyse(
         st.session_state["_checkup_analyze_ok"] = (
             "cache" if status == "cache_hit" else "ok"
         )
+    # Mark this input as analysed so auto-trigger does not loop.
+    st.session_state["_checkup_analyzed_fp"] = _checkup_input_fingerprint()
+    st.session_state.pop("checkup_photo_fresh", None)
+    st.rerun()
+
+
+def _scan_photo_fingerprint() -> str:
+    """Stable id for the current bottle JPEG so auto-analyse runs once per shot."""
+    b64 = st.session_state.get("scan_compressed_b64")
+    ts = st.session_state.get("_scan_compress_ts")
+    if not isinstance(b64, str) or len(b64) < 32:
+        return ""
+    return f"{ts}:{len(b64)}:{b64[:24]}:{b64[-24:]}"
+
+
+def _checkup_input_fingerprint(pdf_file: Any = None) -> str:
+    b64 = st.session_state.get("checkup_compressed_b64")
+    ts = st.session_state.get("_checkup_compress_ts")
+    if isinstance(b64, str) and len(b64) >= 32:
+        return f"img:{ts}:{len(b64)}:{b64[:24]}:{b64[-24:]}"
+    if pdf_file is not None:
+        name = str(getattr(pdf_file, "name", "") or "report.pdf")
+        try:
+            size = len(pdf_file.getvalue())
+        except Exception:  # noqa: BLE001
+            size = 0
+        return f"pdf:{name}:{size}"
+    return ""
+
+
+def _execute_bottle_analyse(
+    *,
+    lang: str,
+    compressed: dict[str, Any] | None = None,
+) -> None:
+    """Run bottle Vision once in the current script run (auto or 1-click)."""
+    if st.session_state.get("_scan_analyzing"):
+        return
+    has_key = vision_keys_present()
+    b64 = None
+    mime = "image/jpeg"
+    filename_hint = ""
+    if isinstance(compressed, dict) and isinstance(compressed.get("b64"), str):
+        b64 = compressed.get("b64")
+        mime = str(compressed.get("mime") or "image/jpeg")
+        filename_hint = str(compressed.get("name") or "")
+    if not isinstance(b64, str) or len(b64) < 32:
+        b64 = st.session_state.get("scan_compressed_b64")
+        mime = str(st.session_state.get("scan_compressed_mime") or "image/jpeg")
+        filename_hint = str(st.session_state.get("scan_compressed_name") or "")
+    if not isinstance(b64, str) or len(b64) < 32:
+        return
+
+    fp = _scan_photo_fingerprint()
+    st.session_state["_scan_analyzing"] = True
+    st.session_state["scan_photo_fresh"] = False
+    try:
+        try:
+            raw = base64.b64decode(b64)
+        except Exception:  # noqa: BLE001
+            raw = b""
+        with st.spinner(t("scan_analyzing", lang)):
+            with timed("scan_vision_analyze", detail=f"vision={has_key}"):
+                try:
+                    result = analyze_upload_or_fallback(
+                        raw,
+                        mime=mime,
+                        session_id=ensure_anon_session_id(),
+                        use_vision=has_key,
+                        filename_hint=filename_hint,
+                        lang=lang,
+                    )
+                except Exception:  # noqa: BLE001
+                    result = None
+    finally:
+        _clear_scan_flow_locks(keep_photo=True)
+
+    busy_kinds = {
+        "auth_error",
+        "quota_error",
+        "http_error",
+        "network_error",
+        "sdk_error",
+        "error",
+        "no_key",
+        "fallback",
+        "timeout",
+        "parse_error",
+    }
+    if result is None:
+        from scan_bottle import fallback_scan_from_hint
+
+        fb, _hint = fallback_scan_from_hint(filename_hint)
+        _persist_scan(fb)
+        st.session_state.scan_inline_result = True
+        st.session_state.scan_status_kind = "partial"
+        st.session_state.scan_status_note = t("scan_partial_note", lang)
+        st.session_state.scan_demo_reason = t("scan_partial_note", lang)
+    else:
+        _persist_scan(result.scan)
+        st.session_state.scan_inline_result = True
+        st.session_state.scan_status_kind = result.status
+        if result.status in {"vision", "cache", "search"}:
+            st.session_state.scan_status_note = result.message(lang)
+            st.session_state.scan_demo_reason = ""
+            st.session_state.pop("scan_compressed_b64", None)
+        elif result.status == "partial" or (
+            result.scan is not None and result.status in busy_kinds
+        ):
+            st.session_state.scan_status_kind = "partial"
+            st.session_state.scan_status_note = t("scan_partial_note", lang)
+            st.session_state.scan_demo_reason = t("scan_partial_note", lang)
+        else:
+            st.session_state.scan_status_note = result.message(lang)
+            st.session_state.scan_demo_reason = result.message(lang)
+
+    if fp:
+        st.session_state["_scan_analyzed_fp"] = fp
+    st.session_state.pop("scan_photo_fresh", None)
     st.rerun()
 
 
@@ -7772,11 +7895,12 @@ def render_compress_capture(
         key=key,
         default=None,
     )
-    # Persist new JPEG into session. Same-photo re-emits return False from
-    # _consume_compress_component_value so Analyse clicks are not swallowed by
-    # an extra st.rerun() in the same script run.
+    # Persist new JPEG into session. Mark photo_fresh so callers can auto-analyse
+    # in THIS run (no extra confirm click / pending state).
     if _consume_compress_component_value(payload, prefix=prefix):
-        st.rerun()
+        st.session_state[f"{prefix}_photo_fresh"] = True
+        # Clear prior "already analysed" fingerprint so the new shot always runs.
+        st.session_state.pop(f"_{prefix}_analyzed_fp", None)
     b64 = st.session_state.get(f"{prefix}_compressed_b64")
     if not isinstance(b64, str) or not b64:
         render_inapp_browser_banner(lang)
@@ -9471,9 +9595,23 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                 key=f"{key_prefix}_pdf_upload",
                 label_visibility="collapsed",
             )
-            # Keep session JPEG aligned with compress-capture (Ready ↔ Analyse).
+            # Keep session JPEG aligned with compress-capture.
             _sync_checkup_compressed_from_capture(compressed)
             ready = _checkup_has_analyze_input(pdf_file)
+
+            # Track PDF identity so a new upload auto-triggers analysis once.
+            if pdf_file is not None:
+                try:
+                    pdf_fp = (
+                        f"pdf:{getattr(pdf_file, 'name', '')}:"
+                        f"{len(pdf_file.getvalue())}"
+                    )
+                except Exception:  # noqa: BLE001
+                    pdf_fp = f"pdf:{getattr(pdf_file, 'name', '')}"
+                if pdf_fp != st.session_state.get("_checkup_pdf_fp"):
+                    st.session_state["_checkup_pdf_fp"] = pdf_fp
+                    st.session_state["checkup_photo_fresh"] = True
+                    st.session_state.pop("_checkup_analyzed_fp", None)
 
             err_key = st.session_state.pop("_checkup_analyze_err", None)
             if isinstance(err_key, str) and err_key:
@@ -9537,20 +9675,28 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                         st.session_state["_checkup_focus_pick"] = True
                         st.rerun()
 
-            # Drop leftover multi-phase locks so the CTA never stays stuck.
+
+            # Auto-analyse on new photo/PDF — no pending/confirm second click.
             if not st.session_state.get("_checkup_analyzing"):
                 _clear_checkup_analyze_locks()
+            cfp = _checkup_input_fingerprint(pdf_file)
+            already = bool(cfp) and cfp == st.session_state.get("_checkup_analyzed_fp")
+            fresh = bool(st.session_state.pop("checkup_photo_fresh", False))
+            has_result = CheckupResult.from_session_dict(
+                st.session_state.get("checkup_result")
+            ) is not None
+            if ready and cfp and not already and (fresh or not has_result):
+                _execute_checkup_analyse(lang=lang, pdf_file=pdf_file)
+                return
 
-            # Fixed key — never vary with key_prefix (avoids click loss on remount).
             ANALYSE_BTN_KEY = "checkup_analyze_btn"
             st.markdown(
                 '<div class="checkup-analyze-mark" aria-hidden="true"></div>'
                 '<div class="checkup-analyze-wrap" aria-hidden="true"></div>',
                 unsafe_allow_html=True,
             )
-            # Never disable when JPEG/PDF is present — disabled flicker ate taps.
-            # When not ready, still allow the click so we can show a clear warning
-            # instead of silently ignoring touches on a greyed-out control.
+            if ready and not has_result:
+                st.caption(t("checkup_auto_analyze_hint", lang))
             clicked = st.button(
                 t("checkup_analyze", lang),
                 key=ANALYSE_BTN_KEY,
@@ -9558,17 +9704,15 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                 use_container_width=True,
                 disabled=False,
             )
-
             if clicked:
-                st.session_state["_checkup_analyze_click"] = True
-                # Re-sync in the click branch — do not wait for another rerender.
-                _sync_checkup_compressed_from_capture(compressed)
                 if not _checkup_has_analyze_input(pdf_file):
                     st.warning(t("checkup_analyze_need_file", lang))
                     _clear_checkup_analyze_locks()
                 else:
-                    # Same-run Vision — no pending flag / second click.
+                    st.session_state.pop("_checkup_analyzed_fp", None)
+                    _sync_checkup_compressed_from_capture(compressed)
                     _execute_checkup_analyse(lang=lang, pdf_file=pdf_file)
+                    return
         else:
             st.caption(t("checkup_consent_need", lang))
             _clear_checkup_analyze_locks()
@@ -10116,8 +10260,18 @@ def render_scan_mode() -> None:
 
     compressed = render_compress_capture(key="scan_compress_capture", prefix="scan")
 
-    if compressed is not None:
-        st.caption(t("scan_analyze_hint", lang))
+    # Auto-analyse as soon as a new compressed photo lands (no 2nd confirm click).
+    fp = _scan_photo_fingerprint()
+    already = bool(fp) and fp == st.session_state.get("_scan_analyzed_fp")
+    fresh = bool(st.session_state.pop("scan_photo_fresh", False))
+    if compressed is not None and fp and not already and (
+        fresh or not st.session_state.get("scan_inline_result")
+    ):
+        _execute_bottle_analyse(lang=lang, compressed=compressed)
+        return
+
+    if compressed is not None and not st.session_state.get("scan_inline_result"):
+        st.caption(t("scan_auto_analyze_hint", lang))
         if st.button(
             t("scan_analyze_btn", lang),
             key="scan_analyze_btn",
@@ -10125,72 +10279,9 @@ def render_scan_mode() -> None:
             type="primary",
             disabled=False,
         ):
-            try:
-                raw = base64.b64decode(compressed["b64"])
-            except Exception:  # noqa: BLE001
-                raw = b""
-            mime = str(compressed.get("mime") or "image/jpeg")
-            filename_hint = str(compressed.get("name") or "")
-            st.session_state["_scan_analyzing"] = True
-            with st.spinner(t("scan_analyzing", lang)):
-                with timed("scan_vision_analyze", detail=f"vision={has_key}"):
-                    try:
-                        result = analyze_upload_or_fallback(
-                            raw,
-                            mime=mime,
-                            session_id=ensure_anon_session_id(),
-                            use_vision=has_key,
-                            filename_hint=filename_hint,
-                            lang=lang,
-                        )
-                    except Exception as exc:  # noqa: BLE001
-                        st.warning(t("vision_busy", lang))
-                        st.caption(f"{type(exc).__name__}")
-                        result = None
-            _clear_scan_flow_locks(keep_photo=True)
-            if result is None:
-                # Soft partial from filename — never a hard miss screen.
-                from scan_bottle import fallback_scan_from_hint
-
-                fb, _hint = fallback_scan_from_hint(filename_hint)
-                _persist_scan(fb)
-                st.session_state.scan_inline_result = True
-                st.session_state.scan_status_kind = "partial"
-                st.session_state.scan_status_note = t("scan_partial_note", lang)
-                st.session_state.scan_demo_reason = t("scan_partial_note", lang)
-                st.rerun()
-                return
-            _persist_scan(result.scan)
-            st.session_state.scan_inline_result = True
-            st.session_state.scan_status_kind = result.status
-            # Consumer-facing note — never dump raw API/exception text.
-            busy_kinds = {
-                "auth_error",
-                "quota_error",
-                "http_error",
-                "network_error",
-                "sdk_error",
-                "error",
-                "no_key",
-                "fallback",
-                "timeout",
-                "parse_error",
-            }
-            if result.status in {"vision", "cache", "search"}:
-                st.session_state.scan_status_note = result.message(lang)
-                st.session_state.scan_demo_reason = ""
-                st.session_state.pop("scan_compressed_b64", None)
-            elif result.status == "partial" or (
-                result.scan is not None and result.status in busy_kinds
-            ):
-                # Always keep a usable result; soft note + retake / manual pick.
-                st.session_state.scan_status_kind = "partial"
-                st.session_state.scan_status_note = t("scan_partial_note", lang)
-                st.session_state.scan_demo_reason = t("scan_partial_note", lang)
-            else:
-                st.session_state.scan_status_note = result.message(lang)
-                st.session_state.scan_demo_reason = result.message(lang)
-            st.rerun()
+            st.session_state.pop("_scan_analyzed_fp", None)
+            _execute_bottle_analyse(lang=lang, compressed=compressed)
+            return
 
     if st.session_state.get("scan_inline_result"):
         note = (st.session_state.get("scan_status_note") or "").strip()

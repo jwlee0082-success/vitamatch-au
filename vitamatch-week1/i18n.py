@@ -540,6 +540,11 @@ UI: dict[str, dict[str, str]] = {
      'en': 'Tap Analyze for ingredients, dose, and lowest deals.',
      'ko': '분석하면 성분·복용량·최저가가 표시됩니다.',
  },
+ 'scan_auto_analyze_hint': {
+     'zh': '照片就绪后会自动分析。需要时也可再点一次下方按钮。',
+     'en': 'Analysis starts automatically once your photo is ready. Use the button only if you need a re-run.',
+     'ko': '사진이 준비되면 자동으로 분석합니다. 필요할 때만 아래 버튼으로 다시 실행하세요.',
+ },
  'scan_fallback_note': {'zh': '已切换到免费样例 / 文本搜索路径（未计费调用 Vision）。',
                         'en': 'Fell back to free sample / text search (no billable Vision call).',
                         'ko': '무료 샘플 / 텍스트 검색 경로로 전환했습니다 (Vision 과금 호출 없음).'},
@@ -1088,6 +1093,11 @@ UI: dict[str, dict[str, str]] = {
  'checkup_analyze': {'zh': '分析报告（不保存文件）',
                      'en': 'Analyse report (file not saved)',
                      'ko': '결과지 분석 (파일 저장 없음)'},
+ 'checkup_auto_analyze_hint': {
+     'zh': '照片/文件就绪后会自动分析。需要时也可再点一次下方按钮。',
+     'en': 'Analysis starts automatically after your photo/file is ready. Use the button only if you need a re-run.',
+     'ko': '사진/파일이 준비되면 자동으로 분석합니다. 필요할 때만 아래 버튼으로 다시 실행하세요.',
+ },
  'checkup_analyzing': {
      'zh': '正在分析报告…',
      'en': 'Analysing report...',
