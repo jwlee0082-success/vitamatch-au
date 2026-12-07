@@ -797,9 +797,9 @@ def checkup_stack_cards_html(
     live_price_label: str,
 ) -> str:
     """SSOT HTML emitter for Checkup ④ — sanitizes title/meta/CTA in one place."""
-    # Keep the live-price CTA short enough for mobile nowrap.
+    # Keep the live-price CTA short enough for mobile nowrap (≤ ~20 chars + arrow).
     cta_label = re.sub(r"\s+", " ", (live_price_label or "").strip()) or "Check live price"
-    if len(cta_label) > 24:
+    if len(cta_label) > 20:
         cta_label = "Check live price"
     cta_style = (
         "display:inline-flex;align-items:center;justify-content:center;"
