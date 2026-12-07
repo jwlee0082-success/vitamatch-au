@@ -1709,68 +1709,108 @@ st.markdown(
     line-height: 1.6 !important;
     font-weight: 400 !important;
   }
-  /* Checkup nutrient pickers — compact 2-col chips (not tall full-width CTAs) */
+  /* Checkup nutrient pickers — real compact pills (not tall full-width CTAs) */
   div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark)
-    div[data-testid="stHorizontalBlock"] {
-    gap: 0.4rem !important;
-    margin-bottom: 0.35rem !important;
+    [data-testid="stPills"] {
+    margin: 0.15rem 0 0.55rem !important;
   }
   div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark)
-    .stButton > button,
+    [data-testid="stPills"] > div {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 0.35rem 0.4rem !important;
+    align-items: center !important;
+  }
   div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark)
-    div.stButton > button {
-    min-height: 36px !important;
+    [data-testid="stPills"] button,
+  div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark)
+    [data-testid="stPills"] label {
+    display: inline-flex !important;
+    width: auto !important;
+    min-height: 30px !important;
     height: auto !important;
-    max-height: none !important;
-    padding: 0.32rem 0.55rem !important;
-    font-size: 0.76rem !important;
-    font-weight: 700 !important;
-    line-height: 1.25 !important;
+    max-width: 100% !important;
+    padding: 0.22rem 0.7rem !important;
+    margin: 0 !important;
     border-radius: 999px !important;
-    white-space: normal !important;
-    overflow: visible !important;
-    text-overflow: unset !important;
+    font-size: 0.74rem !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
   }
-  /* Checkup ④ AU stack cards — full product names, no mid-word ellipsis */
+  /* Checkup ④ AU stack cards — full product titles wrap; never mid-cut */
+  div[data-testid="stMarkdownContainer"]:has(.checkup-au-stack),
+  div[data-testid="stMarkdownContainer"]:has(.checkup-au-card),
   .checkup-au-stack,
   .checkup-au-card,
-  .checkup-au-card p,
-  .checkup-au-card a,
-  .scan-block .checkup-au-card p {
-    white-space: normal !important;
+  .checkup-au-card *,
+  .scan-block .checkup-au-card,
+  .scan-block .checkup-au-card p,
+  .scan-block .checkup-au-card a {
     overflow: visible !important;
-    text-overflow: unset !important;
+    text-overflow: clip !important;
+    white-space: normal !important;
     -webkit-line-clamp: unset !important;
     line-clamp: unset !important;
-    overflow-wrap: anywhere !important;
-    word-break: break-word !important;
+    max-height: none !important;
+  }
+  .checkup-au-card {
+    padding: 0.95rem 1rem !important;
+    margin: 0 0 0.75rem !important;
+    box-sizing: border-box !important;
   }
   .checkup-au-card .au-product-name {
-    font-size: 0.92rem !important;
+    display: block !important;
+    font-size: clamp(0.88rem, 3.6vw, 0.98rem) !important;
     font-weight: 650 !important;
-    line-height: 1.35 !important;
+    line-height: 1.4 !important;
     color: #0B1220 !important;
-    margin: 0.12rem 0 0 !important;
+    margin: 0.15rem 0 0 !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    white-space: normal !important;
+    overflow-wrap: break-word !important;
+    word-break: normal !important;
+    hyphens: manual !important;
   }
   .checkup-au-card .au-brand {
-    font-size: 0.72rem !important;
+    display: block !important;
+    font-size: 0.7rem !important;
     font-weight: 800 !important;
     letter-spacing: 0.04em !important;
     text-transform: uppercase !important;
     color: #64748B !important;
     margin: 0 !important;
+    white-space: normal !important;
   }
   .checkup-au-card .au-meta {
+    display: block !important;
     font-size: 0.78rem !important;
     color: #64748B !important;
-    margin: 0.28rem 0 0.55rem !important;
-    line-height: 1.35 !important;
+    margin: 0.3rem 0 0.6rem !important;
+    line-height: 1.4 !important;
+    white-space: normal !important;
   }
   .checkup-au-card .au-cta-row {
     display: flex !important;
     flex-wrap: wrap !important;
     align-items: center !important;
-    gap: 0.45rem !important;
+    justify-content: space-between !important;
+    gap: 0.5rem 0.65rem !important;
+  }
+  .checkup-au-card .au-cta-row a {
+    flex: 1 1 11rem !important;
+    min-height: 42px !important;
+    padding: 0.45rem 0.85rem !important;
+    box-sizing: border-box !important;
+    text-align: center !important;
+  }
+  .checkup-au-card .au-price {
+    flex: 0 0 auto !important;
+    font-size: 0.95rem !important;
+    font-weight: 750 !important;
+    color: #0F766E !important;
+    white-space: nowrap !important;
   }
   .checkup-pick-wrap .vm-panel-title {
     font-size: clamp(18px, 4.4vw, 20px) !important;
@@ -9959,7 +9999,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         )
     st.markdown("</div>", unsafe_allow_html=True)
 
-    # Nutrient chips — compact 2-column grid (not a tall single-column stack)
+    # Nutrient chips — compact inline-flex pills (wrap), never tall full-width buttons
     st.markdown(
         (
             '<div class="checkup-nutrient-pick-mark" aria-hidden="true"></div>'
@@ -9968,29 +10008,24 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         ),
         unsafe_allow_html=True,
     )
-    for row_start in range(0, len(unique_chips), 2):
-        row_labels = unique_chips[row_start : row_start + 2]
-        chip_cols = st.columns(2, gap="small")
-        for j, label in enumerate(row_labels):
-            on = label in selected
-            with chip_cols[j]:
-                clicked = st.button(
-                    f"{'✓ ' if on else ''}{label}",
-                    key=f"{pick_key}_chip_{row_start + j}_{label}",
-                    use_container_width=True,
-                    type="primary" if on else "secondary",
-                )
-            if clicked:
-                if on and len(selected) > 1:
-                    selected = [x for x in selected if x != label]
-                elif not on:
-                    selected = selected + [label]
-                st.session_state[pick_key] = selected
-                st.rerun()
-    # Keep selected in session even if button column order shifts
-    stack_nutrients = [
+    default_pills = [
         n for n in (selected or default_sel or unique_chips[:3]) if n in unique_chips
     ] or list(unique_chips[:3])
+    picked = st.pills(
+        t("checkup_pick_nutrients", lang),
+        options=unique_chips,
+        selection_mode="multi",
+        default=default_pills,
+        key=f"{pick_key}_pills",
+        label_visibility="collapsed",
+        width="content",
+        wrap=True,
+    )
+    selected = [n for n in (picked or []) if n in unique_chips]
+    if not selected:
+        selected = list(default_pills)
+    st.session_state[pick_key] = selected
+    stack_nutrients = list(selected)[: max(1, len(unique_chips))]
     st.session_state.checkup_selected_nutrients = list(stack_nutrients)
     st.session_state.checkup_show_deals = True
     st.session_state.selected_nutrients = list(stack_nutrients)
@@ -10076,14 +10111,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         ),
         unsafe_allow_html=True,
     )
-    # Compact tracked live-price buttons (short labels — product titles live in HTML cards).
-    for idx, (_nlabel, row) in enumerate(picks, start=1):
-        render_tracked_deal_button(
-            row,
-            flow_type="checkup_stack",
-            key=f"{key_prefix}_stack_{idx}_{row.product_id}",
-            label=t("check_live_price_stock", lang),
-        )
+    # Live-price CTAs live inside checkup-au-card HTML — no extra full-width Streamlit buttons.
 
     c1, c2 = st.columns(2)
     with c1:

@@ -273,10 +273,10 @@ _STACK_QUERY_EXPAND: dict[str, tuple[str, ...]] = {
 _CURATED_AU_PICKS: dict[str, dict[str, str]] = {
     "omega-3": {
         "brand": "Blackmores",
-        "product_name": "Odourless Fish Oil",
+        "product_name": "Odourless Fish Oil 1000mg",
         "ingredient": "Omega-3",
         "strength": "1000 mg",
-        "search": "Blackmores Odourless Fish Oil",
+        "search": "Blackmores Odourless Fish Oil 1000mg",
     },
     "chromium": {
         "brand": "Nature's Own",
@@ -386,6 +386,9 @@ def _full_product_title(brand: str, product_name: str) -> str:
     """Join brand + product without duplicating or mid-cutting the title."""
     b = re.sub(r"\s+", " ", (brand or "").strip())
     n = re.sub(r"\s+", " ", (product_name or "").strip())
+    # Drop dangling hyphen/ellipsis from catalog or CSS mid-cuts.
+    n = re.sub(r"[\s.…]+$", "", n)
+    n = re.sub(r"[-–—]\s*$", "", n).strip()
     if not b:
         return n
     if not n:
@@ -393,6 +396,42 @@ def _full_product_title(brand: str, product_name: str) -> str:
     if n.casefold().startswith(b.casefold()):
         return n
     return f"{b} {n}".strip()
+
+
+def _looks_truncated_title(text: str) -> bool:
+    raw = (text or "").strip()
+    if not raw:
+        return True
+    if raw.endswith(("-", "–", "—", "…", "...")):
+        return True
+    # Mid-cut like "… Fish Oil Omega-" (ends mid-token).
+    if re.search(r"(?i)\bomega-$", raw):
+        return True
+    return False
+
+
+def _display_brand_and_title(
+    rec: Recommendation,
+    nlabel: str,
+) -> tuple[str, str]:
+    """Prefer complete titles — repair truncated catalog fragments via curated AU picks."""
+    brand = re.sub(r"\s+", " ", (rec.brand or "").strip())
+    raw_title = re.sub(
+        r"\s+", " ", (getattr(rec, "raw_title", None) or "").strip()
+    )
+    name = re.sub(r"\s+", " ", (rec.product_name or "").strip())
+    # Prefer a fuller retailer raw_title when product_name is a fragment.
+    if raw_title and (
+        _looks_truncated_title(name)
+        or len(raw_title) > len(name) + 3
+    ):
+        name = raw_title
+    full = _full_product_title(brand, name or nlabel)
+    if _looks_truncated_title(name) or _looks_truncated_title(full) or len(full) < 8:
+        curated = _live_search_recommendation(nlabel)
+        brand = curated.brand or brand or "AU pick"
+        full = _full_product_title(brand, curated.product_name or nlabel)
+    return brand or "AU pick", full
 
 
 def _live_search_recommendation(label: str) -> Recommendation:
@@ -659,10 +698,13 @@ def checkup_stack_cards_html(
 ) -> str:
     """Self-contained HTML for up to 3 stack cards (full names; no ellipsis)."""
     cards: list[str] = []
+    name_style = (
+        "display:block;margin:0.15rem 0 0;font-size:0.95rem;font-weight:650;"
+        "line-height:1.4;color:#0B1220;overflow:visible;text-overflow:clip;"
+        "white-space:normal;overflow-wrap:break-word;word-break:normal;hyphens:manual;"
+    )
     for idx, (nlabel, rec) in enumerate(list(picks)[:3], start=1):
-        brand_raw = (rec.brand or "AU pick").strip()
-        name_raw = (rec.product_name or nlabel or "Supplement").strip()
-        full_title = _full_product_title(brand_raw, name_raw)
+        brand_raw, full_title = _display_brand_and_title(rec, nlabel or "Pick")
         brand = html.escape(brand_raw)
         full = html.escape(full_title)
         ingredient = html.escape((rec.main_ingredient or nlabel or "").strip())
@@ -679,44 +721,51 @@ def checkup_stack_cards_html(
             price = float(rec.sale_price or 0)
         except (TypeError, ValueError):
             price = 0.0
-        price_html = (
-            f'<span style="font-weight:750;color:#0F766E;">A${price:.2f}</span>'
-            if price > 0
-            else f'<span style="font-weight:650;color:#64748B;">{html.escape(live_price_label)}</span>'
-        )
+        if price > 0:
+            price_html = f'<span class="au-price">A${price:.2f}</span>'
+        else:
+            price_html = (
+                '<span class="au-price" style="color:#64748B;font-size:0.8rem;'
+                'font-weight:650;">Live check</span>'
+            )
         meta_bits = [x for x in (ingredient, strength) if x]
         meta = " · ".join(meta_bits)
         cards.append(
             (
-                '<div class="checkup-au-card" style="margin:0 0 0.7rem;padding:0.9rem 1rem;'
+                '<div class="checkup-au-card" style="margin:0 0 0.75rem;padding:0.95rem 1rem;'
                 "border:1px solid #99F6E4;border-radius:14px;background:#FFFFFF;"
-                'box-sizing:border-box;">'
+                'box-sizing:border-box;overflow:visible;">'
                 f'<p style="margin:0 0 0.35rem;font-size:0.68rem;font-weight:800;'
                 f'letter-spacing:0.04em;text-transform:uppercase;color:#0F766E;'
-                f'white-space:normal;">{idx}. {nlab}</p>'
-                f'<p class="au-brand">{brand}</p>'
-                f'<p class="au-product-name">{full}</p>'
+                f'white-space:normal;overflow:visible;">{idx}. {nlab}</p>'
+                f'<p class="au-brand" style="display:block;margin:0;white-space:normal;'
+                f'overflow:visible;">{brand}</p>'
+                f'<p class="au-product-name" style="{name_style}">{full}</p>'
                 + (
-                    f'<p class="au-meta">{meta}</p>'
+                    f'<p class="au-meta" style="display:block;white-space:normal;'
+                    f'overflow:visible;">{meta}</p>'
                     if meta
-                    else '<p class="au-meta" style="margin:0.28rem 0 0.55rem;">&nbsp;</p>'
+                    else '<p class="au-meta" style="margin:0.3rem 0 0.6rem;">&nbsp;</p>'
                 )
-                + '<div class="au-cta-row">'
-                f'<a href="{safe_href}" target="_blank" rel="noopener noreferrer" '
-                'style="display:inline-flex;align-items:center;justify-content:center;'
-                "min-height:40px;padding:0.4rem 0.85rem;border-radius:12px;background:#0F766E;"
-                "color:#FFFFFF;font-weight:700;text-decoration:none;white-space:normal;"
-                'font-size:0.82rem;">'
-                f"{html.escape(live_price_label)} →</a>"
-                f"{price_html}"
-                "</div>"
-                "</div>"
+                + (
+                    '<div class="au-cta-row" style="display:flex;flex-wrap:wrap;'
+                    'align-items:center;justify-content:space-between;gap:0.5rem 0.65rem;">'
+                    f'<a href="{safe_href}" target="_blank" rel="noopener noreferrer" '
+                    'style="display:inline-flex;align-items:center;justify-content:center;'
+                    "flex:1 1 11rem;min-height:42px;padding:0.45rem 0.85rem;border-radius:12px;"
+                    "background:#0F766E;color:#FFFFFF;font-weight:700;text-decoration:none;"
+                    'white-space:normal;font-size:0.82rem;box-sizing:border-box;">'
+                    f"{html.escape(live_price_label)} →</a>"
+                    f"{price_html}"
+                    "</div>"
+                )
+                + "</div>"
             )
         )
     return (
-        f'<div class="checkup-au-stack">'
+        f'<div class="checkup-au-stack" style="overflow:visible;white-space:normal;">'
         f'<p class="scan-meta" style="font-weight:750;color:#0F766E;margin:0 0 0.55rem;'
-        f'white-space:normal;">{html.escape(header)}</p>'
+        f'white-space:normal;overflow:visible;">{html.escape(header)}</p>'
         + "".join(cards)
         + "</div>"
     )
