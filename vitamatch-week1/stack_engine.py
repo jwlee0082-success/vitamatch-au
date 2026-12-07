@@ -289,7 +289,7 @@ _CURATED_AU_PICKS: dict[str, dict[str, str]] = {
         "brand": "Nature's Own",
         "product_name": "Vitamin B3",
         "ingredient": "Niacin",
-        "strength": "Vitamin B3",
+        "strength": "",
         "search": "Nature's Own Vitamin B3",
     },
     "vitamin d": {
@@ -303,14 +303,14 @@ _CURATED_AU_PICKS: dict[str, dict[str, str]] = {
         "brand": "Swisse",
         "product_name": "Ultiboost Magnesium",
         "ingredient": "Magnesium",
-        "strength": "Magnesium",
+        "strength": "",
         "search": "Swisse Ultiboost Magnesium",
     },
     "vitamin b12": {
         "brand": "Nature's Own",
         "product_name": "Vitamin B12",
         "ingredient": "Vitamin B12",
-        "strength": "B12",
+        "strength": "",
         "search": "Nature's Own Vitamin B12",
     },
 }
@@ -690,6 +690,72 @@ def guaranteed_stack_picks(
     return items[:limit]
 
 
+def _normalize_card_meta(
+    ingredient: str | None,
+    strength: str | None,
+    *,
+    nutrient_label: str | None = None,
+) -> str:
+    """One clean meta line — drop duplicate nutrient aliases like 'Vitamin B12 · B12'."""
+    ing = re.sub(r"\s+", " ", (ingredient or "").strip())
+    dose = re.sub(r"\s+", " ", (strength or "").strip())
+    label = re.sub(r"\s+", " ", (nutrient_label or "").strip())
+
+    def _key(text: str) -> str:
+        return "".join(ch for ch in text.casefold() if ch.isalnum())
+
+    alias_pairs = (
+        ("vitaminb12", "b12"),
+        ("b12", "vitaminb12"),
+        ("vitaminb3", "niacin"),
+        ("niacin", "vitaminb3"),
+        ("vitamind", "vitamind3"),
+        ("vitamind3", "vitamind"),
+        ("vitamind", "d3"),
+        ("d3", "vitamind"),
+        ("omega3", "fishoil"),
+        ("fishoil", "omega3"),
+    )
+
+    def _same_nutrient(a: str, b: str) -> bool:
+        ka, kb = _key(a), _key(b)
+        if not ka or not kb:
+            return False
+        if ka == kb or ka in kb or kb in ka:
+            return True
+        return (ka, kb) in alias_pairs
+
+    # Prefer a human nutrient name; fall back to label.
+    if not ing:
+        ing = label
+    if dose and _same_nutrient(ing, dose):
+        dose = ""
+    if dose and label and _same_nutrient(label, dose) and not re.search(
+        r"\d", dose
+    ):
+        dose = ""
+    # Strength must look like a real dose (mg / µg / IU / %), else drop aliases.
+    if dose and not re.search(
+        r"\d\s*(mg|mcg|µg|ug|iu|%|g)\b", dose, flags=re.I
+    ):
+        if _same_nutrient(ing or label, dose) or len(dose) <= 4:
+            dose = ""
+
+    bits = [x for x in (ing, dose) if x]
+    # Final de-dupe by normalized key while keeping first display form.
+    out: list[str] = []
+    seen: set[str] = set()
+    for bit in bits:
+        key = _key(bit)
+        if not key or key in seen:
+            continue
+        if any(_same_nutrient(bit, prev) for prev in out):
+            continue
+        seen.add(key)
+        out.append(bit)
+    return " · ".join(out)
+
+
 def checkup_stack_cards_html(
     picks: Sequence[tuple[str, Recommendation]],
     *,
@@ -703,12 +769,23 @@ def checkup_stack_cards_html(
         "line-height:1.4;color:#0B1220;overflow:visible;text-overflow:clip;"
         "white-space:normal;overflow-wrap:break-word;word-break:normal;hyphens:manual;"
     )
+    cta_style = (
+        "display:inline-flex;align-items:center;justify-content:center;"
+        "flex:1 1 auto;min-width:0;min-height:36px;padding:8px 12px;border-radius:12px;"
+        "background:#0F766E;color:#FFFFFF;font-weight:700;text-decoration:none;"
+        "white-space:nowrap;font-size:13px;line-height:1.2;box-sizing:border-box;"
+    )
     for idx, (nlabel, rec) in enumerate(list(picks)[:3], start=1):
         brand_raw, full_title = _display_brand_and_title(rec, nlabel or "Pick")
         brand = html.escape(brand_raw)
         full = html.escape(full_title)
-        ingredient = html.escape((rec.main_ingredient or nlabel or "").strip())
-        strength = html.escape((getattr(rec, "strength", None) or "").strip())
+        meta = html.escape(
+            _normalize_card_meta(
+                rec.main_ingredient,
+                getattr(rec, "strength", None),
+                nutrient_label=nlabel,
+            )
+        )
         nlab = html.escape((nlabel or "").strip() or "Pick")
         href = (rec.product_url or rec.offline_product_url or "").strip()
         if not href.startswith("http"):
@@ -722,14 +799,17 @@ def checkup_stack_cards_html(
         except (TypeError, ValueError):
             price = 0.0
         if price > 0:
-            price_html = f'<span class="au-price">A${price:.2f}</span>'
+            price_html = (
+                f'<span class="au-price" style="flex:0 0 auto;margin-left:0.35rem;'
+                f'font-size:0.95rem;font-weight:750;color:#0F766E;white-space:nowrap;">'
+                f"A${price:.2f}</span>"
+            )
         else:
             price_html = (
-                '<span class="au-price" style="color:#64748B;font-size:0.8rem;'
-                'font-weight:650;">Live check</span>'
+                '<span class="au-price" style="flex:0 0 auto;margin-left:0.35rem;'
+                'font-size:0.78rem;font-weight:650;color:#64748B;white-space:nowrap;">'
+                "Live check</span>"
             )
-        meta_bits = [x for x in (ingredient, strength) if x]
-        meta = " · ".join(meta_bits)
         cards.append(
             (
                 '<div class="checkup-au-card" style="margin:0 0 0.75rem;padding:0.95rem 1rem;'
@@ -748,13 +828,10 @@ def checkup_stack_cards_html(
                     else '<p class="au-meta" style="margin:0.3rem 0 0.6rem;">&nbsp;</p>'
                 )
                 + (
-                    '<div class="au-cta-row" style="display:flex;flex-wrap:wrap;'
-                    'align-items:center;justify-content:space-between;gap:0.5rem 0.65rem;">'
-                    f'<a href="{safe_href}" target="_blank" rel="noopener noreferrer" '
-                    'style="display:inline-flex;align-items:center;justify-content:center;'
-                    "flex:1 1 11rem;min-height:42px;padding:0.45rem 0.85rem;border-radius:12px;"
-                    "background:#0F766E;color:#FFFFFF;font-weight:700;text-decoration:none;"
-                    'white-space:normal;font-size:0.82rem;box-sizing:border-box;">'
+                    '<div class="au-cta-row" style="display:flex;flex-wrap:nowrap;'
+                    'align-items:center;justify-content:space-between;gap:0.5rem;">'
+                    f'<a class="au-cta" href="{safe_href}" target="_blank" '
+                    f'rel="noopener noreferrer" style="{cta_style}">'
                     f"{html.escape(live_price_label)} →</a>"
                     f"{price_html}"
                     "</div>"

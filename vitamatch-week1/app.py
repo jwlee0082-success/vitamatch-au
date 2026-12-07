@@ -1774,15 +1774,15 @@ st.markdown(
       font-size: 0.72rem !important;
     }
   }
-  /* Checkup ④ AU stack cards — full product titles wrap; never mid-cut */
+  /* Checkup ④ AU stack cards — full product titles wrap; never mid-cut.
+     Keep CTA links out of the white-space:normal blanket so button text stays 1 line. */
   div[data-testid="stMarkdownContainer"]:has(.checkup-au-stack),
   div[data-testid="stMarkdownContainer"]:has(.checkup-au-card),
   .checkup-au-stack,
   .checkup-au-card,
-  .checkup-au-card *,
   .scan-block .checkup-au-card,
-  .scan-block .checkup-au-card p,
-  .scan-block .checkup-au-card a {
+  .checkup-au-card p:not(.au-cta-row),
+  .scan-block .checkup-au-card p {
     overflow: visible !important;
     text-overflow: clip !important;
     white-space: normal !important;
@@ -1829,24 +1829,41 @@ st.markdown(
   }
   .checkup-au-card .au-cta-row {
     display: flex !important;
-    flex-wrap: wrap !important;
+    flex-wrap: nowrap !important;
     align-items: center !important;
     justify-content: space-between !important;
-    gap: 0.5rem 0.65rem !important;
+    gap: 0.5rem !important;
   }
-  .checkup-au-card .au-cta-row a {
-    flex: 1 1 11rem !important;
-    min-height: 42px !important;
-    padding: 0.45rem 0.85rem !important;
+  .checkup-au-card .au-cta-row a,
+  .checkup-au-card .au-cta-row a.au-cta {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    min-height: 36px !important;
+    height: auto !important;
+    padding: 8px 12px !important;
     box-sizing: border-box !important;
     text-align: center !important;
+    white-space: nowrap !important;
+    font-size: 13px !important;
+    line-height: 1.2 !important;
+    overflow: hidden !important;
+    text-overflow: clip !important;
   }
   .checkup-au-card .au-price {
     flex: 0 0 auto !important;
+    margin-left: 0.25rem !important;
     font-size: 0.95rem !important;
     font-weight: 750 !important;
     color: #0F766E !important;
     white-space: nowrap !important;
+  }
+  @media (max-width: 420px) {
+    .checkup-au-card .au-cta-row a,
+    .checkup-au-card .au-cta-row a.au-cta {
+      font-size: 13px !important;
+      padding: 8px 12px !important;
+      white-space: nowrap !important;
+    }
   }
   .checkup-pick-wrap .vm-panel-title {
     font-size: clamp(18px, 4.4vw, 20px) !important;
