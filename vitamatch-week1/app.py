@@ -1836,8 +1836,9 @@ st.markdown(
   }
   .checkup-au-card .au-cta-row a,
   .checkup-au-card .au-cta-row a.au-cta {
-    flex: 1 1 auto !important;
+    flex: 0 1 auto !important;
     min-width: 0 !important;
+    max-width: 100% !important;
     min-height: 36px !important;
     height: auto !important;
     padding: 8px 12px !important;
@@ -1846,7 +1847,7 @@ st.markdown(
     white-space: nowrap !important;
     font-size: 13px !important;
     line-height: 1.2 !important;
-    overflow: hidden !important;
+    overflow: visible !important;
     text-overflow: clip !important;
   }
   .checkup-au-card .au-price {

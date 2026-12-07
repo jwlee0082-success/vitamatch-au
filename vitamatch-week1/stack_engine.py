@@ -664,18 +664,17 @@ def guaranteed_stack_picks(
     catalog: list[dict[str, Any]] | None = None,
     max_items: int = 3,
 ) -> list[tuple[str, Recommendation]]:
-    """Always return 2–3 AU picks for Checkup ④ — never an empty list."""
-    limit = max(2, min(int(max_items or 3), 3))
+    """Return AU picks for selected nutrients only — no silent CORE_FALLBACK swap-in."""
+    limit = max(1, min(int(max_items or 3), 3))
+    labels = normalize_nutrient_labels(nutrient_labels)
     plan = build_stack_plan(
-        nutrient_labels,
+        labels or None,
         catalog=catalog,
         max_items=limit,
         max_price=80.0,
     )
     items = list(plan.items)
-    labels = normalize_nutrient_labels(nutrient_labels) or list(plan.nutrients)
-    if len(labels) < 2:
-        labels = list(dict.fromkeys(labels + list(CORE_FALLBACK_NUTRIENTS)))[:3]
+    # Keep the user's labels; fill only missing selected nutrients (never inject B12/D/Mg).
     have = {lab.casefold() for lab, _ in items}
     for lab in labels:
         if len(items) >= limit:
@@ -684,9 +683,10 @@ def guaranteed_stack_picks(
             continue
         items.append((lab, _live_search_recommendation(lab)))
         have.add(lab.casefold())
-    while len(items) < 2:
-        lab = CORE_FALLBACK_NUTRIENTS[len(items) % len(CORE_FALLBACK_NUTRIENTS)]
-        items.append((lab, _live_search_recommendation(lab)))
+    if not items:
+        # Empty selection only — curated core cards so ④ is never blank.
+        for lab in CORE_FALLBACK_NUTRIENTS[:limit]:
+            items.append((lab, _live_search_recommendation(lab)))
     return items[:limit]
 
 
@@ -704,18 +704,16 @@ def _normalize_card_meta(
     def _key(text: str) -> str:
         return "".join(ch for ch in text.casefold() if ch.isalnum())
 
-    alias_pairs = (
-        ("vitaminb12", "b12"),
-        ("b12", "vitaminb12"),
-        ("vitaminb3", "niacin"),
-        ("niacin", "vitaminb3"),
-        ("vitamind", "vitamind3"),
-        ("vitamind3", "vitamind"),
-        ("vitamind", "d3"),
-        ("d3", "vitamind"),
-        ("omega3", "fishoil"),
-        ("fishoil", "omega3"),
-    )
+    alias_pairs = {
+        frozenset({"vitaminb12", "b12"}),
+        frozenset({"vitaminb3", "niacin"}),
+        frozenset({"vitamind", "vitamind3"}),
+        frozenset({"vitamind", "d3"}),
+        frozenset({"vitamind3", "d3"}),
+        frozenset({"omega3", "fishoil"}),
+        frozenset({"omega3", "odourlessfishoil"}),
+        frozenset({"magnesium", "mg"}),
+    }
 
     def _same_nutrient(a: str, b: str) -> bool:
         ka, kb = _key(a), _key(b)
@@ -723,37 +721,73 @@ def _normalize_card_meta(
             return False
         if ka == kb or ka in kb or kb in ka:
             return True
-        return (ka, kb) in alias_pairs
+        return frozenset({ka, kb}) in alias_pairs
 
-    # Prefer a human nutrient name; fall back to label.
     if not ing:
         ing = label
-    if dose and _same_nutrient(ing, dose):
+    # Dose only when it looks like a real amount; drop nutrient aliases.
+    if dose and not re.search(r"\d", dose):
         dose = ""
-    if dose and label and _same_nutrient(label, dose) and not re.search(
-        r"\d", dose
-    ):
+    elif dose and _same_nutrient(ing or label, dose):
         dose = ""
-    # Strength must look like a real dose (mg / µg / IU / %), else drop aliases.
-    if dose and not re.search(
+    elif dose and not re.search(
         r"\d\s*(mg|mcg|µg|ug|iu|%|g)\b", dose, flags=re.I
     ):
-        if _same_nutrient(ing or label, dose) or len(dose) <= 4:
-            dose = ""
+        dose = ""
 
     bits = [x for x in (ing, dose) if x]
-    # Final de-dupe by normalized key while keeping first display form.
     out: list[str] = []
-    seen: set[str] = set()
     for bit in bits:
-        key = _key(bit)
-        if not key or key in seen:
-            continue
         if any(_same_nutrient(bit, prev) for prev in out):
             continue
-        seen.add(key)
         out.append(bit)
     return " · ".join(out)
+
+
+def _card_view(
+    rec: Recommendation,
+    nlabel: str,
+) -> dict[str, str]:
+    """Single display sanitizer for Checkup ④ cards — no truncation / alias dupes."""
+    brand, full_title = _display_brand_and_title(rec, nlabel or "Pick")
+    # Product line must not repeat the brand already shown above.
+    product = full_title
+    if brand and full_title.casefold().startswith(brand.casefold()):
+        product = full_title[len(brand) :].strip(" -–—·|/")
+    if not product:
+        product = full_title or nlabel or "Supplement"
+    # Last-resort repair if catalog still left a dangling cut.
+    if _looks_truncated_title(product) or _looks_truncated_title(full_title):
+        curated = _live_search_recommendation(nlabel)
+        brand = curated.brand or brand
+        product = curated.product_name or product
+        full_title = _full_product_title(brand, product)
+        if brand and full_title.casefold().startswith(brand.casefold()):
+            product = full_title[len(brand) :].strip(" -–—·|/") or product
+    meta = _normalize_card_meta(
+        rec.main_ingredient or getattr(rec, "health_tags", None),
+        getattr(rec, "strength", None),
+        nutrient_label=nlabel,
+    )
+    href = (rec.product_url or rec.offline_product_url or "").strip()
+    if not href.startswith("http"):
+        href = (
+            "https://www.chemistwarehouse.com.au/search?searchtext="
+            + quote_plus(full_title or f"{brand} {product}" or nlabel or "vitamin")
+        )
+    try:
+        price = float(rec.sale_price or 0)
+    except (TypeError, ValueError):
+        price = 0.0
+    return {
+        "nutrient": (nlabel or "Pick").strip() or "Pick",
+        "brand": brand or "AU pick",
+        "product": product,
+        "meta": meta,
+        "href": href,
+        "price": f"A${price:.2f}" if price > 0 else "Live check",
+        "has_price": "1" if price > 0 else "",
+    }
 
 
 def checkup_stack_cards_html(
@@ -762,87 +796,63 @@ def checkup_stack_cards_html(
     header: str,
     live_price_label: str,
 ) -> str:
-    """Self-contained HTML for up to 3 stack cards (full names; no ellipsis)."""
-    cards: list[str] = []
-    name_style = (
-        "display:block;margin:0.15rem 0 0;font-size:0.95rem;font-weight:650;"
-        "line-height:1.4;color:#0B1220;overflow:visible;text-overflow:clip;"
-        "white-space:normal;overflow-wrap:break-word;word-break:normal;hyphens:manual;"
-    )
+    """SSOT HTML emitter for Checkup ④ — sanitizes title/meta/CTA in one place."""
+    # Keep the live-price CTA short enough for mobile nowrap.
+    cta_label = re.sub(r"\s+", " ", (live_price_label or "").strip()) or "Check live price"
+    if len(cta_label) > 24:
+        cta_label = "Check live price"
     cta_style = (
         "display:inline-flex;align-items:center;justify-content:center;"
-        "flex:1 1 auto;min-width:0;min-height:36px;padding:8px 12px;border-radius:12px;"
+        "flex:0 1 auto;max-width:100%;min-height:36px;padding:8px 12px;border-radius:12px;"
         "background:#0F766E;color:#FFFFFF;font-weight:700;text-decoration:none;"
         "white-space:nowrap;font-size:13px;line-height:1.2;box-sizing:border-box;"
     )
+    name_style = (
+        "display:block;margin:0.15rem 0 0;font-size:0.95rem;font-weight:650;"
+        "line-height:1.4;color:#0B1220;overflow:visible;text-overflow:clip;"
+        "white-space:normal;overflow-wrap:break-word;word-break:normal;"
+    )
+    cards: list[str] = []
     for idx, (nlabel, rec) in enumerate(list(picks)[:3], start=1):
-        brand_raw, full_title = _display_brand_and_title(rec, nlabel or "Pick")
-        brand = html.escape(brand_raw)
-        full = html.escape(full_title)
-        meta = html.escape(
-            _normalize_card_meta(
-                rec.main_ingredient,
-                getattr(rec, "strength", None),
-                nutrient_label=nlabel,
-            )
+        view = _card_view(rec, nlabel or "Pick")
+        price_color = "#0F766E" if view["has_price"] else "#64748B"
+        price_size = "0.95rem" if view["has_price"] else "0.78rem"
+        meta_html = (
+            f'<p class="au-meta" style="display:block;margin:0.3rem 0 0.55rem;'
+            f'font-size:0.78rem;color:#64748B;white-space:normal;">'
+            f'{html.escape(view["meta"])}</p>'
+            if view["meta"]
+            else '<p class="au-meta" style="margin:0.3rem 0 0.55rem;">&nbsp;</p>'
         )
-        nlab = html.escape((nlabel or "").strip() or "Pick")
-        href = (rec.product_url or rec.offline_product_url or "").strip()
-        if not href.startswith("http"):
-            href = (
-                "https://www.chemistwarehouse.com.au/search?searchtext="
-                + quote_plus(full_title or nlabel or "vitamin")
-            )
-        safe_href = html.escape(href, quote=True)
-        try:
-            price = float(rec.sale_price or 0)
-        except (TypeError, ValueError):
-            price = 0.0
-        if price > 0:
-            price_html = (
-                f'<span class="au-price" style="flex:0 0 auto;margin-left:0.35rem;'
-                f'font-size:0.95rem;font-weight:750;color:#0F766E;white-space:nowrap;">'
-                f"A${price:.2f}</span>"
-            )
-        else:
-            price_html = (
-                '<span class="au-price" style="flex:0 0 auto;margin-left:0.35rem;'
-                'font-size:0.78rem;font-weight:650;color:#64748B;white-space:nowrap;">'
-                "Live check</span>"
-            )
         cards.append(
             (
                 '<div class="checkup-au-card" style="margin:0 0 0.75rem;padding:0.95rem 1rem;'
                 "border:1px solid #99F6E4;border-radius:14px;background:#FFFFFF;"
                 'box-sizing:border-box;overflow:visible;">'
                 f'<p style="margin:0 0 0.35rem;font-size:0.68rem;font-weight:800;'
-                f'letter-spacing:0.04em;text-transform:uppercase;color:#0F766E;'
-                f'white-space:normal;overflow:visible;">{idx}. {nlab}</p>'
-                f'<p class="au-brand" style="display:block;margin:0;white-space:normal;'
-                f'overflow:visible;">{brand}</p>'
-                f'<p class="au-product-name" style="{name_style}">{full}</p>'
-                + (
-                    f'<p class="au-meta" style="display:block;white-space:normal;'
-                    f'overflow:visible;">{meta}</p>'
-                    if meta
-                    else '<p class="au-meta" style="margin:0.3rem 0 0.6rem;">&nbsp;</p>'
-                )
-                + (
-                    '<div class="au-cta-row" style="display:flex;flex-wrap:nowrap;'
-                    'align-items:center;justify-content:space-between;gap:0.5rem;">'
-                    f'<a class="au-cta" href="{safe_href}" target="_blank" '
-                    f'rel="noopener noreferrer" style="{cta_style}">'
-                    f"{html.escape(live_price_label)} →</a>"
-                    f"{price_html}"
-                    "</div>"
-                )
-                + "</div>"
+                f'letter-spacing:0.04em;text-transform:uppercase;color:#0F766E;">'
+                f'{idx}. {html.escape(view["nutrient"])}</p>'
+                f'<p class="au-brand" style="display:block;margin:0;font-size:0.7rem;'
+                f'font-weight:800;letter-spacing:0.04em;text-transform:uppercase;'
+                f'color:#64748B;">{html.escape(view["brand"])}</p>'
+                f'<p class="au-product-name" style="{name_style}">'
+                f'{html.escape(view["product"])}</p>'
+                f"{meta_html}"
+                '<div class="au-cta-row" style="display:flex;flex-wrap:nowrap;'
+                'align-items:center;justify-content:space-between;gap:8px;">'
+                f'<a class="au-cta" href="{html.escape(view["href"], quote=True)}" '
+                f'target="_blank" rel="noopener noreferrer" style="{cta_style}">'
+                f"{html.escape(cta_label)} →</a>"
+                f'<span class="au-price" style="flex:0 0 auto;font-size:{price_size};'
+                f'font-weight:750;color:{price_color};white-space:nowrap;">'
+                f'{html.escape(view["price"])}</span>'
+                "</div></div>"
             )
         )
     return (
-        f'<div class="checkup-au-stack" style="overflow:visible;white-space:normal;">'
-        f'<p class="scan-meta" style="font-weight:750;color:#0F766E;margin:0 0 0.55rem;'
-        f'white-space:normal;overflow:visible;">{html.escape(header)}</p>'
+        f'<div class="checkup-au-stack" style="overflow:visible;">'
+        f'<p class="scan-meta" style="font-weight:750;color:#0F766E;margin:0 0 0.55rem;">'
+        f"{html.escape(header)}</p>"
         + "".join(cards)
         + "</div>"
     )
