@@ -189,7 +189,10 @@ def nutrient_family(label: str | None) -> str:
         return "zinc"
     if "vitaminc" in key or key in {"c", "ascorbic"}:
         return "vitamin c"
-    if "chromium" in key or key == "cr":
+    if any(
+        k in key
+        for k in ("chromium", "bloodsugar", "glucose", "metabolic", "glycaemic", "glycemic")
+    ) or key == "cr":
         return "chromium"
     if any(k in key for k in ("niacin", "b3", "nicotinic")):
         return "b12"  # B-family timing/absorb guidance
@@ -258,6 +261,8 @@ _STACK_QUERY_EXPAND: dict[str, tuple[str, ...]] = {
     "vitamin b3": ("Vitamin B3", "Niacin"),
     "b3": ("Vitamin B3", "Niacin"),
     "chromium": ("Chromium", "Chromium Picolinate"),
+    "bloodsugar": ("Chromium", "Chromium Picolinate"),
+    "bloodsugarsupport": ("Chromium", "Chromium Picolinate"),
     "vitamin d": ("Vitamin D", "Vitamin D3"),
     "magnesium": ("Magnesium",),
     "iron": ("Iron",),
@@ -315,22 +320,39 @@ def _stack_family_key(label: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", (label or "").casefold())
 
 
-def _queries_for_stack_label(label: str) -> list[str]:
+def _stack_curated_key(label: str) -> str:
+    """Map UI labels (incl. Blood Sugar Support) onto curated AU pick keys."""
     key = _stack_family_key(label)
-    # Normalize common keys.
     if "omega" in key:
-        key = "omega-3"
-    elif key in {"b3", "vitaminb3", "niacin"}:
-        key = "niacin"
-    elif "chromium" in key:
-        key = "chromium"
-    elif "vitamind" in key or key in {"d3", "vitd"}:
-        key = "vitamin d"
-    elif "b12" in key or "cobalamin" in key:
-        key = "vitamin b12"
+        return "omega-3"
+    if key in {"b3", "vitaminb3", "niacin"}:
+        return "niacin"
+    if any(k in key for k in ("chromium", "bloodsugar", "glucose", "metabolic")):
+        return "chromium"
+    if "vitamind" in key or key in {"d3", "vitd"}:
+        return "vitamin d"
+    if "magnesium" in key:
+        return "magnesium"
+    if "b12" in key or "cobalamin" in key:
+        return "vitamin b12"
+    return key
+
+
+def _queries_for_stack_label(label: str) -> list[str]:
+    key = _stack_curated_key(label)
     expanded = _STACK_QUERY_EXPAND.get(key) or _STACK_QUERY_EXPAND.get(label.casefold())
     out = list(expanded) if expanded else []
-    if label and label not in out:
+    # Prefer catalog queries for the nutrient family, not long UI labels.
+    if key == "chromium" and "Chromium" not in out:
+        out = ["Chromium", "Chromium Picolinate", *out]
+    if label and label not in out and key not in {
+        "chromium",
+        "omega-3",
+        "niacin",
+        "vitamin d",
+        "magnesium",
+        "vitamin b12",
+    }:
         out.insert(0, label)
     return out or [label or "Vitamin D"]
 
@@ -360,21 +382,22 @@ def _is_credible_stack_sku(rec: Recommendation, nutrient_label: str) -> bool:
     return True
 
 
+def _full_product_title(brand: str, product_name: str) -> str:
+    """Join brand + product without duplicating or mid-cutting the title."""
+    b = re.sub(r"\s+", " ", (brand or "").strip())
+    n = re.sub(r"\s+", " ", (product_name or "").strip())
+    if not b:
+        return n
+    if not n:
+        return b
+    if n.casefold().startswith(b.casefold()):
+        return n
+    return f"{b} {n}".strip()
+
+
 def _live_search_recommendation(label: str) -> Recommendation:
     """Curated AU compare card when catalog has no credible SKU for this nutrient."""
-    key = _stack_family_key(label)
-    if "omega" in key:
-        key = "omega-3"
-    elif key in {"b3", "vitaminb3", "niacin"}:
-        key = "niacin"
-    elif "chromium" in key:
-        key = "chromium"
-    elif "vitamind" in key or key in {"d3", "vitd"}:
-        key = "vitamin d"
-    elif "magnesium" in key:
-        key = "magnesium"
-    elif "b12" in key:
-        key = "vitamin b12"
+    key = _stack_curated_key(label)
     curated = _CURATED_AU_PICKS.get(key)
     brand = (curated or {}).get("brand") or "Chemist Warehouse"
     product = (curated or {}).get("product_name") or f"{label} support"
@@ -603,10 +626,11 @@ def guaranteed_stack_picks(
     max_items: int = 3,
 ) -> list[tuple[str, Recommendation]]:
     """Always return 2–3 AU picks for Checkup ④ — never an empty list."""
+    limit = max(2, min(int(max_items or 3), 3))
     plan = build_stack_plan(
         nutrient_labels,
         catalog=catalog,
-        max_items=max_items,
+        max_items=limit,
         max_price=80.0,
     )
     items = list(plan.items)
@@ -615,7 +639,7 @@ def guaranteed_stack_picks(
         labels = list(dict.fromkeys(labels + list(CORE_FALLBACK_NUTRIENTS)))[:3]
     have = {lab.casefold() for lab, _ in items}
     for lab in labels:
-        if len(items) >= max(2, min(max_items, 3)):
+        if len(items) >= limit:
             break
         if lab.casefold() in have:
             continue
@@ -624,7 +648,7 @@ def guaranteed_stack_picks(
     while len(items) < 2:
         lab = CORE_FALLBACK_NUTRIENTS[len(items) % len(CORE_FALLBACK_NUTRIENTS)]
         items.append((lab, _live_search_recommendation(lab)))
-    return items[: max(3, max_items)]
+    return items[:limit]
 
 
 def checkup_stack_cards_html(
@@ -633,11 +657,14 @@ def checkup_stack_cards_html(
     header: str,
     live_price_label: str,
 ) -> str:
-    """Self-contained HTML for 2–3 stack cards (always visible; no Streamlit hide)."""
+    """Self-contained HTML for up to 3 stack cards (full names; no ellipsis)."""
     cards: list[str] = []
-    for idx, (nlabel, rec) in enumerate(picks[:3], start=1):
-        brand = html.escape((rec.brand or "AU pick").strip())
-        name = html.escape((rec.product_name or nlabel or "Supplement").strip())
+    for idx, (nlabel, rec) in enumerate(list(picks)[:3], start=1):
+        brand_raw = (rec.brand or "AU pick").strip()
+        name_raw = (rec.product_name or nlabel or "Supplement").strip()
+        full_title = _full_product_title(brand_raw, name_raw)
+        brand = html.escape(brand_raw)
+        full = html.escape(full_title)
         ingredient = html.escape((rec.main_ingredient or nlabel or "").strip())
         strength = html.escape((getattr(rec, "strength", None) or "").strip())
         nlab = html.escape((nlabel or "").strip() or "Pick")
@@ -645,42 +672,51 @@ def checkup_stack_cards_html(
         if not href.startswith("http"):
             href = (
                 "https://www.chemistwarehouse.com.au/search?searchtext="
-                + quote_plus(f"{rec.brand or ''} {rec.product_name or nlabel or ''}")
+                + quote_plus(full_title or nlabel or "vitamin")
             )
         safe_href = html.escape(href, quote=True)
         try:
             price = float(rec.sale_price or 0)
         except (TypeError, ValueError):
             price = 0.0
-        price_bit = (
-            f"A${price:.2f}" if price > 0 else html.escape(live_price_label)
+        price_html = (
+            f'<span style="font-weight:750;color:#0F766E;">A${price:.2f}</span>'
+            if price > 0
+            else f'<span style="font-weight:650;color:#64748B;">{html.escape(live_price_label)}</span>'
         )
-        meta = " · ".join(x for x in (ingredient, strength, price_bit) if x)
+        meta_bits = [x for x in (ingredient, strength) if x]
+        meta = " · ".join(meta_bits)
         cards.append(
             (
-                '<div class="checkup-au-card" style="margin:0 0 0.65rem;padding:0.85rem 0.95rem;'
+                '<div class="checkup-au-card" style="margin:0 0 0.7rem;padding:0.9rem 1rem;'
                 "border:1px solid #99F6E4;border-radius:14px;background:#FFFFFF;"
                 'box-sizing:border-box;">'
-                f'<p style="margin:0 0 0.2rem;font-size:0.68rem;font-weight:800;'
-                f'letter-spacing:0.04em;text-transform:uppercase;color:#0F766E;">'
-                f"{idx}. {nlab}</p>"
-                f'<p style="margin:0;font-size:0.95rem;font-weight:750;color:#0B1220;">'
-                f"{brand}</p>"
-                f'<p style="margin:0.15rem 0 0;font-size:0.88rem;font-weight:600;color:#334155;">'
-                f"{name}</p>"
-                f'<p style="margin:0.25rem 0 0.55rem;font-size:0.78rem;color:#64748B;">{meta}</p>'
+                f'<p style="margin:0 0 0.35rem;font-size:0.68rem;font-weight:800;'
+                f'letter-spacing:0.04em;text-transform:uppercase;color:#0F766E;'
+                f'white-space:normal;">{idx}. {nlab}</p>'
+                f'<p class="au-brand">{brand}</p>'
+                f'<p class="au-product-name">{full}</p>'
+                + (
+                    f'<p class="au-meta">{meta}</p>'
+                    if meta
+                    else '<p class="au-meta" style="margin:0.28rem 0 0.55rem;">&nbsp;</p>'
+                )
+                + '<div class="au-cta-row">'
                 f'<a href="{safe_href}" target="_blank" rel="noopener noreferrer" '
                 'style="display:inline-flex;align-items:center;justify-content:center;'
-                "min-height:42px;padding:0.4rem 0.9rem;border-radius:12px;background:#0F766E;"
-                'color:#FFFFFF;font-weight:700;text-decoration:none;">'
+                "min-height:40px;padding:0.4rem 0.85rem;border-radius:12px;background:#0F766E;"
+                "color:#FFFFFF;font-weight:700;text-decoration:none;white-space:normal;"
+                'font-size:0.82rem;">'
                 f"{html.escape(live_price_label)} →</a>"
+                f"{price_html}"
+                "</div>"
                 "</div>"
             )
         )
     return (
         f'<div class="checkup-au-stack">'
-        f'<p class="scan-meta" style="font-weight:750;color:#0F766E;margin:0 0 0.55rem;">'
-        f"{html.escape(header)}</p>"
+        f'<p class="scan-meta" style="font-weight:750;color:#0F766E;margin:0 0 0.55rem;'
+        f'white-space:normal;">{html.escape(header)}</p>'
         + "".join(cards)
         + "</div>"
     )

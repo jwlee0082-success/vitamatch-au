@@ -1709,6 +1709,69 @@ st.markdown(
     line-height: 1.6 !important;
     font-weight: 400 !important;
   }
+  /* Checkup nutrient pickers — compact 2-col chips (not tall full-width CTAs) */
+  div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark)
+    div[data-testid="stHorizontalBlock"] {
+    gap: 0.4rem !important;
+    margin-bottom: 0.35rem !important;
+  }
+  div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark)
+    .stButton > button,
+  div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark)
+    div.stButton > button {
+    min-height: 36px !important;
+    height: auto !important;
+    max-height: none !important;
+    padding: 0.32rem 0.55rem !important;
+    font-size: 0.76rem !important;
+    font-weight: 700 !important;
+    line-height: 1.25 !important;
+    border-radius: 999px !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: unset !important;
+  }
+  /* Checkup ④ AU stack cards — full product names, no mid-word ellipsis */
+  .checkup-au-stack,
+  .checkup-au-card,
+  .checkup-au-card p,
+  .checkup-au-card a,
+  .scan-block .checkup-au-card p {
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: unset !important;
+    -webkit-line-clamp: unset !important;
+    line-clamp: unset !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
+  .checkup-au-card .au-product-name {
+    font-size: 0.92rem !important;
+    font-weight: 650 !important;
+    line-height: 1.35 !important;
+    color: #0B1220 !important;
+    margin: 0.12rem 0 0 !important;
+  }
+  .checkup-au-card .au-brand {
+    font-size: 0.72rem !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.04em !important;
+    text-transform: uppercase !important;
+    color: #64748B !important;
+    margin: 0 !important;
+  }
+  .checkup-au-card .au-meta {
+    font-size: 0.78rem !important;
+    color: #64748B !important;
+    margin: 0.28rem 0 0.55rem !important;
+    line-height: 1.35 !important;
+  }
+  .checkup-au-card .au-cta-row {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 0.45rem !important;
+  }
   .checkup-pick-wrap .vm-panel-title {
     font-size: clamp(18px, 4.4vw, 20px) !important;
     font-weight: 700 !important;
@@ -9896,28 +9959,34 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         )
     st.markdown("</div>", unsafe_allow_html=True)
 
-    # Nutrient chips (replace broken multiselect empty box)
+    # Nutrient chips — compact 2-column grid (not a tall single-column stack)
     st.markdown(
-        f'<p class="scan-block-label" style="margin-top:0.35rem;">{esc(t("checkup_pick_nutrients", lang))}</p>',
+        (
+            '<div class="checkup-nutrient-pick-mark" aria-hidden="true"></div>'
+            f'<p class="scan-block-label" style="margin-top:0.35rem;">'
+            f'{esc(t("checkup_pick_nutrients", lang))}</p>'
+        ),
         unsafe_allow_html=True,
     )
-    chip_cols = st.columns(min(3, max(1, len(unique_chips))))
-    for idx, label in enumerate(unique_chips):
-        on = label in selected
-        with chip_cols[idx % len(chip_cols)]:
-            clicked = st.button(
-                f"{'✓ ' if on else ''}{label}",
-                key=f"{pick_key}_chip_{idx}_{label}",
-                use_container_width=True,
-                type="primary" if on else "secondary",
-            )
-        if clicked:
-            if on and len(selected) > 1:
-                selected = [x for x in selected if x != label]
-            elif not on:
-                selected = selected + [label]
-            st.session_state[pick_key] = selected
-            st.rerun()
+    for row_start in range(0, len(unique_chips), 2):
+        row_labels = unique_chips[row_start : row_start + 2]
+        chip_cols = st.columns(2, gap="small")
+        for j, label in enumerate(row_labels):
+            on = label in selected
+            with chip_cols[j]:
+                clicked = st.button(
+                    f"{'✓ ' if on else ''}{label}",
+                    key=f"{pick_key}_chip_{row_start + j}_{label}",
+                    use_container_width=True,
+                    type="primary" if on else "secondary",
+                )
+            if clicked:
+                if on and len(selected) > 1:
+                    selected = [x for x in selected if x != label]
+                elif not on:
+                    selected = selected + [label]
+                st.session_state[pick_key] = selected
+                st.rerun()
     # Keep selected in session even if button column order shifts
     stack_nutrients = [
         n for n in (selected or default_sel or unique_chips[:3]) if n in unique_chips
@@ -10007,12 +10076,13 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         ),
         unsafe_allow_html=True,
     )
-    # Tracked CTAs under each guaranteed pick (Streamlit buttons stay interactive).
+    # Compact tracked live-price buttons (short labels — product titles live in HTML cards).
     for idx, (_nlabel, row) in enumerate(picks, start=1):
         render_tracked_deal_button(
             row,
             flow_type="checkup_stack",
             key=f"{key_prefix}_stack_{idx}_{row.product_id}",
+            label=t("check_live_price_stock", lang),
         )
 
     c1, c2 = st.columns(2)
