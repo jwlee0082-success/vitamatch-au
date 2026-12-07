@@ -1709,34 +1709,70 @@ st.markdown(
     line-height: 1.6 !important;
     font-weight: 400 !important;
   }
-  /* Checkup nutrient pickers — real compact pills (not tall full-width CTAs) */
+  /* Checkup nutrient pickers — compact chips; beat global width:100% buttons */
   div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark)
-    [data-testid="stPills"] {
-    margin: 0.15rem 0 0.55rem !important;
-  }
-  div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark)
-    [data-testid="stPills"] > div {
+    div[data-testid="stHorizontalBlock"] {
     display: flex !important;
     flex-wrap: wrap !important;
-    gap: 0.35rem 0.4rem !important;
     align-items: center !important;
+    gap: 0.35rem 0.4rem !important;
+    row-gap: 0.35rem !important;
+    margin: 0.1rem 0 0.55rem !important;
   }
   div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark)
-    [data-testid="stPills"] button,
+    div[data-testid="stColumn"] {
+    width: auto !important;
+    flex: 0 0 auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
   div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark)
-    [data-testid="stPills"] label {
+    div[data-testid="stColumn"] > div[data-testid="stVerticalBlock"] {
+    width: auto !important;
+    gap: 0 !important;
+  }
+  div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark) .stButton,
+  div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark) div.stButton {
+    width: auto !important;
+    flex: 0 0 auto !important;
+    display: inline-flex !important;
+  }
+  div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark)
+    .stButton > button,
+  div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark)
+    div.stButton > button,
+  div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark)
+    button[data-testid="stBaseButton-primary"],
+  div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark)
+    button[data-testid="stBaseButton-secondary"],
+  div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark)
+    [data-testid="stPills"] button {
     display: inline-flex !important;
     width: auto !important;
-    min-height: 30px !important;
-    height: auto !important;
+    min-width: 0 !important;
     max-width: 100% !important;
-    padding: 0.22rem 0.7rem !important;
+    min-height: 32px !important;
+    height: auto !important;
+    padding: 0.28rem 0.75rem !important;
     margin: 0 !important;
     border-radius: 999px !important;
     font-size: 0.74rem !important;
     font-weight: 700 !important;
     line-height: 1.2 !important;
     white-space: nowrap !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+  }
+  @media (max-width: 480px) {
+    div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark)
+      .stButton > button,
+    div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark)
+      div.stButton > button {
+      width: auto !important;
+      min-height: 30px !important;
+      padding: 0.24rem 0.65rem !important;
+      font-size: 0.72rem !important;
+    }
   }
   /* Checkup ④ AU stack cards — full product titles wrap; never mid-cut */
   div[data-testid="stMarkdownContainer"]:has(.checkup-au-stack),
@@ -5333,6 +5369,32 @@ st.markdown(
       white-space: normal !important;
       border-radius: var(--btn-radius) !important;
       font-weight: var(--btn-weight) !important;
+    }
+    /* Re-assert checkup nutrient chips after generic mobile button rule. */
+    div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark)
+      div[data-testid="stColumn"] {
+      width: auto !important;
+      flex: 0 0 auto !important;
+      max-width: 100% !important;
+    }
+    div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark) .stButton,
+    div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark) div.stButton {
+      width: auto !important;
+      display: inline-flex !important;
+    }
+    div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark)
+      .stButton > button,
+    div[data-testid="stVerticalBlock"]:has(.checkup-nutrient-pick-mark)
+      div.stButton > button {
+      width: auto !important;
+      min-width: 0 !important;
+      min-height: 30px !important;
+      height: auto !important;
+      padding: 0.24rem 0.65rem !important;
+      font-size: 0.72rem !important;
+      border-radius: 999px !important;
+      white-space: nowrap !important;
+      display: inline-flex !important;
     }
     /* Re-assert symptom hit targets after the generic mobile button rule. */
     div[data-testid="stColumn"]:has(.sym-face) button,
@@ -9999,7 +10061,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         )
     st.markdown("</div>", unsafe_allow_html=True)
 
-    # Nutrient chips — compact inline-flex pills (wrap), never tall full-width buttons
+    # Nutrient chips — st.columns + width:auto pills (never mobile full-width bars)
     st.markdown(
         (
             '<div class="checkup-nutrient-pick-mark" aria-hidden="true"></div>'
@@ -10008,24 +10070,35 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         ),
         unsafe_allow_html=True,
     )
-    default_pills = [
+    selected = [
         n for n in (selected or default_sel or unique_chips[:3]) if n in unique_chips
     ] or list(unique_chips[:3])
-    picked = st.pills(
-        t("checkup_pick_nutrients", lang),
-        options=unique_chips,
-        selection_mode="multi",
-        default=default_pills,
-        key=f"{pick_key}_pills",
-        label_visibility="collapsed",
-        width="content",
-        wrap=True,
+    # One horizontal row of content-sized columns; CSS forces width:auto chips.
+    chip_cols = st.columns(
+        max(1, len(unique_chips)),
+        gap="small",
+        vertical_alignment="center",
     )
-    selected = [n for n in (picked or []) if n in unique_chips]
-    if not selected:
-        selected = list(default_pills)
+    toggled_label: str | None = None
+    for idx, label in enumerate(unique_chips):
+        on = label in selected
+        with chip_cols[idx]:
+            if st.button(
+                f"{'✓ ' if on else ''}{label}",
+                key=f"{pick_key}_chip_{idx}_{label}",
+                use_container_width=False,
+                type="primary" if on else "secondary",
+            ):
+                toggled_label = label
+    if toggled_label is not None:
+        if toggled_label in selected and len(selected) > 1:
+            selected = [x for x in selected if x != toggled_label]
+        elif toggled_label not in selected:
+            selected = selected + [toggled_label]
+        st.session_state[pick_key] = selected
+        st.rerun()
     st.session_state[pick_key] = selected
-    stack_nutrients = list(selected)[: max(1, len(unique_chips))]
+    stack_nutrients = list(selected)
     st.session_state.checkup_selected_nutrients = list(stack_nutrients)
     st.session_state.checkup_show_deals = True
     st.session_state.selected_nutrients = list(stack_nutrients)
