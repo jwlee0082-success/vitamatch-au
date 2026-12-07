@@ -254,18 +254,25 @@ _JUNK_SKU = re.compile(
 
 # Prefer pharmacy-style oral supplements when expanding stack queries.
 _STACK_QUERY_EXPAND: dict[str, tuple[str, ...]] = {
-    "omega-3": ("Fish Oil", "Omega-3", "Krill Oil", "Odourless Fish Oil"),
-    "omega3": ("Fish Oil", "Omega-3", "Krill Oil"),
-    "omega": ("Fish Oil", "Omega-3", "Krill Oil"),
+    # Prefer specific AU bottles before generic "Fish Oil" (junk cheapest hits).
+    "omega-3": (
+        "Odourless Fish Oil",
+        "Krill Oil",
+        "Omega-3",
+        "Fish Oil 1000",
+    ),
+    "omega3": ("Odourless Fish Oil", "Krill Oil", "Omega-3"),
+    "omega": ("Odourless Fish Oil", "Krill Oil", "Omega-3"),
     "niacin": ("Vitamin B3", "Niacin", "Vitamin B Complex"),
     "vitamin b3": ("Vitamin B3", "Niacin"),
     "b3": ("Vitamin B3", "Niacin"),
     "chromium": ("Chromium", "Chromium Picolinate"),
     "bloodsugar": ("Chromium", "Chromium Picolinate"),
     "bloodsugarsupport": ("Chromium", "Chromium Picolinate"),
-    "vitamin d": ("Vitamin D", "Vitamin D3"),
-    "magnesium": ("Magnesium",),
-    "iron": ("Iron",),
+    "vitamin d": ("Vitamin D3", "Vitamin D", "Vitamin D 1000"),
+    "magnesium": ("Magnesium", "Ultiboost Magnesium"),
+    "iron": ("Iron", "Ultiboost Iron", "Ferrous"),
+    "zinc": ("Zinc", "High Strength Zinc"),
     "vitamin b12": ("Vitamin B12", "B12"),
     "b12": ("Vitamin B12", "B12"),
 }
@@ -273,10 +280,10 @@ _STACK_QUERY_EXPAND: dict[str, tuple[str, ...]] = {
 _CURATED_AU_PICKS: dict[str, dict[str, str]] = {
     "omega-3": {
         "brand": "Blackmores",
-        "product_name": "Odourless Fish Oil 1000mg",
+        "product_name": "Odourless Fish Oil Omega-3 Capsules",
         "ingredient": "Omega-3",
         "strength": "1000 mg",
-        "search": "Blackmores Odourless Fish Oil 1000mg",
+        "search": "Blackmores Odourless Fish Oil Omega-3",
     },
     "chromium": {
         "brand": "Nature's Own",
@@ -313,6 +320,20 @@ _CURATED_AU_PICKS: dict[str, dict[str, str]] = {
         "strength": "",
         "search": "Nature's Own Vitamin B12",
     },
+    "iron": {
+        "brand": "Swisse",
+        "product_name": "Ultiboost Iron",
+        "ingredient": "Iron",
+        "strength": "",
+        "search": "Swisse Ultiboost Iron",
+    },
+    "zinc": {
+        "brand": "Wagner",
+        "product_name": "High Strength Zinc",
+        "ingredient": "Zinc",
+        "strength": "",
+        "search": "Wagner High Strength Zinc",
+    },
 }
 
 
@@ -323,18 +344,23 @@ def _stack_family_key(label: str) -> str:
 def _stack_curated_key(label: str) -> str:
     """Map UI labels (incl. Blood Sugar Support) onto curated AU pick keys."""
     key = _stack_family_key(label)
-    if "omega" in key:
-        return "omega-3"
+    # More specific families first — never let a vague substring collapse to omega-3.
+    if "vitamind" in key or key in {"d3", "vitd"}:
+        return "vitamin d"
+    if "b12" in key or "cobalamin" in key:
+        return "vitamin b12"
+    if "magnesium" in key:
+        return "magnesium"
+    if "iron" in key or "ferritin" in key or "ferrous" in key:
+        return "iron"
+    if "zinc" in key:
+        return "zinc"
     if key in {"b3", "vitaminb3", "niacin"}:
         return "niacin"
     if any(k in key for k in ("chromium", "bloodsugar", "glucose", "metabolic")):
         return "chromium"
-    if "vitamind" in key or key in {"d3", "vitd"}:
-        return "vitamin d"
-    if "magnesium" in key:
-        return "magnesium"
-    if "b12" in key or "cobalamin" in key:
-        return "vitamin b12"
+    if "omega" in key or "fishoil" in key or "krill" in key:
+        return "omega-3"
     return key
 
 
@@ -358,8 +384,9 @@ def _queries_for_stack_label(label: str) -> list[str]:
 
 
 def _is_credible_stack_sku(rec: Recommendation, nutrient_label: str) -> bool:
-    """Reject snacks/topicals and weak DHA-candy matches for oral stacks."""
+    """Reject snacks/topicals and cross-nutrient mismatches (e.g. fish oil for Vitamin D)."""
     blob = f"{rec.brand or ''} {rec.product_name or ''} {rec.main_ingredient or ''}"
+    blob_l = blob.casefold()
     if _JUNK_SKU.search(blob):
         return False
     # Avoid tiny novelty prices that are almost never real AU bottles.
@@ -372,6 +399,21 @@ def _is_credible_stack_sku(rec: Recommendation, nutrient_label: str) -> bool:
         if not re.search(r"\b(oil|capsule|tablet|softgel|magnesium|iron|vitamin)\b", blob, re.I):
             return False
     fam = nutrient_family(nutrient_label)
+    rec_fam = nutrient_family(
+        f"{rec.main_ingredient or ''} {rec.product_name or ''} {rec.brand or ''}"
+    )
+    # Fish-oil bottles must not win Vitamin D / Iron / Magnesium / B12 slots.
+    fishy = any(
+        k in blob_l
+        for k in ("fish oil", "odourless", "krill", "omega-3", "omega 3", "omega3")
+    )
+    if fam != "omega" and fishy:
+        return False
+    if (
+        fam not in {"default", "omega"}
+        and rec_fam not in {"default", fam}
+    ):
+        return False
     ing = (rec.main_ingredient or "").casefold()
     name = (rec.product_name or "").casefold()
     if fam == "omega":
@@ -379,6 +421,7 @@ def _is_credible_stack_sku(rec: Recommendation, nutrient_label: str) -> bool:
             # Lone "dha" candy hits are not credible Omega-3 bottles.
             if "dha" in f"{ing} {name}" and "fish" not in f"{ing} {name}":
                 return False
+            return False
     return True
 
 

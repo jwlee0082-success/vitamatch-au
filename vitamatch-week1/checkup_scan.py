@@ -294,6 +294,96 @@ def sample_by_id(sample_id: str) -> CheckupResult | None:
     return None
 
 
+# Filename / OCR cue → nutrient (order = preference). Short tokens use word edges.
+_NUTRIENT_CUES: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("vitamin d", "vit d", "25-oh", "25oh", "비타민d", "维生素d", "vitamind"), "Vitamin D"),
+    (("ferritin", "iron", "철분", "铁"), "Iron"),
+    (("b12", "cobalamin", "비타민b12", "维生素b12"), "Vitamin B12"),
+    (("magnesium", "마그네슘", "镁"), "Magnesium"),
+    (("zinc", "아연", "锌"), "Zinc"),
+    (("chromium", "blood sugar", "glucose", "혈당", "血糖"), "Blood Sugar Support"),
+    (("niacin", "vitamin b3", "나이아신", "烟酸"), "Niacin"),
+    (
+        ("omega", "fish oil", "triglyceride", "lipid", "ldl", "hdl", "血脂", "지질", "오메가"),
+        "Omega-3",
+    ),
+)
+
+
+def _cue_hits(text: str) -> list[str]:
+    """Nutrients mentioned in free text — never force Omega-3 when unrelated."""
+    low = re.sub(r"[^a-z0-9가-힣\u4e00-\u9fff]+", " ", (text or "").casefold())
+    low = f" {low} "
+    out: list[str] = []
+    for keys, label in _NUTRIENT_CUES:
+        for key in keys:
+            token = key.casefold().strip()
+            if not token:
+                continue
+            bare = re.sub(r"[^a-z0-9]", "", token)
+            # Avoid 'alt'∈'default' / 'partial' — short Latin tokens need boundaries.
+            if len(bare) <= 3 and re.fullmatch(r"[a-z0-9 \-]+", token):
+                if re.search(rf"(?<![a-z0-9]){re.escape(token)}(?![a-z0-9])", low):
+                    out.append(label)
+                    break
+            elif token in low:
+                out.append(label)
+                break
+    seen: set[str] = set()
+    uniq: list[str] = []
+    for lab in out:
+        key = lab.casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        uniq.append(lab)
+    return uniq
+
+
+def build_dynamic_soft_result(
+    *,
+    filename: str = "",
+    extra_text: str = "",
+    lang: str = LANG_EN,
+) -> CheckupResult:
+    """Partial-read fallback from filename/OCR cues — not a fixed Omega-3 stack."""
+    nutrients = _cue_hits(f"{filename or ''} {extra_text or ''}")
+    if not nutrients:
+        # Balanced core when nothing matched — deliberately not Omega-3-first.
+        nutrients = ["Vitamin D", "Magnesium", "Vitamin B12"]
+    nutrients = nutrients[:4]
+    findings = [
+        _finding(
+            n,
+            "noted",
+            n,
+            f"{n} flagged from readable cues — shopping reference only, not a diagnosis.",
+            f"{n} 为可读线索参考 — 仅供选购参考，非诊断。",
+            f"{n} 관련 단서 참고 — 쇼핑 참고용이며 진단이 아닙니다.",
+        )
+        for n in nutrients
+    ]
+    joined = ", ".join(nutrients)
+    _ = lang
+    return CheckupResult(
+        sample_id="soft_dynamic",
+        source="partial",
+        title_en=(
+            "Partial check-up read — nutrient reference from what we could use "
+            f"({joined})"
+        ),
+        title_zh=f"体检信息读取不完整 — 已根据可读线索生成参考（{'、'.join(nutrients)}）",
+        title_ko=(
+            "검진지 판독이 불완전합니다 — 읽힌 단서 기준 영양 참고 "
+            f"({joined})"
+        ),
+        findings=findings,
+        suggested_nutrients=list(nutrients),
+        red_flags=[],
+        discarded_upload=True,
+    )
+
+
 def sample_label(row: dict[str, Any], lang: str) -> str:
     if lang == LANG_ZH:
         return str(row.get("label_zh") or row.get("label_en") or "")
@@ -1686,40 +1776,16 @@ def analyze_checkup_upload(
     raw_for_retry = None  # type: ignore[assignment]
 
     if result is None:
-        # Soft filename heuristic → always a partial analysis (never a hard dead-end).
-        low = (filename or "").lower()
-        if any(k in low for k in ("iron", "ferritin", "vitamin d", "fatigue", "피로", "铁", "维生素d")):
-            result = sample_by_id("sample_fatigue_d_iron")
-            if result:
-                result.source = "heuristic"
-                result.discarded_upload = True
-                return result, "partial", cache
-        if any(k in low for k in ("liver", "lipid", "alt", "omega", "간", "지질", "肝", "血脂")):
-            result = sample_by_id("sample_lipid_liver")
-            if result:
-                result.source = "heuristic"
-                result.discarded_upload = True
-                return result, "partial", cache
-        # Unreadable / Vision busy / no key — still surface a core-nutrient reference
-        # so the UI can show retake + manual pick alongside a usable stack.
-        soft = sample_by_id("sample_fatigue_d_iron")
-        if soft is not None:
-            soft.source = "partial"
-            soft.title_en = (
-                "Partial check-up read — core nutrient reference (retake for a sharper panel)"
-            )
-            soft.title_zh = "体检信息读取不完整 — 已生成核心营养参考（可换清晰照片重拍）"
-            soft.title_ko = (
-                "검진지 판독이 불완전합니다 — 핵심 영양 참고를 구성했습니다 "
-                "(선명한 사진으로 다시 촬영 가능)"
-            )
-            soft.discarded_upload = True
-            logger.warning(
-                "checkup_vision soft partial status=%s (upload not saved)",
-                status or "unreadable",
-            )
-            return soft, "partial", cache
-        return None, status or "unreadable", cache
+        # Soft filename / cue heuristic — nutrients follow the file text, not a fixed
+        # Omega-3 / lipid sample (old 'alt'∈'default'/'partial' substring bug).
+        soft = build_dynamic_soft_result(filename=filename or "", lang=lang)
+        soft.source = "heuristic" if _cue_hits(filename or "") else "partial"
+        logger.warning(
+            "checkup_vision soft partial status=%s nutrients=%s (upload not saved)",
+            status or "unreadable",
+            soft.suggested_nutrients,
+        )
+        return soft, "partial", cache
 
     result.discarded_upload = True
     cache = cache_put_result(cache, cache_key, result)

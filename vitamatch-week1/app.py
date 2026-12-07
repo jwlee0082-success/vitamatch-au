@@ -7846,38 +7846,27 @@ def _checkup_has_analyze_input(pdf_file: Any = None) -> bool:
 
 
 def _checkup_soft_fallback_result(*, lang: str, filename: str = ""):
-    """Always-usable checkup card — never leave the UI without a 4-block result."""
-    from checkup_scan import sample_by_id
+    """Always-usable checkup card — nutrients follow filename cues, not fixed Omega-3."""
+    from checkup_scan import build_dynamic_soft_result
 
-    soft = sample_by_id("sample_fatigue_d_iron")
-    if soft is None:
-        return None
-    soft.source = "partial"
-    soft.title_en = (
-        "Partial check-up read — core nutrient reference (retake for a sharper panel)"
-    )
-    soft.title_zh = "体检信息读取不完整 — 已生成核心营养参考（可换清晰照片重拍）"
-    soft.title_ko = (
-        "검진지 판독이 불완전합니다 — 핵심 영양 참고를 구성했습니다 "
-        "(선명한 사진으로 다시 촬영 가능)"
-    )
-    soft.discarded_upload = True
-    # Filename cue can swap to lipid/liver sample when relevant.
-    low = (filename or "").lower()
-    if any(k in low for k in ("liver", "lipid", "alt", "omega", "간", "지질", "肝", "血脂")):
-        alt = sample_by_id("sample_lipid_liver")
-        if alt is not None:
-            alt.source = "partial"
-            alt.discarded_upload = True
-            return alt
-    _ = lang  # reserved for future locale-specific soft copy
-    return soft
+    return build_dynamic_soft_result(filename=filename or "", lang=lang)
 
 
 def _persist_checkup_result(result, *, status: str, lang: str, source_kind: str) -> None:
     """Write checkup result to session and mark input analysed (sticky across reruns)."""
     st.session_state.checkup_result = result.to_session_dict()
-    st.session_state.checkup_selected_nutrients = list(result.suggested_nutrients)
+    # Fresh analysis → reset chip selection to THIS result's nutrients (no sticky Omega-3).
+    suggested = [
+        str(n).strip()
+        for n in (result.suggested_nutrients or [])
+        if str(n).strip()
+    ]
+    st.session_state.checkup_selected_nutrients = list(suggested)
+    for key in list(st.session_state.keys()):
+        ks = str(key)
+        if ks.endswith("_nutrient_pick") or "_nutrient_pick_chip_" in ks:
+            st.session_state.pop(key, None)
+    st.session_state.pop("_checkup_result_fp", None)
     st.session_state.checkup_show_deals = True
     st.session_state.pop("_checkup_analyze_err", None)
     log_funnel_event(
@@ -9935,6 +9924,20 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         if st.session_state.pop("_reset_checkup_pick", False):
             st.session_state.pop(pick_key, None)
         return
+
+    # When the underlying checkup result changes, drop sticky chip picks so cards
+    # follow the new suggested nutrients (not a previous Omega-3 selection).
+    result_fp = (
+        f"{result.sample_id}|{result.source}|"
+        f"{','.join(result.suggested_nutrients)}|"
+        f"{len(result.findings)}"
+    )
+    if st.session_state.get("_checkup_result_fp") != result_fp:
+        st.session_state["_checkup_result_fp"] = result_fp
+        st.session_state.pop(pick_key, None)
+        st.session_state.checkup_selected_nutrients = list(
+            result.suggested_nutrients or []
+        )
 
     # Re-read language at report render time (dock Language sheet may have changed it).
     lang = current_lang()
