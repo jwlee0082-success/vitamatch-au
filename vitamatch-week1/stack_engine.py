@@ -99,19 +99,24 @@ _ABSORB: dict[str, dict[str, str]] = {
         "ko": "카페인과 약 2시간 간격. 복합제+단일 마그네슘 중복 주의.",
     },
     "omega": {
-        "en": "One fish-oil / krill bottle is enough — don’t stack EPA/DHA totals blindly.",
-        "zh": "鱼油/磷虾油一瓶即可，勿盲目叠加 EPA/DHA。",
-        "ko": "피쉬오일·크릴 한 병이면 충분 — EPA/DHA 중복 합산 주의.",
+        "en": "One fish-oil / krill bottle is enough — don’t stack EPA/DHA with a multi that already lists omega-3. Flag blood-thinner or high-dose aspirin use with your pharmacist.",
+        "zh": "鱼油/磷虾油一瓶即可；勿与已含 omega-3 的复合剂叠 EPA/DHA。服用抗凝药或高剂量阿司匹林时请告知药师。",
+        "ko": "피쉬오일·크릴 한 병이면 충분 — 이미 오메가-3가 든 멀티와 중복 합산 금지. 항응고제·고용량 아스피린은 약사에게 알리세요.",
+    },
+    "zinc": {
+        "en": "Don’t double zinc from a multi + separate zinc. Space from high-dose iron/calcium; long high doses need a pharmacist check.",
+        "zh": "勿把复合维生素与单独锌叠加；与高剂量铁/钙错开；长期高剂量请药师确认。",
+        "ko": "멀티+아연 단일제 중복 금지. 고용량 철·칼슘과 간격; 고용량 장기 복용은 약사 확인.",
     },
     "chromium": {
-        "en": "Don’t stack chromium with multiple blood-sugar formulas — one product is enough.",
-        "zh": "勿叠加多款含铬的血糖配方，一款即可。",
-        "ko": "혈당 관련 크롬 제품을 여러 개 겹치지 마세요 — 한 제품이면 충분.",
+        "en": "Don’t stack chromium with multiple blood-sugar formulas — one product is enough. Tell your pharmacist if you use diabetes medicines.",
+        "zh": "勿叠加多款含铬的血糖配方，一款即可；如用降糖药请告知药师。",
+        "ko": "혈당 관련 크롬 제품을 여러 개 겹치지 마세요 — 한 제품이면 충분. 당뇨약 복용 시 약사에게 알리세요.",
     },
     "default": {
-        "en": "Check labels so the same active isn’t repeated across multi + single SKUs.",
-        "zh": "核对标签，避免复合与单品重复同一活性成分。",
-        "ko": "복합제·단일제에 같은 성분이 겹치지 않는지 라벨 확인.",
+        "en": "Check labels so the same active isn’t repeated across multi + single SKUs, and ask about prescription interactions.",
+        "zh": "核对标签，避免复合与单品重复同一活性成分，并确认处方药相互作用。",
+        "ko": "복합제·단일제에 같은 성분이 겹치지 않는지 라벨 확인, 처방약 상호작용도 문의하세요.",
     },
 }
 
@@ -146,10 +151,102 @@ _GP: dict[str, dict[str, str]] = {
         "zh": "请问：「结合血糖相关备注，补铬是否合适？与降糖药有无相互作用？」",
         "ko": "질문 예: “혈당 관련 메모를 보면 크롬이 맞을까요? 당뇨약과 상호작용은요?”",
     },
+    "zinc": {
+        "en": "Ask: “Any overlap with my multi, and is this elemental zinc dose OK long-term?”",
+        "zh": "请问：「与复合维生素是否重叠？长期这个元素锌剂量可以吗？」",
+        "ko": "질문 예: “멀티와 중복되나요? 이 원소 아연 용량을 오래 써도 될까요?”",
+    },
     "default": {
         "en": "Ask your pharmacist to check interactions with any prescription you take daily.",
         "zh": "请药师核对你每日处方药与本组合是否有相互作用。",
         "ko": "매일 먹는 처방약과 이 조합의 상호작용을 약사에게 확인하세요.",
+    },
+}
+
+# Paid-depth profiles: role + AU label compare, timing why, overlap watch-outs.
+_ROLE: dict[str, dict[str, str]] = {
+    "omega": {
+        "en": "Supports everyday heart/brain nutrition conversations. On AU labels check AUST L, EPA+DHA mg per capsule, and pack count (e.g. 200s) — not just “fish oil” in the title.",
+        "zh": "常作为心脑营养选购参考。澳洲标签核对 AUST L、每粒 EPA+DHA 毫克与瓶装粒数，不只看品名含 fish oil。",
+        "ko": "심장·뇌 영양 쇼핑 참고. AU 라벨에서 AUST L, 캡슐당 EPA+DHA mg, 병 입수를 확인하세요.",
+    },
+    "vitamin d": {
+        "en": "Used when panels sit low-side for D. Compare AUST L and IU (or µg) per serve — 1000 IU is a common AU bottle strength.",
+        "zh": "D 偏低侧时常比较。核对 AUST L 与每份 IU（或 µg），澳洲常见 1000 IU。",
+        "ko": "D가 낮아 보일 때 비교. AUST L과 1회 IU(또는 µg) 확인 — AU는 1000 IU가 흔합니다.",
+    },
+    "b12": {
+        "en": "Energy/metabolism shopping cue. Prefer clear µg per tablet and form (cyano vs methyl); check AUST L on the pack.",
+        "zh": "能量代谢选购线索。看清每片 µg 与剂型（氰钴/甲钴），并核对 AUST L。",
+        "ko": "에너지·대사 쇼핑 단서. 정당 µg와 제형(시아노/메틸), AUST L을 확인하세요.",
+    },
+    "magnesium": {
+        "en": "Sleep/muscle comfort comparisons. Check elemental magnesium mg and salt form (glycinate, citrate) plus AUST L.",
+        "zh": "睡眠/肌肉舒适度比较。看元素镁毫克与盐型（甘氨酸/柠檬酸）及 AUST L。",
+        "ko": "수면·근육 편안함 비교. 원소 마그네슘 mg과 염 형태(글리시네이트 등), AUST L 확인.",
+    },
+    "iron": {
+        "en": "When iron/ferritin sits low-side. Compare elemental iron mg and form; AUST L packs list iron clearly — avoid stacking two iron SKUs.",
+        "zh": "铁/铁蛋白偏低侧时比较。看元素铁毫克与剂型；AUST L 包装会标明铁含量，勿叠两瓶铁剂。",
+        "ko": "철·페리틴이 낮아 보일 때. 원소 철 mg·제형 비교, AUST L 확인 — 철분제 중복 금지.",
+    },
+    "zinc": {
+        "en": "Immune/skin nutrition compare. Check elemental zinc mg on the AU label and AUST L; space from high-dose calcium/iron.",
+        "zh": "免疫/皮肤营养比较。看元素锌毫克与 AUST L；与高剂量钙/铁错开。",
+        "ko": "면역·피부 영양 비교. 원소 아연 mg과 AUST L 확인, 고용량 칼슘·철과 간격.",
+    },
+    "chromium": {
+        "en": "Metabolic/glucose shopping cue. Compare chromium µg (often picolinate) and AUST L — one product is usually enough.",
+        "zh": "代谢/血糖选购线索。比较铬 µg（多为吡啶甲酸铬）与 AUST L，通常一款即可。",
+        "ko": "대사·혈당 쇼핑 단서. 크롬 µg(피콜리네이트 등)와 AUST L 비교 — 보통 한 제품이면 충분.",
+    },
+    "default": {
+        "en": "Use as general nutrition shopping context. On AU packs compare AUST L, active strength per serve, and capsule/tablet count.",
+        "zh": "一般营养选购参考。澳洲包装比较 AUST L、单份有效含量与粒数。",
+        "ko": "일반 영양 쇼핑 참고. AU 포장에서 AUST L, 1회 함량, 입수를 비교하세요.",
+    },
+}
+
+_TIMING_WHY: dict[str, dict[str, str]] = {
+    "omega": {
+        "en": "Take with a meal (lunch/dinner): fat in food helps absorption and cuts fishy reflux.",
+        "zh": "随正餐（午/晚）：食物脂肪助吸收，并减轻反流腥味。",
+        "ko": "식사와 함께(점심·저녁): 지방이 흡수를 돕고 비린 역류를 줄입니다.",
+    },
+    "vitamin d": {
+        "en": "With your largest fat-containing meal — D is fat-soluble, so absorption rises with food.",
+        "zh": "随含脂肪的正餐——维生素 D 脂溶，随餐吸收更好。",
+        "ko": "지방 있는 주식사와 함께 — D는 지용성이라 식후 흡수가 좋습니다.",
+    },
+    "b12": {
+        "en": "Morning with breakfast is fine; food is optional but helps habit and stomach comfort.",
+        "zh": "早餐服用即可；可随餐，便于习惯与肠胃舒适。",
+        "ko": "아침 식사와 함께 — 공복도 가능하지만 습관·위장 편안함엔 식후가 낫습니다.",
+    },
+    "magnesium": {
+        "en": "Evening after dinner or before bed — many people use it for wind-down; food softens stomach load.",
+        "zh": "晚间餐后或睡前——便于放松；随餐减轻肠胃负担。",
+        "ko": "저녁 식후·취침 전 — 이완 루틴에 많이 쓰이며 식후가 위에 덜 부담입니다.",
+    },
+    "iron": {
+        "en": "Morning away from tea/coffee; vitamin C food can help uptake. Empty stomach absorbs more but may upset.",
+        "zh": "早晨避开茶/咖啡；维C食物可助吸收。空腹吸收更好但易不适。",
+        "ko": "아침, 차·커피와 간격; 비타민 C 식품이 흡수에 도움. 공복 흡수는 높지만 속이 불편할 수 있습니다.",
+    },
+    "zinc": {
+        "en": "With food if zinc nauseates you on empty stomach; leave a gap from calcium/iron.",
+        "zh": "空腹易恶心则随餐；与钙/铁间隔。",
+        "ko": "공복 메스꺼움이면 식후; 칼슘·철분과 간격을 두세요.",
+    },
+    "chromium": {
+        "en": "With a main meal (breakfast/lunch) and keep caffeine spaced for steadier comfort.",
+        "zh": "随正餐（早/午），并与咖啡因错开更舒适。",
+        "ko": "주식사(아침·점심)와 함께, 카페인과 간격을 두면 더 편합니다.",
+    },
+    "default": {
+        "en": "Usually once daily with food unless the AU label says otherwise — food improves tolerance.",
+        "zh": "除非标签另有说明，通常每日一次随餐，减轻肠胃不适。",
+        "ko": "라벨에 다른 안내가 없으면 하루 1회 식후 — 위장 부담을 줄입니다.",
     },
 }
 
@@ -656,6 +753,31 @@ def _scrub_sku_names_from_tip(text: str) -> str:
     return raw
 
 
+def nutrient_role_blurb(label: str, lang: str = LANG_EN) -> str:
+    """Role + AU label compare points for one selected nutrient."""
+    fam = nutrient_family(label)
+    return _scrub_sku_names_from_tip(_pick(_ROLE, fam, lang))
+
+
+def nutrient_timing_why(label: str, lang: str = LANG_EN) -> str:
+    """Why take with (or away from) meals — absorption / GI comfort."""
+    fam = nutrient_family(label)
+    when = _pick(_TIMING, fam, lang)
+    why = _pick(_TIMING_WHY, fam, lang)
+    return _scrub_sku_names_from_tip(f"{when} {why}".strip())
+
+
+def nutrient_overlap_watch(label: str, lang: str = LANG_EN) -> str:
+    """Multi / combo overlap + drug interaction cue."""
+    fam = nutrient_family(label)
+    return _scrub_sku_names_from_tip(_pick(_ABSORB, fam, lang))
+
+
+def nutrient_gp_prompt(label: str, lang: str = LANG_EN) -> str:
+    fam = nutrient_family(label)
+    return _scrub_sku_names_from_tip(_pick(_GP, fam, lang))
+
+
 def build_action_guide(
     stack: StackPlan,
     *,
@@ -668,37 +790,146 @@ def build_action_guide(
     ]
     if not labels:
         labels = list(CORE_FALLBACK_NUTRIENTS)[:3]
-    families = [nutrient_family(lab) for lab in labels] or ["default"]
-    family_order = list(dict.fromkeys(families))
+    # Prefer display labels for lead + per-nutrient depth (max 3).
+    show = list(dict.fromkeys(labels))[:3]
 
     lk = _lang_key(lang)
     if lk == "zh":
         titles = ("服用时间与进餐", "重复与注意", "医生/药师确认")
-        nutrient_lead = "针对 " + "、".join(labels[:3]) + "："
+        nutrient_lead = "针对 " + "、".join(show) + "。"
+        sep = " "
     elif lk == "ko":
         titles = ("복용 시간대·식사", "중복·주의 포인트", "GP / 약사 체크")
-        nutrient_lead = ", ".join(labels[:3]) + " 기준: "
+        nutrient_lead = ", ".join(show) + " 기준. "
+        sep = " "
     else:
         titles = (
             "Timing & meals",
             "Overlap & watch-outs",
             "GP / pharmacist check",
         )
-        nutrient_lead = "For " + ", ".join(labels[:3]) + ": "
+        nutrient_lead = "For " + ", ".join(show) + ". "
+        sep = " "
 
-    timing_lines = [_pick(_TIMING, fam, lang) for fam in family_order]
-    absorb_lines = [_pick(_ABSORB, fam, lang) for fam in family_order]
-    gp_lines = [_pick(_GP, fam, lang) for fam in family_order][:2]
+    # Per-nutrient depth: role/label → timing why; overlap watch; GP prompt.
+    timing_bits = [
+        f"{lab}: {nutrient_role_blurb(lab, lang)} {nutrient_timing_why(lab, lang)}"
+        for lab in show
+    ]
+    absorb_bits = [f"{lab}: {nutrient_overlap_watch(lab, lang)}" for lab in show]
+    gp_bits = [f"{lab}: {nutrient_gp_prompt(lab, lang)}" for lab in show]
 
-    timing_body = _scrub_sku_names_from_tip(nutrient_lead + " ".join(timing_lines[:3]))
-    absorb_body = _scrub_sku_names_from_tip(" ".join(absorb_lines[:3]))
-    gp_body = _scrub_sku_names_from_tip(" ".join(gp_lines))
+    timing_body = _scrub_sku_names_from_tip(nutrient_lead + sep.join(timing_bits))
+    absorb_body = _scrub_sku_names_from_tip(sep.join(absorb_bits))
+    gp_body = _scrub_sku_names_from_tip(sep.join(gp_bits[:2]))
 
     return [
         ActionGuideBlock(titles[0], timing_body),
         ActionGuideBlock(titles[1], absorb_body),
         ActionGuideBlock(titles[2], gp_body),
     ]
+
+
+def checkup_routine_cards_html(
+    blocks: Sequence[ActionGuideBlock],
+    *,
+    lang: str = LANG_EN,
+) -> str:
+    """Sub-boxes for Timing / Overlap / GP — matches BUY COMPARE card chrome."""
+    _ = lang
+    parts: list[str] = []
+    for block in list(blocks)[:3]:
+        title = html.escape((block.title or "").strip() or "Tip")
+        body = html.escape((block.body or "").strip())
+        if not body:
+            continue
+        parts.append(
+            (
+                '<div class="checkup-subcard checkup-routine-card" style="'
+                "margin:0 0 0.7rem;padding:0.85rem 0.95rem;"
+                "border:1px solid #99F6E4;border-radius:14px;"
+                "background:#F0FDFA;box-sizing:border-box;\">"
+                f'<p class="checkup-subcard-label" style="margin:0 0 0.4rem;'
+                f'font-size:0.68rem;font-weight:800;letter-spacing:0.05em;'
+                f'text-transform:uppercase;color:#0F766E;">{title}</p>'
+                f'<p class="checkup-subcard-body" style="margin:0;font-size:0.88rem;'
+                f'line-height:1.55;color:#0B1220;">{body}</p>'
+                "</div>"
+            )
+        )
+    if not parts:
+        return ""
+    return f'<div class="checkup-routine-wrap">{"".join(parts)}</div>'
+
+
+def checkup_marker_cards_html(
+    rows: Sequence[tuple[str, str, str]],
+    *,
+    lang: str = LANG_EN,
+) -> str:
+    """
+    Individual marker/caution subcards.
+    Each row: (title, status_badge, explanation 2–3 lines).
+    """
+    _ = lang
+    parts: list[str] = []
+    for title, badge, expl in list(rows)[:8]:
+        t = html.escape((title or "").strip() or "Marker")
+        b = html.escape((badge or "").strip() or "Reference cue")
+        e = html.escape((expl or "").strip())
+        if not e:
+            continue
+        badge_bg = "#ECFDF5"
+        badge_fg = "#0F766E"
+        bl = b.casefold()
+        if "above" in bl or "high" in bl or "偏高" in b or "이상" in b:
+            badge_bg, badge_fg = "#FEF3C7", "#B45309"
+        elif "below" in bl or "low" in bl or "偏低" in b or "이하" in b:
+            badge_bg, badge_fg = "#FEE2E2", "#B91C1C"
+        elif "border" in bl or "临界" in b or "경계" in b:
+            badge_bg, badge_fg = "#FFEDD5", "#C2410C"
+        parts.append(
+            (
+                '<div class="checkup-subcard checkup-marker-card" style="'
+                "margin:0 0 0.7rem;padding:0.85rem 0.95rem;"
+                "border:1px solid #E2E8F0;border-radius:14px;"
+                "background:#F8FAFC;box-sizing:border-box;\">"
+                '<div style="display:flex;flex-wrap:wrap;align-items:center;'
+                'justify-content:space-between;gap:0.45rem;margin:0 0 0.45rem;">'
+                f'<p style="margin:0;font-size:0.92rem;font-weight:700;color:#0B1220;">'
+                f"{t}</p>"
+                f'<span class="checkup-status-badge" style="display:inline-block;'
+                f"padding:0.18rem 0.55rem;border-radius:999px;font-size:0.68rem;"
+                f"font-weight:750;letter-spacing:0.02em;background:{badge_bg};"
+                f'color:{badge_fg};">{b}</span>'
+                "</div>"
+                f'<p class="checkup-subcard-body" style="margin:0;font-size:0.86rem;'
+                f'line-height:1.55;color:#334155;">{e}</p>'
+                "</div>"
+            )
+        )
+    if not parts:
+        return ""
+    return f'<div class="checkup-marker-wrap">{"".join(parts)}</div>'
+
+
+def stack_compare_criteria_line(lang: str = LANG_EN) -> str:
+    """One-liner under BUY COMPARE header — AU label / channel compare cues."""
+    lk = _lang_key(lang)
+    if lk == "zh":
+        return (
+            "比较要点：核对 AUST L、有效含量（mg/IU/EPA·DHA）、瓶装粒数，"
+            "并在 Chemist Warehouse / 联盟店确认现价与库存。"
+        )
+    if lk == "ko":
+        return (
+            "비교 포인트: AUST L, 함량(mg·IU·EPA/DHA), 캡슐 수 확인 후 "
+            "Chemist Warehouse·제휴몰에서 실시간 가격·재고를 확인하세요."
+        )
+    return (
+        "Compare on AU labels: AUST L, actives (mg / IU / EPA·DHA), capsule count, "
+        "then confirm live price & stock at Chemist Warehouse or partner shops."
+    )
 
 
 def guaranteed_stack_picks(
@@ -838,6 +1069,7 @@ def checkup_stack_cards_html(
     *,
     header: str,
     live_price_label: str,
+    lang: str = LANG_EN,
 ) -> str:
     """SSOT HTML emitter for Checkup ④ — sanitizes title/meta/CTA in one place."""
     # Keep the live-price CTA short enough for mobile nowrap (≤ ~20 chars + arrow).
@@ -892,10 +1124,13 @@ def checkup_stack_cards_html(
                 "</div></div>"
             )
         )
+    compare_line = stack_compare_criteria_line(lang)
     return (
         f'<div class="checkup-au-stack" style="overflow:visible;">'
-        f'<p class="scan-meta" style="font-weight:750;color:#0F766E;margin:0 0 0.55rem;">'
+        f'<p class="scan-meta" style="font-weight:750;color:#0F766E;margin:0 0 0.35rem;">'
         f"{html.escape(header)}</p>"
+        f'<p class="checkup-compare-blurb" style="margin:0 0 0.7rem;font-size:0.8rem;'
+        f'line-height:1.45;color:#475569;">{html.escape(compare_line)}</p>'
         + "".join(cards)
         + "</div>"
     )

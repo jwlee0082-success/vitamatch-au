@@ -1272,9 +1272,14 @@ UI: dict[str, dict[str, str]] = {
  'checkup_status_high': {'zh': '参考偏高', 'en': 'Above range', 'ko': '참고치 이상'},
  'checkup_status_borderline': {'zh': '临界参考', 'en': 'Borderline', 'ko': '경계'},
  'checkup_status_noted': {
-     'zh': '扫描参考提示',
-     'en': 'Reference Note',
-     'ko': '스캔 참고 항목',
+     'zh': '参考提示',
+     'en': 'Reference cue',
+     'ko': '참고 단서',
+ },
+ 'checkup_compare_blurb': {
+     'zh': '比较要点：核对 AUST L、有效含量（mg/IU/EPA·DHA）、瓶装粒数，并在 Chemist Warehouse / 联盟店确认现价与库存。',
+     'en': 'Compare on AU labels: AUST L, actives (mg / IU / EPA·DHA), capsule count, then confirm live price & stock at Chemist Warehouse or partner shops.',
+     'ko': '비교 포인트: AUST L, 함량(mg·IU·EPA/DHA), 캡슐 수 확인 후 Chemist Warehouse·제휴몰에서 실시간 가격·재고를 확인하세요.',
  },
  'checkup_pick_nutrients': {
      'zh': '勾选要匹配的营养成分',

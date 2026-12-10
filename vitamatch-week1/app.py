@@ -2049,6 +2049,45 @@ st.markdown(
     color: #334155;
     font-weight: 500;
   }
+  .checkup-subcard {
+    margin: 0 0 0.7rem;
+    padding: 0.85rem 0.95rem;
+    border: 1px solid #E2E8F0;
+    border-radius: 14px;
+    background: #F8FAFC;
+    box-sizing: border-box;
+  }
+  .checkup-routine-card {
+    border-color: #99F6E4;
+    background: #F0FDFA;
+  }
+  .checkup-subcard-label {
+    margin: 0 0 0.4rem;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #0F766E;
+  }
+  .checkup-subcard-body {
+    margin: 0;
+    font-size: 0.86rem;
+    line-height: 1.55;
+    color: #334155;
+  }
+  .checkup-status-badge {
+    display: inline-block;
+    padding: 0.18rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 750;
+  }
+  .checkup-compare-blurb {
+    margin: 0 0 0.7rem;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: #475569;
+  }
   .scan-soft-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -10036,13 +10075,15 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         unsafe_allow_html=True,
     )
 
-    # ---- ② MARKERS & CAUTIONS (2 finished lines each; no mid-sentence ellipsis) ----
+    # ---- ② MARKERS & CAUTIONS — individual subcards + status badge ----
+    from stack_engine import checkup_marker_cards_html, nutrient_role_blurb
+
     st.markdown(
         f'<div class="scan-block"><p class="scan-block-label">{esc(t("checkup_block_markers", lang))}</p>',
         unsafe_allow_html=True,
     )
     seen_focus_keys: set[str] = set()
-    any_marker = False
+    marker_rows: list[tuple[str, str, str]] = []
     for finding in result.findings[:5]:
         nutrient = _clean_nutrient_title(finding.nutrient or finding.marker or "")
         if not nutrient:
@@ -10059,24 +10100,27 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         )
         meaning = _scrub_report_text(meaning) or meaning
         caution = _scrub_report_text(caution) or caution
-        any_marker = True
+        role = nutrient_role_blurb(nutrient, lang)
+        # 2–3 structured lines: panel cue → AU label compare → caution.
+        expl_parts = [p for p in (meaning, role, caution) if p]
+        expl = " ".join(expl_parts[:3])
+        marker_rows.append((card_title, status_label, expl))
+    if marker_rows:
         st.markdown(
-            (
-                '<div class="detail-row" style="margin-bottom:0.65rem;">'
-                f'<span class="mk">{esc(card_title)} · '
-                f'<span class="scan-pill">{esc(status_label)}</span></span>'
-                f"{bullets_html([meaning, caution])}"
-                "</div>"
-            ),
+            checkup_marker_cards_html(marker_rows, lang=lang),
             unsafe_allow_html=True,
         )
-    if not any_marker:
+    else:
         st.markdown(
-            bullets_html(
+            checkup_marker_cards_html(
                 [
-                    t("checkup_findings", lang),
-                    t("checkup_section_match_help", lang),
-                ]
+                    (
+                        t("checkup_findings", lang),
+                        humanize_checkup_status("noted", lang),
+                        t("checkup_section_match_help", lang),
+                    )
+                ],
+                lang=lang,
             ),
             unsafe_allow_html=True,
         )
@@ -10133,8 +10177,10 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         catalog = []
 
     from stack_engine import (
+        ActionGuideBlock,
         build_action_guide,
         build_stack_plan,
+        checkup_routine_cards_html,
         checkup_stack_cards_html,
         guaranteed_stack_picks,
     )
@@ -10146,20 +10192,13 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
         max_price=float(st.session_state.get("result_budget") or 80),
     )
 
-    # ---- ③ INTAKE ROUTINE — Timing & meals / Overlap & watch-outs / GP check ----
+    # ---- ③ INTAKE ROUTINE — Timing / Overlap / GP as subcards ----
     # Nutrient tips only — never inject catalog SKUs (e.g. Ozi Choice …).
-    st.markdown(
-        (
-            '<div class="scan-block">'
-            f'<p class="scan-block-label">{esc(t("checkup_block_routine", lang))}</p>'
-        ),
-        unsafe_allow_html=True,
-    )
+    routine_blocks: list[ActionGuideBlock] = []
     for block in build_action_guide(
         stack, lang=lang, nutrient_labels=stack_nutrients
     ):
         body = polish_sentence(block.body) if lang == LANG_EN else block.body
-        # Hard scrub any leftover brand/SKU leak from older helper paths.
         body = re.sub(
             r"(?i)\b(ozi\s*choice|a2\s*milky\s*bites(?:\s*dha)?|milky\s*bites|"
             r"for your stack:)\b[^.]*\.?",
@@ -10167,25 +10206,20 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
             body or "",
         )
         body = re.sub(r"\s{2,}", " ", body).strip(" -–—,.;")
-        lines = [ln for ln in re.split(r"(?<=[.!?。！？])\s+", body) if ln.strip()]
-        if len(lines) > 2:
-            lines = lines[:2]
-        if not lines:
-            lines = [body] if body else []
-        if not lines:
+        if not body:
             continue
-        st.markdown(
-            (
-                '<div class="detail-row">'
-                f'<span class="mk">{esc(block.title)}</span>'
-                f"{bullets_html(lines)}"
-                "</div>"
-            ),
-            unsafe_allow_html=True,
-        )
-    st.markdown("</div>", unsafe_allow_html=True)
+        routine_blocks.append(ActionGuideBlock(block.title, body))
+    st.markdown(
+        (
+            '<div class="scan-block">'
+            f'<p class="scan-block-label">{esc(t("checkup_block_routine", lang))}</p>'
+            + checkup_routine_cards_html(routine_blocks, lang=lang)
+            + "</div>"
+        ),
+        unsafe_allow_html=True,
+    )
 
-    # ---- ④ BUY COMPARE & STACK — always emit 2–3 HTML cards (never hide) ----
+    # ---- ④ BUY COMPARE & STACK — 2–3 cards + AU compare criteria line ----
     picks = guaranteed_stack_picks(
         stack_nutrients or unique_chips,
         catalog=catalog or None,
@@ -10199,6 +10233,7 @@ def render_scan_checkup_panel(*, key_prefix: str = "checkup") -> None:
                 picks,
                 header=t("checkup_stack_picks_header", lang),
                 live_price_label=t("check_live_price_stock", lang),
+                lang=lang,
             )
             + f'<p class="scan-meta">{esc(t("checkup_stack_total_live", lang))}</p>'
             + "</div>"
