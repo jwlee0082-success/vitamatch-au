@@ -1999,6 +1999,36 @@ st.markdown(
     padding: 0.85rem 0.95rem;
     box-shadow: 0 1px 0 rgba(15, 118, 110, 0.04);
   }
+  .scan-pipeline-stages {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0.15rem 0 0.65rem;
+    font-size: 0.72rem;
+    font-weight: 750;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #64748B;
+  }
+  .scan-pipeline-stages .stg {
+    padding: 0.18rem 0.5rem;
+    border-radius: 999px;
+    border: 1px solid #E2E8F0;
+    background: #F8FAFC;
+  }
+  .scan-pipeline-stages .stg.on {
+    border-color: #99F6E4;
+    background: #F0FDFA;
+    color: #0F766E;
+  }
+  .scan-candidate-card {
+    margin: 0 0 0.55rem;
+    padding: 0.75rem 0.85rem;
+    border: 1px solid #99F6E4;
+    border-radius: 14px;
+    background: #FFFFFF;
+  }
   .scan-block-label {
     margin: 0 0 0.45rem;
     font-size: 0.68rem;
@@ -7868,6 +7898,9 @@ def _reset_scan_session(*, full: bool = False) -> None:
     st.session_state.pop("_scan_status_banner_drawn", None)
     st.session_state.pop("_scan_attempted", None)
     st.session_state.pop("_scan_just_submitted", None)
+    st.session_state.pop("scan_match_candidates", None)
+    st.session_state.pop("scan_needs_pick", None)
+    st.session_state.pop("scan_pipeline_stage", None)
     if full:
         st.session_state.scan_result = None
         st.session_state.scan_query = ""
@@ -8045,6 +8078,25 @@ def _checkup_input_fingerprint(pdf_file: Any = None) -> str:
     return ""
 
 
+def _scan_stage_html(lang: str, active: str) -> str:
+    order = ("ocr", "catalog", "routine")
+    labels = {
+        "ocr": t("scan_stage_ocr", lang),
+        "catalog": t("scan_stage_catalog", lang),
+        "routine": t("scan_stage_routine", lang),
+    }
+    bits: list[str] = []
+    reached = True
+    for key in order:
+        cls = "stg on" if reached else "stg"
+        bits.append(f'<span class="{cls}">{esc(labels[key])}</span>')
+        if key == active:
+            reached = False
+        if key != "routine":
+            bits.append("<span>→</span>")
+    return f'<div class="scan-pipeline-stages">{"".join(bits)}</div>'
+
+
 def _execute_bottle_analyse(
     *,
     lang: str,
@@ -8056,6 +8108,9 @@ def _execute_bottle_analyse(
     # Ignore leftover locks from a timed-out prior run.
     _clear_scan_flow_locks(keep_photo=True)
     st.session_state.pop("scan_photo_fresh", None)
+    st.session_state.scan_needs_pick = False
+    st.session_state.scan_match_candidates = []
+    st.session_state["_scan_fast_catalog"] = False
 
     has_key = vision_keys_present()
     b64 = None
@@ -8072,27 +8127,56 @@ def _execute_bottle_analyse(
 
     fp = _scan_photo_fingerprint()
     result = None
+    stage_slot = st.empty()
+    preview_slot = st.empty()
+
+    def _paint_stage(active: str) -> None:
+        st.session_state.scan_pipeline_stage = active
+        stage_slot.markdown(_scan_stage_html(lang, active), unsafe_allow_html=True)
+
     try:
         if isinstance(b64, str) and len(b64) >= 32:
             try:
                 raw = base64.b64decode(b64)
             except Exception:  # noqa: BLE001
                 raw = b""
-            with st.spinner(t("scan_analyzing", lang)):
-                with timed("scan_vision_analyze", detail=f"vision={has_key}"):
-                    try:
-                        result = analyze_upload_or_fallback(
-                            raw,
-                            mime=mime,
-                            session_id=ensure_anon_session_id(),
-                            use_vision=has_key,
-                            filename_hint=filename_hint,
-                            lang=lang,
-                        )
-                    except Exception:  # noqa: BLE001
-                        result = None
+            _paint_stage("ocr")
+            # Catalog-first: filename / prior query so a slow Vision call still has a match.
+            hint_q = re.sub(r"[_\-.]+", " ", filename_hint or "").strip()
+            fast = None
+            if len(hint_q) >= 3:
+                try:
+                    fast = search_catalog_scan(hint_q, allow_free_text=False)
+                except Exception:  # noqa: BLE001
+                    fast = None
+            if fast is not None:
+                _persist_scan(fast)
+                st.session_state["_scan_fast_catalog"] = True
+                st.session_state.scan_inline_result = True
+                st.session_state.scan_status_kind = "search"
+                st.session_state.scan_status_note = t("scan_stage_fast_catalog", lang)
+                _paint_stage("catalog")
+                preview_slot.caption(
+                    f"{fast.brand} · {fast.product_name} · {fast.main_ingredient}"
+                )
+            with timed("scan_vision_analyze", detail=f"vision={has_key}"):
+                try:
+                    result = analyze_upload_or_fallback(
+                        raw,
+                        mime=mime,
+                        session_id=ensure_anon_session_id(),
+                        use_vision=has_key,
+                        filename_hint=filename_hint,
+                        lang=lang,
+                        on_stage=_paint_stage,
+                    )
+                except Exception:  # noqa: BLE001
+                    result = None
+            _paint_stage("routine")
+            preview_slot.empty()
     finally:
         _clear_scan_flow_locks(keep_photo=True)
+        stage_slot.empty()
 
     busy_kinds = {
         "auth_error",
@@ -8106,31 +8190,57 @@ def _execute_bottle_analyse(
         "timeout",
         "parse_error",
     }
+    timeout_kinds = {
+        "timeout",
+        "quota_error",
+        "http_error",
+        "network_error",
+        "auth_error",
+        "sdk_error",
+        "parse_error",
+        "no_key",
+        "fallback",
+    }
+    prior = scan_from_session(st.session_state.get("scan_result"))
+    had_fast = bool(st.session_state.pop("_scan_fast_catalog", False))
     if result is None or getattr(result, "scan", None) is None:
-        fb, _hint = fallback_scan_from_hint(filename_hint)
-        _persist_scan(fb)
+        if had_fast and prior is not None:
+            _persist_scan(prior)
+            st.session_state.scan_status_kind = "search"
+            st.session_state.scan_status_note = t("scan_stage_fast_catalog", lang)
+        else:
+            fb, _hint = fallback_scan_from_hint(filename_hint)
+            _persist_scan(fb)
+            st.session_state.scan_status_kind = "partial"
         st.session_state.scan_inline_result = True
-        st.session_state.scan_status_kind = "partial"
         # Fallback result is on screen — do NOT sticky-set scan_partial_note
         # (banner only fires on just_submitted + zero results).
-        st.session_state.scan_status_note = ""
+        if not st.session_state.get("scan_status_note"):
+            st.session_state.scan_status_note = ""
         st.session_state.scan_demo_reason = ""
     else:
-        _persist_scan(result.scan)
-        st.session_state.scan_inline_result = True
-        st.session_state.scan_status_kind = result.status
-        if result.status in {"vision", "cache", "search"}:
-            st.session_state.scan_status_note = result.message(lang)
-            st.session_state.scan_demo_reason = ""
-            # Keep photo for display continuity; mark analysed via fingerprint.
-        elif result.status == "partial" or result.status in busy_kinds:
-            st.session_state.scan_status_kind = "partial"
-            # Soft OCR miss still paints a 4-block result — never sticky partial banner.
-            st.session_state.scan_status_note = ""
-            st.session_state.scan_demo_reason = ""
+        keep_fast = bool(had_fast and prior is not None and result.status in timeout_kinds)
+        if keep_fast:
+            _persist_scan(prior)
+            st.session_state.scan_status_kind = "search"
+            st.session_state.scan_status_note = t("scan_stage_fast_catalog", lang)
         else:
-            st.session_state.scan_status_note = result.message(lang)
-            st.session_state.scan_demo_reason = ""
+            _persist_scan(result.scan)
+            st.session_state.scan_status_kind = result.status
+            if result.status in {"vision", "cache", "search"}:
+                st.session_state.scan_status_note = result.message(lang)
+            elif result.status == "partial" or result.status in busy_kinds:
+                st.session_state.scan_status_kind = "partial"
+                st.session_state.scan_status_note = ""
+            else:
+                st.session_state.scan_status_note = result.message(lang)
+        st.session_state.scan_inline_result = True
+        st.session_state.scan_demo_reason = ""
+        cands = list(getattr(result, "candidates", None) or [])
+        st.session_state.scan_match_candidates = cands
+        st.session_state.scan_needs_pick = bool(getattr(result, "needs_pick", False)) and len(
+            cands
+        ) >= 2
 
     st.session_state["_scan_analyzed_fp"] = fp or f"done:{filename_hint or 'bottle'}"
     st.session_state["_scan_attempted"] = True
@@ -8155,8 +8265,8 @@ def render_compress_capture(
 ) -> dict[str, Any] | None:
     """Client JPEG compress before Streamlit upload.
 
-    Bottle + Checkup both cap long edge at ≤1280px with q≈0.82 so small
-    ingredient / panel type stays readable while uploads stay fast.
+    Bottle: long edge ≤1400px · JPEG q≈0.82 (AUST L / panel type).
+    Checkup: long edge ≤1280px · JPEG q≈0.82.
     """
     lang = current_lang()
     is_checkup = mode == "checkup"
@@ -8165,7 +8275,7 @@ def render_compress_capture(
         if isinstance(jpeg_quality, (int, float))
         else 0.82
     )
-    edge = 1280
+    edge = 1280 if is_checkup else 1400
     payload = _compress_photo_component(
         camera_label=t("compress_camera", lang),
         gallery_label=t("compress_gallery", lang),
@@ -10683,6 +10793,8 @@ def render_scan_mode() -> None:
             st.session_state.scan_status_note = t("scan_free_text_note", lang)
             st.session_state.scan_demo_reason = ""
         st.session_state.scan_inline_result = True
+        st.session_state.scan_needs_pick = False
+        st.session_state.scan_match_candidates = []
         st.session_state["_scan_analyzed_fp"] = f"search:{q or 'popular'}"
         st.session_state["_scan_attempted"] = True
         st.session_state["_scan_just_submitted"] = True
@@ -10713,6 +10825,8 @@ def render_scan_mode() -> None:
                             pass
                         _clear_scan_flow_locks(keep_photo=True)
                         st.session_state.scan_inline_result = True
+                        st.session_state.scan_needs_pick = False
+                        st.session_state.scan_match_candidates = []
                         st.session_state.scan_status_kind = "demo"
                         st.session_state.scan_status_note = t("demo_manual_pick", lang)
                         st.session_state.scan_demo_reason = ""
@@ -10757,8 +10871,51 @@ def render_scan_mode() -> None:
         st.session_state.scan_inline_result = True
         kind = (st.session_state.get("scan_status_kind") or "").strip()
         hard_limit_kinds = {"too_large", "session_limit", "daily_limit"}
+        st.markdown(
+            _scan_stage_html(lang, str(st.session_state.get("scan_pipeline_stage") or "routine")),
+            unsafe_allow_html=True,
+        )
         _render_scan_status_banner_once(lang)
-        if kind in hard_limit_kinds:
+        cands = st.session_state.get("scan_match_candidates") or []
+        if st.session_state.get("scan_needs_pick") and isinstance(cands, list) and len(cands) >= 2:
+            from scan_bottle import scan_from_candidate
+
+            st.markdown(
+                (
+                    '<div class="scan-block">'
+                    f'<p class="scan-block-label">{esc(t("scan_pick_candidates", lang))}</p>'
+                    "</div>"
+                ),
+                unsafe_allow_html=True,
+            )
+            for idx, cand in enumerate(cands[:3]):
+                if not isinstance(cand, dict):
+                    continue
+                title = (
+                    f"{cand.get('brand') or ''} · {cand.get('product_name') or ''} · "
+                    f"{cand.get('ingredient') or ''}"
+                ).strip(" ·")
+                extra = str(cand.get("strength") or "")
+                st.markdown(
+                    f'<div class="scan-candidate-card"><strong>{esc(title)}</strong>'
+                    + (f"<br><span>{esc(extra)}</span>" if extra else "")
+                    + "</div>",
+                    unsafe_allow_html=True,
+                )
+                if st.button(
+                    t("scan_pick_this", lang),
+                    key=f"scan_cand_pick_{idx}_{cand.get('sku_id') or idx}",
+                    use_container_width=True,
+                    type="primary" if idx == 0 else "secondary",
+                ):
+                    picked = scan_from_candidate(cand, source="catalog")
+                    _persist_scan(picked)
+                    st.session_state.scan_needs_pick = False
+                    st.session_state.scan_status_kind = "search"
+                    st.session_state.scan_status_note = ""
+                    st.rerun()
+            # Hold the 4-block result until the user picks — avoid locking a wrong SKU.
+        elif kind in hard_limit_kinds:
             c_retry, c_retake = st.columns(2)
             with c_retry:
                 if st.button(
@@ -10782,8 +10939,13 @@ def render_scan_mode() -> None:
                     st.session_state.scan_inline_result = False
                     st.rerun()
         # Always paint the 4-block result after any sample/search/photo attempt.
+        # Low-confidence picks wait for the 3-candidate UI first.
+        holding_pick = bool(st.session_state.get("scan_needs_pick")) and len(
+            st.session_state.get("scan_match_candidates") or []
+        ) >= 2
         try:
-            render_scan_result(scan)
+            if not holding_pick:
+                render_scan_result(scan)
         except Exception as exc:  # noqa: BLE001
             import logging
 

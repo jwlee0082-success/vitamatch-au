@@ -12,6 +12,7 @@ import io
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.request
 from dataclasses import asdict, dataclass
@@ -22,14 +23,26 @@ from typing import Any
 from database import BASE_DIR, DB_PATH, get_connection, init_db
 from i18n import LANG_EN, LANG_KO, LANG_ZH
 from recommend import Recommendation, load_catalog, recommend_supplements
+from scan_pipeline import (
+    BOTTLE_VISION_TIMEOUT_SEC,
+    SEARCH_TIMEOUT_SEC,
+    cache_get_query,
+    cache_get_scan,
+    cache_put_query,
+    cache_put_scan,
+    extract_label_fields,
+    fast_catalog_from_hint,
+    match_au_catalog,
+    run_with_timeout,
+)
 
 # Raw phone photos can be ~5–12MB; compress first, then enforce prepared size.
 MAX_RAW_UPLOAD_BYTES = 20 * 1024 * 1024
 MAX_UPLOAD_BYTES = 4 * 1024 * 1024  # post-compress safety ceiling
-# Keep ingredient-panel text readable — 1280 long edge + q≈82 beats 1024 crush.
-VISION_MAX_EDGE = 1280
+# Keep ingredient-panel text readable — 1400 long edge + q≈0.82 beats 1024 crush.
+VISION_MAX_EDGE = 1400
 VISION_JPEG_QUALITY = 82
-# Keep Vision under ~15s so mobile users fall back to search/sample instead of hanging.
+# Shared default; bottle Vision uses the shorter BOTTLE_VISION_TIMEOUT_SEC (8s).
 VISION_HTTP_TIMEOUT_SEC = 15
 DEFAULT_SESSION_SCAN_LIMIT = 5
 DEFAULT_DAILY_SCAN_LIMIT = 100
@@ -74,6 +87,9 @@ class BottleScan:
     who_ko: str = ""
     dose_note_ko: str = ""
     strength: str = ""  # e.g. "500mg" / "1000IU" when read from label or query
+    aust_l: str = ""  # TGA AUST L / AUST R digits when readable on the bottle
+    match_confidence: float = 0.0
+    match_tier: str = ""
 
 
 SAMPLE_BOTTLES: list[dict[str, Any]] = [
@@ -231,6 +247,11 @@ class AnalyzeResult:
     detail_ko: str = ""
     matched_hint: str | None = None
     provider: str | None = None
+    candidates: list[dict[str, Any]] | None = None
+    needs_pick: bool = False
+    confidence: float = 0.0
+    match_tier: str = ""
+    pipeline_stage: str = "routine"
 
     def message(self, lang: str = LANG_EN) -> str:
         if lang == LANG_ZH and self.detail_zh:
@@ -420,6 +441,7 @@ def scan_from_free_text(
             who_ko=guide.get("who_ko") or "",
             dose_note_ko=guide.get("dose_ko") or "",
             strength="",
+            aust_l="",
         )
 
     low = raw.lower()
@@ -469,6 +491,7 @@ def scan_from_free_text(
         who_ko=guide.get("who_ko") or "",
         dose_note_ko=dose_ko,
         strength=strength,
+        aust_l=extract_label_fields(ocr_text=raw).aust_l,
     )
 
 
@@ -709,6 +732,12 @@ def _scan_from_dict(data: dict[str, Any], source: str) -> BottleScan:
     strength = str(data.get("strength") or "").strip()
     if not strength:
         strength = extract_strength_label(f"{product_name} {ingredient}")
+    aust_l = str(data.get("aust_l") or data.get("austl") or "").strip()
+    if not aust_l:
+        aust_l = extract_label_fields(
+            vision=data,
+            ocr_text=f"{brand} {product_name} {ingredient} {strength}",
+        ).aust_l
     # If Vision left ingredient vague, infer from product title (e.g. Sugarless C 500mg).
     if ingredient.strip().lower() in {"", "supplement", "unknown", "n/a"}:
         inferred = detect_ingredient_label(f"{brand} {product_name}")
@@ -742,6 +771,9 @@ def _scan_from_dict(data: dict[str, Any], source: str) -> BottleScan:
         who_ko=str(data.get("who_ko") or guide.get("who_ko") or ""),
         dose_note_ko=str(data.get("dose_note_ko") or guide.get("dose_ko") or ""),
         strength=strength,
+        aust_l=aust_l,
+        match_confidence=float(data.get("match_confidence") or 0.0) or 0.0,
+        match_tier=str(data.get("match_tier") or ""),
     )
 
 
@@ -752,6 +784,7 @@ def vision_prompt(lang: str = LANG_EN) -> str:
         "Always return a best-effort reading even if the SKU is unfamiliar. "
         "Return ONLY compact JSON with keys: brand, product_name, main_ingredient, "
         "strength (e.g. 500mg / 1000IU / empty string), "
+        "aust_l (AUST L or AUST R digits only, empty string if unread), "
         "daily_dose (number of tablets/capsules per day), total_count (integer), "
         "form (tablets|capsules|softgels)"
     )
@@ -808,7 +841,7 @@ def sha256_bytes(data: bytes) -> str:
 
 
 def prepare_vision_image(image_bytes: bytes) -> tuple[bytes, str]:
-    """Compress-first: allow large phone raws, then ≤1280px JPEG q≈78 for Vision.
+    """Compress-first: allow large phone raws, then ≤1400px JPEG q≈0.82 for Vision.
 
     Rejects only absurd raw payloads (>20MB) or images that remain >4MB after
     aggressive re-encode. Always returns JPEG RGB bytes.
@@ -844,15 +877,15 @@ def prepare_vision_image(image_bytes: bytes) -> tuple[bytes, str]:
             )
         prepared = _encode(img, VISION_JPEG_QUALITY)
         if len(prepared) > MAX_UPLOAD_BYTES:
-            # Second pass: keep ≥1100 edge so tiny panel type stays readable.
+            # Second pass: keep ≥1280 edge so AUST L / panel type stays readable.
             w2, h2 = img.size
-            scale2 = min(1.0, 1100 / float(max(w2, h2, 1)))
+            scale2 = min(1.0, 1280 / float(max(w2, h2, 1)))
             if scale2 < 1.0:
                 img = img.resize(
                     (max(1, int(w2 * scale2)), max(1, int(h2 * scale2))),
                     Image.Resampling.LANCZOS,
                 )
-            prepared = _encode(img, 74)
+            prepared = _encode(img, 80)
         if len(prepared) > MAX_UPLOAD_BYTES:
             raise VisionLimitError(
                 "file_too_large",
@@ -865,14 +898,36 @@ def prepare_vision_image(image_bytes: bytes) -> tuple[bytes, str]:
 
 
 def cache_get(image_sha: str) -> BottleScan | None:
+    from scan_pipeline import SCAN_TTL
+
+    mem = SCAN_TTL.get(f"sha:{image_sha}")
+    if isinstance(mem, BottleScan):
+        mem.source = "cache"
+        return mem
+    if isinstance(mem, dict):
+        scan = _scan_from_dict(mem, str(mem.get("source") or "cache"))
+        scan.source = "cache"
+        return scan
+
     init_db(DB_PATH)
     with get_connection(DB_PATH) as conn:
         row = conn.execute(
-            "SELECT result_json FROM scan_cache WHERE image_sha256 = ?",
+            "SELECT result_json, created_at FROM scan_cache WHERE image_sha256 = ?",
             (image_sha,),
         ).fetchone()
         if not row:
             return None
+        created = str(row["created_at"] or "")
+        if created:
+            try:
+                created_dt = datetime.strptime(created, "%Y-%m-%d %H:%M:%S").replace(
+                    tzinfo=timezone.utc
+                )
+                age = (datetime.now(timezone.utc) - created_dt).total_seconds()
+                if age > 24 * 60 * 60:
+                    return None
+            except ValueError:
+                pass
         now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
         conn.execute(
             """
@@ -886,13 +941,17 @@ def cache_get(image_sha: str) -> BottleScan | None:
         data = json.loads(row["result_json"])
         scan = _scan_from_dict(data, str(data.get("source") or "cache"))
         scan.source = "cache"
+        SCAN_TTL.put(f"sha:{image_sha}", scan_to_dict(scan))
         return scan
 
 
 def cache_put(image_sha: str, scan: BottleScan) -> None:
+    from scan_pipeline import SCAN_TTL
+
+    payload = scan_to_dict(scan)
+    SCAN_TTL.put(f"sha:{image_sha}", payload)
     init_db(DB_PATH)
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-    payload = scan_to_dict(scan)
     with get_connection(DB_PATH) as conn:
         conn.execute(
             """
@@ -1052,7 +1111,7 @@ def analyze_with_openai(
             "未安装 OpenAI SDK。",
         )
     try:
-        client = OpenAI(api_key=api_key, timeout=float(VISION_HTTP_TIMEOUT_SEC))
+        client = OpenAI(api_key=api_key, timeout=float(BOTTLE_VISION_TIMEOUT_SEC))
         b64 = base64.b64encode(image_bytes).decode("ascii")
         resp = client.chat.completions.create(
             model=OPENAI_MODEL,
@@ -1069,7 +1128,7 @@ def analyze_with_openai(
                 }
             ],
             max_tokens=400,
-            timeout=float(VISION_HTTP_TIMEOUT_SEC),
+            timeout=float(BOTTLE_VISION_TIMEOUT_SEC),
         )
         text = resp.choices[0].message.content or ""
         data = _parse_json_blob(text)
@@ -1125,7 +1184,16 @@ def analyze_with_gemini(
 
     last_status, last_en, last_zh = "http_error", "Gemini call failed.", "Gemini 调用失败。"
     prompt = vision_prompt(lang)
+    deadline = time.monotonic() + float(BOTTLE_VISION_TIMEOUT_SEC)
     for model in models:
+        remaining = deadline - time.monotonic()
+        if remaining < 1.2:
+            last_status, last_en, last_zh = (
+                "timeout",
+                "Scan server is temporarily busy. Please try again, or use search / a sample below.",
+                "扫描服务暂时繁忙。请重试，或改用下方搜索/样例。",
+            )
+            break
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
             f"?key={api_key}"
@@ -1152,7 +1220,7 @@ def analyze_with_gemini(
             method="POST",
         )
         try:
-            with urllib.request.urlopen(req, timeout=VISION_HTTP_TIMEOUT_SEC) as resp:
+            with urllib.request.urlopen(req, timeout=max(1.2, remaining)) as resp:
                 body = json.loads(resp.read().decode("utf-8", "ignore"))
             busy_en = (
                 "Scan server is temporarily busy. Please try again, or use search / a sample below."
@@ -1199,6 +1267,95 @@ def analyze_with_gemini(
     return None, last_status, last_en, last_zh
 
 
+def scan_from_candidate(cand: dict[str, Any] | Any, *, source: str = "catalog") -> BottleScan:
+    """Build a BottleScan from a catalog candidate dict / CatalogCandidate."""
+    if hasattr(cand, "as_dict"):
+        cand = cand.as_dict()
+    data = cand if isinstance(cand, dict) else {}
+    ingredient = str(data.get("ingredient") or data.get("main_ingredient") or "Supplement")
+    guide = _guide_for(ingredient)
+    strength = str(data.get("strength") or "")
+    total = data.get("total_count") or 60
+    try:
+        total_i = int(total)
+    except (TypeError, ValueError):
+        total_i = 60
+    return BottleScan(
+        brand=str(data.get("brand") or "Unknown"),
+        product_name=str(data.get("product_name") or "Supplement"),
+        main_ingredient=ingredient,
+        daily_dose=1.0,
+        total_count=max(total_i, 1),
+        form="capsules",
+        dose_note_zh=guide["dose_zh"],
+        dose_note_en=guide["dose_en"],
+        who_zh=guide["who_zh"],
+        who_en=guide["who_en"],
+        who_ko=guide.get("who_ko") or "",
+        dose_note_ko=guide.get("dose_ko") or "",
+        source=source,
+        strength=strength,
+        aust_l=str(data.get("aust_l") or ""),
+        match_confidence=float(data.get("score") or data.get("match_confidence") or 0.0),
+        match_tier=str(data.get("tier") or data.get("match_tier") or ""),
+    )
+
+
+def apply_catalog_match(
+    scan: BottleScan,
+    *,
+    catalog: list[dict[str, Any]] | None = None,
+) -> tuple[BottleScan, list[dict[str, Any]], bool, float, str]:
+    """3-tier AU catalog match. Low confidence returns up to 3 candidates."""
+
+    def _load() -> list[dict[str, Any]]:
+        if catalog is not None:
+            return catalog
+        try:
+            return load_catalog(DB_PATH)
+        except Exception:  # noqa: BLE001
+            return []
+
+    rows = run_with_timeout(_load, SEARCH_TIMEOUT_SEC, default=[]) or []
+    extract = extract_label_fields(
+        scan_brand=scan.brand,
+        scan_name=scan.product_name,
+        scan_ingredient=scan.main_ingredient,
+        scan_strength=scan.strength,
+        scan_aust_l=getattr(scan, "aust_l", "") or "",
+        ocr_text=f"{scan.brand} {scan.product_name} {scan.main_ingredient} {scan.strength} {getattr(scan, 'aust_l', '')}",
+    )
+    outcome = match_au_catalog(extract, rows, limit=3)
+    cands = [c.as_dict() for c in outcome.candidates]
+    if outcome.best is None:
+        return scan, cands, False, 0.0, ""
+    if outcome.needs_pick:
+        # Keep OCR reading as the working scan until the user picks a candidate.
+        scan.match_confidence = outcome.confidence
+        scan.match_tier = outcome.tier
+        if extract.aust_l and not scan.aust_l:
+            scan.aust_l = extract.aust_l
+        return scan, cands, True, outcome.confidence, outcome.tier
+    locked = scan_from_candidate(outcome.best, source=scan.source or "catalog")
+    locked.source = scan.source
+    locked.aust_l = scan.aust_l or extract.aust_l
+    locked.match_confidence = outcome.confidence
+    locked.match_tier = outcome.tier
+    # Preserve Vision serving notes when the catalog row is generic.
+    locked.daily_dose = scan.daily_dose or locked.daily_dose
+    if scan.total_count:
+        locked.total_count = scan.total_count
+    if scan.form:
+        locked.form = scan.form
+    locked.who_en = scan.who_en or locked.who_en
+    locked.who_zh = scan.who_zh or locked.who_zh
+    locked.who_ko = scan.who_ko or locked.who_ko
+    locked.dose_note_en = scan.dose_note_en or locked.dose_note_en
+    locked.dose_note_zh = scan.dose_note_zh or locked.dose_note_zh
+    locked.dose_note_ko = scan.dose_note_ko or locked.dose_note_ko
+    return locked, cands, False, outcome.confidence, outcome.tier
+
+
 def analyze_bottle_image(
     image_bytes: bytes,
     mime: str = "image/jpeg",
@@ -1216,6 +1373,18 @@ def analyze_bottle_image(
     the cached BottleScan and never call Vision again.
     """
     raw_digest = sha256_bytes(image_bytes)
+    similar = cache_get_scan(image_bytes)
+    if isinstance(similar, dict):
+        similar = _scan_from_dict(similar, str(similar.get("source") or "cache"))
+    if isinstance(similar, BottleScan):
+        similar.source = "cache"
+        return (
+            similar,
+            "cache",
+            "Served from 24h SHA/pHash scan cache (no Vision API call).",
+            "已命中 24 小时扫描缓存（未调用 Vision API）。",
+            "cache",
+        )
     cached = cache_get(raw_digest)
     if cached is not None:
         return (
@@ -1228,6 +1397,19 @@ def analyze_bottle_image(
 
     prepared, prep_mime = prepare_vision_image(image_bytes)
     digest = sha256_bytes(prepared)
+    similar_prep = cache_get_scan(prepared)
+    if isinstance(similar_prep, dict):
+        similar_prep = _scan_from_dict(similar_prep, str(similar_prep.get("source") or "cache"))
+    if isinstance(similar_prep, BottleScan):
+        similar_prep.source = "cache"
+        cache_put(raw_digest, similar_prep)
+        return (
+            similar_prep,
+            "cache",
+            "Served from 24h SHA/pHash scan cache (no Vision API call).",
+            "已命中 24 小时扫描缓存（未调用 Vision API）。",
+            "cache",
+        )
     if digest != raw_digest:
         cached = cache_get(digest)
         if cached is not None:
@@ -1257,6 +1439,8 @@ def analyze_bottle_image(
 
     def _remember(scan: BottleScan) -> None:
         cache_put(digest, scan)
+        cache_put_scan(prepared, scan_to_dict(scan))
+        cache_put_scan(image_bytes, scan_to_dict(scan))
         if digest != raw_digest:
             cache_put(raw_digest, scan)
 
@@ -1327,6 +1511,7 @@ def analyze_upload_or_fallback(
     use_vision: bool | None = None,
     filename_hint: str | None = None,
     lang: str = LANG_EN,
+    on_stage: Any = None,
 ) -> AnalyzeResult:
     """Run Vision when possible; hint-aware demo fallback (not always Magnesium).
 
@@ -1336,6 +1521,13 @@ def analyze_upload_or_fallback(
     load_vision_env()
     if use_vision is None:
         use_vision = vision_keys_present()
+
+    def _stage(name: str) -> None:
+        if callable(on_stage):
+            try:
+                on_stage(name)
+            except Exception:  # noqa: BLE001
+                pass
 
     def _pack(
         scan: BottleScan,
@@ -1347,14 +1539,23 @@ def analyze_upload_or_fallback(
         hint: str | None = None,
         provider: str | None = None,
     ) -> AnalyzeResult:
+        _stage("ocr")
+        matched, cands, needs_pick, conf, tier = apply_catalog_match(scan)
+        _stage("catalog")
+        _stage("routine")
         return AnalyzeResult(
-            scan=scan,
+            scan=matched,
             status=status,
             detail=detail,
             detail_zh=detail_zh,
             detail_ko=detail_ko or _ko_status_line(status, hint),
             matched_hint=hint,
             provider=provider,
+            candidates=cands,
+            needs_pick=needs_pick,
+            confidence=conf,
+            match_tier=tier,
+            pipeline_stage="routine",
         )
 
     # Compress-first on the Vision path — do not hard-reject ~5MB phone photos here.
@@ -1377,6 +1578,7 @@ def analyze_upload_or_fallback(
 
     if use_vision:
         try:
+            _stage("ocr")
             scan, status, en, zh, provider = analyze_bottle_image(
                 image_bytes,
                 mime=mime,
@@ -1541,6 +1743,29 @@ def search_catalog_scan(
     q = original.lower()
     if len(q) < 2:
         return None
+    cached_q = cache_get_query(original)
+    if isinstance(cached_q, dict):
+        scan = _scan_from_dict(cached_q, str(cached_q.get("source") or "search"))
+        scan.source = str(cached_q.get("source") or "search")
+        return scan
+    if isinstance(cached_q, BottleScan):
+        return cached_q
+
+    def _fuzzy() -> BottleScan | None:
+        try:
+            catalog = load_catalog(DB_PATH)
+        except Exception:  # noqa: BLE001
+            catalog = []
+        outcome = fast_catalog_from_hint(original, catalog)
+        if outcome.best is not None and outcome.best.score >= 0.62:
+            return scan_from_candidate(outcome.best, source="search")
+        return None
+
+    fuzzy = run_with_timeout(_fuzzy, SEARCH_TIMEOUT_SEC, default=None)
+    if isinstance(fuzzy, BottleScan):
+        cache_put_query(original, scan_to_dict(fuzzy))
+        return fuzzy
+
     init_db(DB_PATH)
     with get_connection(DB_PATH) as conn:
         rows = conn.execute(
@@ -1580,7 +1805,7 @@ def search_catalog_scan(
             strength = f"{float(dose_amt):g}{str(dose_unit).strip()}"
         except (TypeError, ValueError):
             strength = f"{dose_amt}{dose_unit}".strip()
-    return BottleScan(
+    found = BottleScan(
         brand=str(row["brand"] or "Unknown"),
         product_name=str(row["product_name"] or row["raw_title"] or "Supplement"),
         main_ingredient=str(ingredient),
@@ -1596,6 +1821,8 @@ def search_catalog_scan(
         source="search",
         strength=strength,
     )
+    cache_put_query(original, scan_to_dict(found))
+    return found
 
 
 def _ingredient_tokens(text: str) -> set[str]:
@@ -1669,7 +1896,9 @@ def scan_to_dict(scan: BottleScan) -> dict[str, Any]:
 def scan_from_session(data: dict[str, Any] | None) -> BottleScan | None:
     if not data:
         return None
+    allowed = {f.name for f in BottleScan.__dataclass_fields__.values()}
+    cleaned = {k: v for k, v in data.items() if k in allowed}
     try:
-        return BottleScan(**data)
+        return BottleScan(**cleaned)
     except TypeError:
         return None

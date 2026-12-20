@@ -567,6 +567,20 @@ UI: dict[str, dict[str, str]] = {
                     'en': 'Works offline without an API key — pick a demo bottle for a full guide.',
                     'ko': 'API Key 없이도 체험 가능 — 데모 병을 고르면 전체 가이드가 표시됩니다.'},
  'scan_analyzing': {'zh': '正在识别瓶身…', 'en': 'Reading the bottle…', 'ko': '병 라벨을 읽는 중…'},
+ 'scan_stage_ocr': {'zh': 'OCR 识读', 'en': 'OCR', 'ko': 'OCR'},
+ 'scan_stage_catalog': {'zh': '目录匹配', 'en': 'Catalog', 'ko': '카탈로그'},
+ 'scan_stage_routine': {'zh': '服用指南', 'en': 'Routine', 'ko': '복용 가이드'},
+ 'scan_pick_candidates': {
+     'zh': '识别把握不足 — 请从 3 个澳洲目录候选中选择，避免锁死错误商品。',
+     'en': 'Match confidence is low — pick one of 3 AU catalog candidates instead of locking a single guess.',
+     'ko': '매칭 신뢰도가 낮습니다. 오답 1개 대신 호주 카탈로그 후보 3개 중에서 골라 주세요.',
+ },
+ 'scan_pick_this': {'zh': '选这款', 'en': 'Use this bottle', 'ko': '이 제품으로'},
+ 'scan_stage_fast_catalog': {
+     'zh': '已先显示目录匹配，识读仍在进行或已超时回退。',
+     'en': 'Showing the catalog match first while Vision finishes or times out.',
+     'ko': '카탈로그 매칭을 먼저 보여 주고, Vision이 끝나거나 타임아웃되면 이어서 갱신합니다.',
+ },
  'scan_api_note': {'zh': '已配置 Vision API 时将自动识图；否则使用样例 / 搜索结果。',
                    'en': 'Uses Vision API when a key is set; otherwise falls back to sample / '
                          'search.',
