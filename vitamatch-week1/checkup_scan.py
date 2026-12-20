@@ -34,6 +34,12 @@ from scan_bottle import (
     openai_key_present,
     vision_keys_present,
 )
+from scan_fast_path import (
+    compress_image_for_scan,
+    get_cached_scan,
+    image_cache_key,
+    set_cached_scan,
+)
 
 # Cost / latency controls for real uploads (samples never hit Vision).
 # Cap long edge at 1280px with q≈0.82 — keeps panel numbers sharp without crushing type.
@@ -1262,6 +1268,11 @@ def compress_checkup_image(
                     Image.Resampling.LANCZOS,
                 )
             prepared = _encode_checkup_jpeg(img, quality=quality)
+            # Shared fast-path encoder (same JPEG q) if the first pass is empty.
+            if not prepared:
+                prepared = compress_image_for_scan(
+                    image_bytes, max_side=max_edge, quality=quality
+                )
             # Soft second pass only for very large payloads — keep ≥1400 edge & q≥78.
             if len(prepared) > CHECKUP_TARGET_BYTES:
                 w2, h2 = img.size
@@ -1731,6 +1742,10 @@ def analyze_checkup_upload(
     image_sha = sha256_bytes(compressed)
     cache_key = checkup_cache_key(image_sha)
     cached = cache_get_result(cache, cache_key)
+    fast_key = f"checkup:{image_sha[:24]}"
+    fast_cached = get_cached_scan(fast_key)
+    if cached is None and isinstance(fast_cached, dict):
+        cached = CheckupResult.from_session_dict(fast_cached)
     if cached is not None:
         cached.discarded_upload = True
         compressed = b""
@@ -1789,6 +1804,7 @@ def analyze_checkup_upload(
 
     result.discarded_upload = True
     cache = cache_put_result(cache, cache_key, result)
+    set_cached_scan(f"checkup:{image_sha[:24]}", result.to_session_dict())
     return result, result.source, cache
 
 

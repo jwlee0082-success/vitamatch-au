@@ -8140,6 +8140,14 @@ def _execute_bottle_analyse(
                 raw = base64.b64decode(b64)
             except Exception:  # noqa: BLE001
                 raw = b""
+            from scan_fast_path import compress_image_for_scan
+
+            t_upload = time.perf_counter()
+            try:
+                raw = compress_image_for_scan(raw, max_side=1400, quality=82) or raw
+            except Exception:  # noqa: BLE001
+                pass
+            st.session_state["_scan_upload_ms"] = (time.perf_counter() - t_upload) * 1000.0
             _paint_stage("ocr")
             # Catalog-first: filename / prior query so a slow Vision call still has a match.
             hint_q = re.sub(r"[_\-.]+", " ", filename_hint or "").strip()
@@ -10888,32 +10896,26 @@ def render_scan_mode() -> None:
                 ),
                 unsafe_allow_html=True,
             )
+            chip_cols = st.columns(min(3, max(1, len(cands[:3]))), gap="small")
             for idx, cand in enumerate(cands[:3]):
                 if not isinstance(cand, dict):
                     continue
                 title = (
-                    f"{cand.get('brand') or ''} · {cand.get('product_name') or ''} · "
-                    f"{cand.get('ingredient') or ''}"
+                    f"{cand.get('brand') or ''} · {cand.get('product_name') or ''}"
                 ).strip(" ·")
-                extra = str(cand.get("strength") or "")
-                st.markdown(
-                    f'<div class="scan-candidate-card"><strong>{esc(title)}</strong>'
-                    + (f"<br><span>{esc(extra)}</span>" if extra else "")
-                    + "</div>",
-                    unsafe_allow_html=True,
-                )
-                if st.button(
-                    t("scan_pick_this", lang),
-                    key=f"scan_cand_pick_{idx}_{cand.get('sku_id') or idx}",
-                    use_container_width=True,
-                    type="primary" if idx == 0 else "secondary",
-                ):
-                    picked = scan_from_candidate(cand, source="catalog")
-                    _persist_scan(picked)
-                    st.session_state.scan_needs_pick = False
-                    st.session_state.scan_status_kind = "search"
-                    st.session_state.scan_status_note = ""
-                    st.rerun()
+                with chip_cols[idx]:
+                    if st.button(
+                        title or t("scan_pick_this", lang),
+                        key=f"scan_cand_pick_{idx}_{cand.get('sku_id') or idx}",
+                        use_container_width=True,
+                        type="primary" if idx == 0 else "secondary",
+                    ):
+                        picked = scan_from_candidate(cand, source="catalog")
+                        _persist_scan(picked)
+                        st.session_state.scan_needs_pick = False
+                        st.session_state.scan_status_kind = "search"
+                        st.session_state.scan_status_note = ""
+                        st.rerun()
             # Hold the 4-block result until the user picks — avoid locking a wrong SKU.
         elif kind in hard_limit_kinds:
             c_retry, c_retake = st.columns(2)

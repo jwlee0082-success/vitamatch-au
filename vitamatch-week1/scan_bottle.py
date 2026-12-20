@@ -23,6 +23,15 @@ from typing import Any
 from database import BASE_DIR, DB_PATH, get_connection, init_db
 from i18n import LANG_EN, LANG_KO, LANG_ZH
 from recommend import Recommendation, load_catalog, recommend_supplements
+from scan_fast_path import (
+    FAST_MATCH_MIN_CONF,
+    compress_image_for_scan,
+    get_cached_scan,
+    image_cache_key,
+    log_scan_perf,
+    match_catalog_fast,
+    set_cached_scan,
+)
 from scan_pipeline import (
     BOTTLE_VISION_TIMEOUT_SEC,
     SEARCH_TIMEOUT_SEC,
@@ -857,44 +866,24 @@ def prepare_vision_image(image_bytes: bytes) -> tuple[bytes, str]:
             ),
         )
     try:
-        from PIL import Image
-    except ImportError as exc:
+        prepared = compress_image_for_scan(
+            image_bytes, max_side=VISION_MAX_EDGE, quality=VISION_JPEG_QUALITY
+        )
+    except Exception as exc:  # noqa: BLE001
         raise VisionLimitError("pillow_missing", "Pillow is required to compress scan photos.") from exc
-
-    def _encode(img: Any, quality: int) -> bytes:
-        buf = io.BytesIO()
-        img.save(buf, format="JPEG", quality=quality, optimize=True)
-        return buf.getvalue()
-
-    with Image.open(io.BytesIO(image_bytes)) as img:
-        img = img.convert("RGB")
-        w, h = img.size
-        scale = min(1.0, VISION_MAX_EDGE / float(max(w, h, 1)))
-        if scale < 1.0:
-            img = img.resize(
-                (max(1, int(w * scale)), max(1, int(h * scale))),
-                Image.Resampling.LANCZOS,
-            )
-        prepared = _encode(img, VISION_JPEG_QUALITY)
-        if len(prepared) > MAX_UPLOAD_BYTES:
-            # Second pass: keep ≥1280 edge so AUST L / panel type stays readable.
-            w2, h2 = img.size
-            scale2 = min(1.0, 1280 / float(max(w2, h2, 1)))
-            if scale2 < 1.0:
-                img = img.resize(
-                    (max(1, int(w2 * scale2)), max(1, int(h2 * scale2))),
-                    Image.Resampling.LANCZOS,
-                )
-            prepared = _encode(img, 80)
-        if len(prepared) > MAX_UPLOAD_BYTES:
-            raise VisionLimitError(
-                "file_too_large",
-                (
-                    f"Image still exceeds 4MB after compress "
-                    f"({len(prepared) / (1024 * 1024):.1f}MB). Please retake the label closer."
-                ),
-            )
-        return prepared, "image/jpeg"
+    if not prepared:
+        raise VisionLimitError("file_too_large", "Empty image upload.")
+    if len(prepared) > MAX_UPLOAD_BYTES:
+        prepared = compress_image_for_scan(prepared, max_side=1280, quality=80)
+    if len(prepared) > MAX_UPLOAD_BYTES:
+        raise VisionLimitError(
+            "file_too_large",
+            (
+                f"Image still exceeds 4MB after compress "
+                f"({len(prepared) / (1024 * 1024):.1f}MB). Please retake the label closer."
+            ),
+        )
+    return prepared, "image/jpeg"
 
 
 def cache_get(image_sha: str) -> BottleScan | None:
@@ -1317,25 +1306,80 @@ def apply_catalog_match(
             return []
 
     rows = run_with_timeout(_load, SEARCH_TIMEOUT_SEC, default=[]) or []
+    ocr_text = (
+        f"{scan.brand} {scan.product_name} {scan.main_ingredient} "
+        f"{scan.strength} {getattr(scan, 'aust_l', '')}"
+    )
     extract = extract_label_fields(
         scan_brand=scan.brand,
         scan_name=scan.product_name,
         scan_ingredient=scan.main_ingredient,
         scan_strength=scan.strength,
         scan_aust_l=getattr(scan, "aust_l", "") or "",
-        ocr_text=f"{scan.brand} {scan.product_name} {scan.main_ingredient} {scan.strength} {getattr(scan, 'aust_l', '')}",
+        ocr_text=ocr_text,
     )
+    fast_hits, fast_conf = match_catalog_fast(ocr_text, rows, top_k=3)
     outcome = match_au_catalog(extract, rows, limit=3)
+    # Prefer the fast-path ranking when it produced hits.
+    if fast_hits:
+        cands = []
+        for hit in fast_hits[:3]:
+            cands.append(
+                {
+                    "sku_id": str(hit.get("sku_id") or hit.get("product_id") or ""),
+                    "brand": str(hit.get("brand") or "Unknown"),
+                    "product_name": str(
+                        hit.get("product_name") or hit.get("title") or hit.get("name") or "Supplement"
+                    ),
+                    "ingredient": str(
+                        hit.get("main_ingredient")
+                        or hit.get("nutrient")
+                        or ((hit.get("nutrients") or ["Supplement"])[0])
+                    ),
+                    "strength": str(hit.get("strength") or ""),
+                    "score": float(fast_conf),
+                    "tier": "aust_l" if fast_conf >= 0.98 else "keyword",
+                    "raw_title": str(hit.get("raw_title") or hit.get("title") or ""),
+                    "total_count": int(hit.get("total_count") or hit.get("unit_count") or 60),
+                    "sale_price": float(hit.get("sale_price") or 0.0),
+                    "aust_l": str(hit.get("aust_l") or extract.aust_l or ""),
+                }
+            )
+        best = cands[0]
+        if fast_conf >= FAST_MATCH_MIN_CONF:
+            locked = scan_from_candidate(best, source=scan.source or "catalog")
+            locked.source = scan.source
+            locked.aust_l = scan.aust_l or extract.aust_l or str(best.get("aust_l") or "")
+            locked.match_confidence = fast_conf
+            locked.match_tier = str(best.get("tier") or "keyword")
+            locked.daily_dose = scan.daily_dose or locked.daily_dose
+            if scan.total_count:
+                locked.total_count = scan.total_count
+            if scan.form:
+                locked.form = scan.form
+            locked.who_en = scan.who_en or locked.who_en
+            locked.who_zh = scan.who_zh or locked.who_zh
+            locked.who_ko = scan.who_ko or locked.who_ko
+            locked.dose_note_en = scan.dose_note_en or locked.dose_note_en
+            locked.dose_note_zh = scan.dose_note_zh or locked.dose_note_zh
+            locked.dose_note_ko = scan.dose_note_ko or locked.dose_note_ko
+            return locked, cands, False, fast_conf, locked.match_tier
+        scan.match_confidence = fast_conf
+        scan.match_tier = "keyword"
+        if extract.aust_l and not scan.aust_l:
+            scan.aust_l = extract.aust_l
+        return scan, cands, len(cands) >= 2, fast_conf, "keyword"
+
     cands = [c.as_dict() for c in outcome.candidates]
     if outcome.best is None:
         return scan, cands, False, 0.0, ""
-    if outcome.needs_pick:
+    if outcome.needs_pick or outcome.confidence < FAST_MATCH_MIN_CONF:
         # Keep OCR reading as the working scan until the user picks a candidate.
         scan.match_confidence = outcome.confidence
         scan.match_tier = outcome.tier
         if extract.aust_l and not scan.aust_l:
             scan.aust_l = extract.aust_l
-        return scan, cands, True, outcome.confidence, outcome.tier
+        return scan, cands, len(cands) >= 2, outcome.confidence, outcome.tier
     locked = scan_from_candidate(outcome.best, source=scan.source or "catalog")
     locked.source = scan.source
     locked.aust_l = scan.aust_l or extract.aust_l
@@ -1363,6 +1407,7 @@ def analyze_bottle_image(
     session_id: str = "",
     session_calls: int | None = None,
     lang: str = LANG_EN,
+    filename_hint: str | None = None,
 ) -> tuple[BottleScan | None, str, str, str, str | None]:
     """
     Cost-controlled Vision path.
@@ -1372,6 +1417,23 @@ def analyze_bottle_image(
     prepared JPEG digest (canonical Vision input). Duplicate photos reuse
     the cached BottleScan and never call Vision again.
     """
+    try:
+        prepared_early, _prep_mime_early = prepare_vision_image(image_bytes)
+    except VisionLimitError:
+        prepared_early = image_bytes
+    fast_key = image_cache_key(prepared_early or image_bytes, mode="bottle")
+    fast_hit = get_cached_scan(fast_key)
+    if isinstance(fast_hit, dict) and fast_hit.get("scan"):
+        scan_hit = _scan_from_dict(fast_hit["scan"], "cache")
+        scan_hit.source = "cache"
+        return (
+            scan_hit,
+            "cache",
+            "Served from 24h in-memory scan cache (no Vision API call).",
+            "已命中 24 小时内存扫描缓存（未调用 Vision API）。",
+            "cache",
+        )
+
     raw_digest = sha256_bytes(image_bytes)
     similar = cache_get_scan(image_bytes)
     if isinstance(similar, dict):
@@ -1395,7 +1457,9 @@ def analyze_bottle_image(
             "cache",
         )
 
-    prepared, prep_mime = prepare_vision_image(image_bytes)
+    prepared, prep_mime = prepared_early, "image/jpeg"
+    if not prepared:
+        prepared, prep_mime = prepare_vision_image(image_bytes)
     digest = sha256_bytes(prepared)
     similar_prep = cache_get_scan(prepared)
     if isinstance(similar_prep, dict):
@@ -1441,6 +1505,10 @@ def analyze_bottle_image(
         cache_put(digest, scan)
         cache_put_scan(prepared, scan_to_dict(scan))
         cache_put_scan(image_bytes, scan_to_dict(scan))
+        set_cached_scan(
+            image_cache_key(prepared, mode="bottle"),
+            {"scan": scan_to_dict(scan), "status": "cache"},
+        )
         if digest != raw_digest:
             cache_put(raw_digest, scan)
 
@@ -1455,6 +1523,37 @@ def analyze_bottle_image(
         return gemini_scan, "vision", g_en, g_zh, "gemini"
     notes_en.append(g_en)
     notes_zh.append(g_zh)
+
+    # Gemini missed — try catalog on the filename/OCR hint before a second LLM call.
+    hint_text = re.sub(r"[_\-.]+", " ", filename_hint or "").strip()
+    if len(hint_text) >= 3:
+        try:
+            catalog_rows = load_catalog(DB_PATH)
+        except Exception:  # noqa: BLE001
+            catalog_rows = []
+        hits, conf = match_catalog_fast(hint_text, catalog_rows, top_k=3)
+        if hits and conf >= FAST_MATCH_MIN_CONF:
+            locked = scan_from_candidate(
+                {
+                    "brand": hits[0].get("brand"),
+                    "product_name": hits[0].get("product_name") or hits[0].get("title"),
+                    "ingredient": hits[0].get("main_ingredient")
+                    or ((hits[0].get("nutrients") or ["Supplement"])[0]),
+                    "strength": hits[0].get("strength") or "",
+                    "total_count": hits[0].get("total_count") or 60,
+                    "score": conf,
+                    "tier": "keyword",
+                },
+                source="catalog",
+            )
+            _remember(locked)
+            return (
+                locked,
+                "search",
+                "Catalog match skipped a second Vision/LLM call.",
+                "目录匹配已跳过第二次 Vision/LLM 调用。",
+                "catalog",
+            )
 
     openai_scan, o_status, o_en, o_zh = analyze_with_openai(prepared, prep_mime, lang=lang)
     if openai_scan is not None:
@@ -1503,6 +1602,35 @@ def _ko_status_line(status: str, hint: str | None = None, extra: str = "") -> st
     return f"{extra} {base}".strip() if extra else base
 
 
+def _catalog_safe_fallback(hint: str | None) -> tuple[BottleScan, str | None]:
+    """Low-confidence / Vision-miss path — never swap in a default Omega-3 sample."""
+    q = re.sub(r"[_\-.]+", " ", hint or "").strip()
+    if len(q) >= 3:
+        try:
+            rows = load_catalog(DB_PATH)
+        except Exception:  # noqa: BLE001
+            rows = []
+        hits, _conf = match_catalog_fast(q, rows, top_k=3)
+        if hits:
+            top = hits[0]
+            scan = scan_from_candidate(
+                {
+                    "brand": top.get("brand"),
+                    "product_name": top.get("product_name") or top.get("title"),
+                    "ingredient": top.get("main_ingredient")
+                    or ((top.get("nutrients") or ["Supplement"])[0]),
+                    "strength": top.get("strength") or "",
+                    "total_count": top.get("total_count") or 60,
+                },
+                source="catalog",
+            )
+            return scan, str(top.get("brand") or q.split()[0])
+        free = scan_from_free_text(q, source="partial")
+        token = free.brand if free.brand != "Unknown" else q.split()[0]
+        return free, token
+    return scan_from_free_text("Supplement", source="partial"), None
+
+
 def analyze_upload_or_fallback(
     image_bytes: bytes,
     mime: str = "image/jpeg",
@@ -1543,7 +1671,7 @@ def analyze_upload_or_fallback(
         matched, cands, needs_pick, conf, tier = apply_catalog_match(scan)
         _stage("catalog")
         _stage("routine")
-        return AnalyzeResult(
+        packed = AnalyzeResult(
             scan=matched,
             status=status,
             detail=detail,
@@ -1552,17 +1680,53 @@ def analyze_upload_or_fallback(
             matched_hint=hint,
             provider=provider,
             candidates=cands,
-            needs_pick=needs_pick,
+            needs_pick=needs_pick or (conf < FAST_MATCH_MIN_CONF and len(cands) >= 2),
             confidence=conf,
             match_tier=tier,
             pipeline_stage="routine",
         )
+        return packed
+
+    t_all = time.perf_counter()
+    upload_ms = 0.0
+    ocr_ms = 0.0
+    catalog_ms = 0.0
+    cache_hit = False
+    conf_out = 0.0
+    prepared_bytes = image_bytes
+
+    def _finish(result: AnalyzeResult) -> AnalyzeResult:
+        if result.scan is not None and not cache_hit:
+            try:
+                prepared_for_key = prepared_bytes  # type: ignore[name-defined]
+            except Exception:  # noqa: BLE001
+                prepared_for_key = image_bytes
+            set_cached_scan(
+                image_cache_key(prepared_for_key or image_bytes, mode="bottle"),
+                {
+                    "scan": scan_to_dict(result.scan),
+                    "status": result.status,
+                    "candidates": result.candidates or [],
+                    "needs_pick": bool(result.needs_pick),
+                    "confidence": float(result.confidence or 0.0),
+                },
+            )
+        log_scan_perf(
+            upload_ms=upload_ms,
+            ocr_ms=ocr_ms,
+            catalog_ms=catalog_ms,
+            total_ms=(time.perf_counter() - t_all) * 1000.0,
+            cache_hit=cache_hit,
+            conf=float(getattr(result, "confidence", 0.0) or conf_out),
+        )
+        return result
 
     # Compress-first on the Vision path — do not hard-reject ~5MB phone photos here.
     # Only absurd raw sizes (>20MB) fall back before prepare_vision_image runs.
     if len(image_bytes) > MAX_RAW_UPLOAD_BYTES:
         scan, hint = fallback_scan_from_hint(filename_hint)
-        return _pack(
+        return _finish(
+            _pack(
             scan,
             "too_large",
             detail=(
@@ -1574,28 +1738,92 @@ def analyze_upload_or_fallback(
                 + (f"（按文件名匹配到 “{hint}”）。" if hint else "（未识别文件名关键词，请改选样例或搜索）。")
             ),
             hint=hint,
+            )
         )
+
+    t_up = time.perf_counter()
+    try:
+        prepared_bytes, _mime = prepare_vision_image(image_bytes)
+    except VisionLimitError:
+        prepared_bytes = image_bytes
+    except Exception:  # noqa: BLE001
+        prepared_bytes = image_bytes
+    upload_ms = (time.perf_counter() - t_up) * 1000.0
+    cache_key = image_cache_key(prepared_bytes or image_bytes, mode="bottle")
+    cached_payload = get_cached_scan(cache_key)
+    if isinstance(cached_payload, dict) and cached_payload.get("scan"):
+        cache_hit = True
+        cached_scan = _scan_from_dict(cached_payload["scan"], "cache")
+        cached_scan.source = "cache"
+        return _finish(
+            _pack(
+                cached_scan,
+                "cache",
+                detail="Served from 24h in-memory scan cache (no Vision API call).",
+                detail_zh="已命中 24 小时内存扫描缓存（未调用 Vision API）。",
+            )
+        )
+
+    # Filename / prior OCR text: high-confidence catalog match skips Vision.
+    hint_text = re.sub(r"[_\-.]+", " ", filename_hint or "").strip()
+    if len(hint_text) >= 3:
+        t_cat = time.perf_counter()
+        try:
+            catalog_rows = load_catalog(DB_PATH)
+        except Exception:  # noqa: BLE001
+            catalog_rows = []
+        hits, hint_conf = match_catalog_fast(hint_text, catalog_rows, top_k=3)
+        catalog_ms += (time.perf_counter() - t_cat) * 1000.0
+        conf_out = hint_conf
+        if hits and hint_conf >= FAST_MATCH_MIN_CONF:
+            locked = scan_from_candidate(
+                {
+                    "brand": hits[0].get("brand"),
+                    "product_name": hits[0].get("product_name") or hits[0].get("title"),
+                    "ingredient": hits[0].get("main_ingredient")
+                    or ((hits[0].get("nutrients") or ["Supplement"])[0]),
+                    "strength": hits[0].get("strength") or "",
+                    "total_count": hits[0].get("total_count") or 60,
+                    "score": hint_conf,
+                    "tier": "aust_l" if hint_conf >= 0.98 else "keyword",
+                },
+                source="catalog",
+            )
+            set_cached_scan(cache_key, {"scan": scan_to_dict(locked), "status": "search"})
+            return _finish(
+                _pack(
+                    locked,
+                    "search",
+                    detail="Catalog match confidence ≥ 0.75 — skipped Vision re-call.",
+                    detail_zh="目录匹配置信度 ≥ 0.75，已跳过 Vision 重调用。",
+                )
+            )
 
     if use_vision:
         try:
             _stage("ocr")
+            t_ocr = time.perf_counter()
             scan, status, en, zh, provider = analyze_bottle_image(
                 image_bytes,
                 mime=mime,
                 session_id=session_id,
                 lang=lang,
+                filename_hint=filename_hint,
             )
+            ocr_ms = (time.perf_counter() - t_ocr) * 1000.0
+            if status == "cache":
+                cache_hit = True
             if scan is not None:
                 brand_l = (scan.brand or "").strip().lower()
                 name_l = (scan.product_name or "").strip().lower()
                 weak = brand_l in {"", "unknown"} and name_l in {"", "unknown", "supplement"}
                 if weak:
                     # Prefer free-text / filename enrichment over a dead-end miss.
-                    fb, hint = fallback_scan_from_hint(
+                    fb, hint = _catalog_safe_fallback(
                         filename_hint
                         or f"{scan.brand} {scan.product_name} {scan.main_ingredient}"
                     )
-                    return _pack(
+                    return _finish(_pack(
                         fb,
                         "partial" if fb.source in {"partial", "free_text"} else "fallback",
                         detail=(
@@ -1613,8 +1841,8 @@ def analyze_upload_or_fallback(
                         ),
                         hint=hint,
                         provider=provider,
-                    )
-                return _pack(
+                    ))
+                return _finish(_pack(
                     scan,
                     status,
                     detail=en,
@@ -1627,9 +1855,9 @@ def analyze_upload_or_fallback(
                         else _ko_status_line(status)
                     ),
                     provider=provider,
-                )
-            # Vision attempted but failed → soft demo + clean busy copy (no API dumps).
-            fb, hint = fallback_scan_from_hint(filename_hint)
+                ))
+            # Vision miss — catalog / free-text only; never a default Omega-3 sample.
+            fb, hint = _catalog_safe_fallback(filename_hint)
             busy_en = en or (
                 "Scan server is temporarily busy. Please try again, or use search / a sample below."
             )
@@ -1644,7 +1872,7 @@ def analyze_upload_or_fallback(
                 "parse_error",
                 "no_key",
             } else "fallback"
-            return _pack(
+            return _finish(_pack(
                 fb,
                 fail_status,
                 detail=busy_en,
@@ -1652,10 +1880,10 @@ def analyze_upload_or_fallback(
                 detail_ko=_ko_status_line(fail_status, hint),
                 hint=hint,
                 provider=provider,
-            )
+            ))
         except VisionLimitError as err:
             code = "too_large" if err.code == "file_too_large" else err.code
-            fb, hint = fallback_scan_from_hint(filename_hint)
+            fb, hint = _catalog_safe_fallback(filename_hint)
             out_code = code if code in {"too_large", "session_limit", "daily_limit"} else "fallback"
             busy_en = (
                 err.message
@@ -1667,17 +1895,17 @@ def analyze_upload_or_fallback(
                 if out_code in {"too_large", "session_limit", "daily_limit"}
                 else "扫描服务暂时繁忙。请重试，或改用下方搜索/样例。"
             )
-            return _pack(
+            return _finish(_pack(
                 fb,
                 out_code,
                 detail=busy_en,
                 detail_zh=busy_zh,
                 detail_ko=_ko_status_line(out_code, hint),
                 hint=hint,
-            )
+            ))
         except Exception:  # noqa: BLE001
-            fb, hint = fallback_scan_from_hint(filename_hint)
-            return _pack(
+            fb, hint = _catalog_safe_fallback(filename_hint)
+            return _finish(_pack(
                 fb,
                 "error",
                 detail=(
@@ -1686,12 +1914,12 @@ def analyze_upload_or_fallback(
                 detail_zh="扫描服务暂时繁忙。请重试，或改用下方搜索/样例。",
                 detail_ko=_ko_status_line("error", hint),
                 hint=hint,
-            )
+            ))
 
-    # Vision skipped or no key — still hint-match instead of hardcoding Magnesium.
-    fb, hint = fallback_scan_from_hint(filename_hint)
+    # Vision skipped or no key — catalog / free-text, never a default sample SKU.
+    fb, hint = _catalog_safe_fallback(filename_hint)
     if vision_keys_present():
-        return _pack(
+        return _finish(_pack(
             fb,
             "fallback",
             detail=(
@@ -1704,8 +1932,8 @@ def analyze_upload_or_fallback(
             ),
             detail_ko=_ko_status_line("fallback", hint, extra="Vision 호출을 건너뛰었습니다."),
             hint=hint,
-        )
-    return _pack(
+        ))
+    return _finish(_pack(
         fb,
         "no_key",
         detail=(
@@ -1718,7 +1946,7 @@ def analyze_upload_or_fallback(
         ),
         detail_ko=_ko_status_line("no_key", hint),
         hint=hint,
-    )
+    ))
 
 
 def sample_by_id(sample_id: str) -> BottleScan | None:
