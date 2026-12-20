@@ -339,6 +339,13 @@ def extract_label_fields(
             ("zinc", "Zinc"),
             ("chromium", "Chromium"),
             ("coq10", "CoQ10"),
+            ("probiotic", "Probiotic"),
+            ("probiotics", "Probiotic"),
+            ("lactobacillus", "Probiotic"),
+            ("bifidobacterium", "Probiotic"),
+            ("bifido", "Probiotic"),
+            ("immune defence", "Probiotic"),
+            ("immune defense", "Probiotic"),
         )
         for needle, label in hints:
             if needle in blob_l:
@@ -439,6 +446,17 @@ def _score_row(extract: LabelExtract, row: dict[str, Any]) -> tuple[float, str]:
         f"{ing_row} {row.get('product_name') or ''} {row.get('raw_title') or ''}"
     ):
         ing_s = max(ing_s, 0.9)
+    q_ing = normalize_query(
+        f"{extract.ingredient} {extract.product_name} {extract.raw_text}"
+    )
+    r_ing = normalize_query(
+        f"{ing_row} {row.get('product_name') or ''} {row.get('raw_title') or ''} {row.get('health_tags') or ''}"
+    )
+    probiotic_q = any(tok in q_ing for tok in ("probiotic", "lactobacillus", "bifido", "immune defence", "immune defense"))
+    probiotic_r = any(tok in r_ing for tok in ("probiotic", "lactobacillus", "bifido"))
+    if probiotic_q and probiotic_r:
+        ing_s = max(ing_s, 0.92)
+        name_s = max(name_s, _ratio(extract.product_name, str(row.get("product_name") or "")))
     strength_row = str(row.get("strength") or "") or extract_strength(blob)
     str_s = 0.0
     if extract.strength and strength_row:
@@ -486,7 +504,25 @@ def match_au_catalog(
         return MatchOutcome()
     scored: list[CatalogCandidate] = []
     seen: set[str] = set()
+    ocr_blob = " ".join(
+        x
+        for x in (
+            extract.raw_text,
+            extract.brand,
+            extract.product_name,
+            extract.ingredient,
+            extract.aust_l,
+        )
+        if x
+    )
+    try:
+        from scan_fast_path import label_agrees_with_sku
+    except Exception:  # noqa: BLE001
+        label_agrees_with_sku = None  # type: ignore[assignment]
     for row in rows:
+        if callable(label_agrees_with_sku) and ocr_blob.strip():
+            if not label_agrees_with_sku(ocr_blob, row):
+                continue
         score, tier = _score_row(extract, row)
         if score < 0.28:
             continue

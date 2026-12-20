@@ -28,6 +28,7 @@ from scan_fast_path import (
     compress_image_for_scan,
     get_cached_scan,
     image_cache_key,
+    label_agrees_with_sku,
     log_scan_perf,
     match_catalog_fast,
     set_cached_scan,
@@ -49,8 +50,8 @@ from scan_pipeline import (
 MAX_RAW_UPLOAD_BYTES = 20 * 1024 * 1024
 MAX_UPLOAD_BYTES = 4 * 1024 * 1024  # post-compress safety ceiling
 # Keep ingredient-panel text readable — 1400 long edge + q≈0.82 beats 1024 crush.
-VISION_MAX_EDGE = 1400
-VISION_JPEG_QUALITY = 82
+VISION_MAX_EDGE = 1600
+VISION_JPEG_QUALITY = 86
 # Shared default; bottle Vision uses the shorter BOTTLE_VISION_TIMEOUT_SEC (8s).
 VISION_HTTP_TIMEOUT_SEC = 15
 DEFAULT_SESSION_SCAN_LIMIT = 5
@@ -76,6 +77,7 @@ HINT_TO_SAMPLE: list[tuple[tuple[str, ...], str]] = [
     (("omega", "fish oil", "鱼油", "오메가"), "demo_natures_omega"),
     (("vitamin d", "vit d", "d3", "维生素d", "维生素 d"), "demo_blackmores_d"),
     (("magnesium", "镁", "마그네슘"), "demo_swisse_mag"),
+    (("probiotics+ immune", "immune defence", "immune defense"), "demo_inner_health_probiotic"),
     (("blackmores", "澳佳宝"), "demo_blackmores_d"),
 ]
 
@@ -99,6 +101,7 @@ class BottleScan:
     aust_l: str = ""  # TGA AUST L / AUST R digits when readable on the bottle
     match_confidence: float = 0.0
     match_tier: str = ""
+    catalog_locked: bool = False
 
 
 SAMPLE_BOTTLES: list[dict[str, Any]] = [
@@ -261,6 +264,7 @@ class AnalyzeResult:
     confidence: float = 0.0
     match_tier: str = ""
     pipeline_stage: str = "routine"
+    catalog_miss: bool = False
 
     def message(self, lang: str = LANG_EN) -> str:
         if lang == LANG_ZH and self.detail_zh:
@@ -380,7 +384,7 @@ _INGREDIENT_HINTS: tuple[tuple[str, str], ...] = (
     (r"\biron\b|ferrous|ferrograd|ferritin", "Iron"),
     (r"zinc", "Zinc"),
     (r"coq10|co[\s\-]?q[\s\-]?10|ubiquinol", "CoQ10"),
-    (r"probiotic|lactobacillus|bifido", "Probiotic"),
+    (r"probiotic|probiotics\+?|lactobacillus|bifido|immune\s*defen[cs]e", "Probiotic"),
     (r"calcium", "Calcium"),
     (r"glucosamine", "Glucosamine"),
     (r"multivitamin|multi[\s\-]?vit", "Multivitamin"),
@@ -709,8 +713,8 @@ def fallback_scan_from_hint(hint: str | None = None) -> tuple[BottleScan, str | 
         free = scan_from_free_text(q, source="partial")
         token = free.brand if free.brand != "Unknown" else (q.split()[0] if q else None)
         return free, token
-    # Empty hint — soft demo placeholder the user can retake / re-pick.
-    return clone_scan(SAMPLE_BOTTLES[0]["scan"], source="demo"), None
+    # Empty hint — detected-label placeholder, never a default Swisse Magnesium SKU.
+    return scan_from_free_text("Supplement", source="partial"), None
 
 
 def _parse_json_blob(text: str) -> dict[str, Any]:
@@ -783,6 +787,7 @@ def _scan_from_dict(data: dict[str, Any], source: str) -> BottleScan:
         aust_l=aust_l,
         match_confidence=float(data.get("match_confidence") or 0.0) or 0.0,
         match_tier=str(data.get("match_tier") or ""),
+        catalog_locked=bool(data.get("catalog_locked")),
     )
 
 
@@ -850,7 +855,7 @@ def sha256_bytes(data: bytes) -> str:
 
 
 def prepare_vision_image(image_bytes: bytes) -> tuple[bytes, str]:
-    """Compress-first: allow large phone raws, then ≤1400px JPEG q≈0.82 for Vision.
+    """Compress-first: allow large phone raws, then ≤1600px JPEG q≈0.86 for Vision.
 
     Rejects only absurd raw payloads (>20MB) or images that remain >4MB after
     aggressive re-encode. Always returns JPEG RGB bytes.
@@ -874,7 +879,7 @@ def prepare_vision_image(image_bytes: bytes) -> tuple[bytes, str]:
     if not prepared:
         raise VisionLimitError("file_too_large", "Empty image upload.")
     if len(prepared) > MAX_UPLOAD_BYTES:
-        prepared = compress_image_for_scan(prepared, max_side=1280, quality=80)
+        prepared = compress_image_for_scan(prepared, max_side=1480, quality=84)
     if len(prepared) > MAX_UPLOAD_BYTES:
         raise VisionLimitError(
             "file_too_large",
@@ -1290,12 +1295,33 @@ def scan_from_candidate(cand: dict[str, Any] | Any, *, source: str = "catalog") 
     )
 
 
+def _ocr_blob_for_scan(scan: BottleScan) -> str:
+    return (
+        f"{scan.brand} {scan.product_name} {scan.main_ingredient} "
+        f"{scan.strength} {getattr(scan, 'aust_l', '')}"
+    )
+
+
+def _candidate_agrees(ocr_text: str, cand: dict[str, Any]) -> bool:
+    row = {
+        "brand": cand.get("brand"),
+        "title": cand.get("product_name") or cand.get("title") or cand.get("name"),
+        "product_name": cand.get("product_name"),
+        "raw_title": cand.get("raw_title"),
+        "main_ingredient": cand.get("ingredient") or cand.get("main_ingredient"),
+        "nutrient": cand.get("ingredient") or cand.get("nutrient"),
+        "nutrients": cand.get("nutrients") or [cand.get("ingredient") or ""],
+        "health_tags": cand.get("health_tags") or "",
+    }
+    return label_agrees_with_sku(ocr_text, row)
+
+
 def apply_catalog_match(
     scan: BottleScan,
     *,
     catalog: list[dict[str, Any]] | None = None,
 ) -> tuple[BottleScan, list[dict[str, Any]], bool, float, str]:
-    """3-tier AU catalog match. Low confidence returns up to 3 candidates."""
+    """3-tier AU catalog match. Low confidence or token mismatch never locks another SKU."""
 
     def _load() -> list[dict[str, Any]]:
         if catalog is not None:
@@ -1345,13 +1371,22 @@ def apply_catalog_match(
                     "aust_l": str(hit.get("aust_l") or extract.aust_l or ""),
                 }
             )
+        cands = [c for c in cands if _candidate_agrees(ocr_text, c)]
+        if not cands:
+            scan.match_confidence = 0.0
+            scan.match_tier = "miss"
+            scan.catalog_locked = False
+            if extract.aust_l and not scan.aust_l:
+                scan.aust_l = extract.aust_l
+            return scan, [], False, 0.0, "miss"
         best = cands[0]
-        if fast_conf >= FAST_MATCH_MIN_CONF:
+        if fast_conf >= FAST_MATCH_MIN_CONF and _candidate_agrees(ocr_text, best):
             locked = scan_from_candidate(best, source=scan.source or "catalog")
             locked.source = scan.source
             locked.aust_l = scan.aust_l or extract.aust_l or str(best.get("aust_l") or "")
             locked.match_confidence = fast_conf
             locked.match_tier = str(best.get("tier") or "keyword")
+            locked.catalog_locked = True
             locked.daily_dose = scan.daily_dose or locked.daily_dose
             if scan.total_count:
                 locked.total_count = scan.total_count
@@ -1366,25 +1401,35 @@ def apply_catalog_match(
             return locked, cands, False, fast_conf, locked.match_tier
         scan.match_confidence = fast_conf
         scan.match_tier = "keyword"
+        scan.catalog_locked = False
         if extract.aust_l and not scan.aust_l:
             scan.aust_l = extract.aust_l
+        # Below threshold: keep the OCR reading; chips only if ≥2 agreeing SKUs.
         return scan, cands, len(cands) >= 2, fast_conf, "keyword"
 
     cands = [c.as_dict() for c in outcome.candidates]
-    if outcome.best is None:
-        return scan, cands, False, 0.0, ""
-    if outcome.needs_pick or outcome.confidence < FAST_MATCH_MIN_CONF:
+    cands = [c for c in cands if _candidate_agrees(ocr_text, c)]
+    if not cands:
+        scan.catalog_locked = False
+        scan.match_confidence = 0.0
+        scan.match_tier = "miss"
+        return scan, [], False, 0.0, "miss"
+    best = cands[0]
+    best_score = float(best.get("score") or outcome.confidence or 0.0)
+    if outcome.needs_pick or best_score < FAST_MATCH_MIN_CONF or not _candidate_agrees(ocr_text, best):
         # Keep OCR reading as the working scan until the user picks a candidate.
-        scan.match_confidence = outcome.confidence
-        scan.match_tier = outcome.tier
+        scan.match_confidence = best_score
+        scan.match_tier = str(best.get("tier") or outcome.tier or "keyword")
+        scan.catalog_locked = False
         if extract.aust_l and not scan.aust_l:
             scan.aust_l = extract.aust_l
-        return scan, cands, len(cands) >= 2, outcome.confidence, outcome.tier
-    locked = scan_from_candidate(outcome.best, source=scan.source or "catalog")
+        return scan, cands, len(cands) >= 2, best_score, scan.match_tier
+    locked = scan_from_candidate(best, source=scan.source or "catalog")
     locked.source = scan.source
     locked.aust_l = scan.aust_l or extract.aust_l
-    locked.match_confidence = outcome.confidence
-    locked.match_tier = outcome.tier
+    locked.match_confidence = best_score
+    locked.match_tier = str(best.get("tier") or outcome.tier or "")
+    locked.catalog_locked = True
     # Preserve Vision serving notes when the catalog row is generic.
     locked.daily_dose = scan.daily_dose or locked.daily_dose
     if scan.total_count:
@@ -1397,7 +1442,7 @@ def apply_catalog_match(
     locked.dose_note_en = scan.dose_note_en or locked.dose_note_en
     locked.dose_note_zh = scan.dose_note_zh or locked.dose_note_zh
     locked.dose_note_ko = scan.dose_note_ko or locked.dose_note_ko
-    return locked, cands, False, outcome.confidence, outcome.tier
+    return locked, cands, False, best_score, locked.match_tier
 
 
 def analyze_bottle_image(
@@ -1602,33 +1647,57 @@ def _ko_status_line(status: str, hint: str | None = None, extra: str = "") -> st
     return f"{extra} {base}".strip() if extra else base
 
 
+_GENERIC_PHOTO_HINTS = {
+    "bottle",
+    "image",
+    "photo",
+    "img",
+    "scan",
+    "upload",
+    "jpeg",
+    "jpg",
+    "png",
+    "camera",
+    "picture",
+    "download",
+}
+
+
+def _hint_is_generic_filename(hint: str | None) -> bool:
+    tokens = [t for t in re.findall(r"[a-z0-9]+", (hint or "").lower()) if t]
+    if not tokens:
+        return True
+    return all(t in _GENERIC_PHOTO_HINTS or t.isdigit() or t.startswith("img") for t in tokens)
+
+
 def _catalog_safe_fallback(hint: str | None) -> tuple[BottleScan, str | None]:
-    """Low-confidence / Vision-miss path — never swap in a default Omega-3 sample."""
+    """Vision-miss path — never swap in Swisse Magnesium or another unrelated SKU."""
     q = re.sub(r"[_\-.]+", " ", hint or "").strip()
-    if len(q) >= 3:
-        try:
-            rows = load_catalog(DB_PATH)
-        except Exception:  # noqa: BLE001
-            rows = []
-        hits, _conf = match_catalog_fast(q, rows, top_k=3)
-        if hits:
-            top = hits[0]
-            scan = scan_from_candidate(
-                {
-                    "brand": top.get("brand"),
-                    "product_name": top.get("product_name") or top.get("title"),
-                    "ingredient": top.get("main_ingredient")
-                    or ((top.get("nutrients") or ["Supplement"])[0]),
-                    "strength": top.get("strength") or "",
-                    "total_count": top.get("total_count") or 60,
-                },
-                source="catalog",
-            )
-            return scan, str(top.get("brand") or q.split()[0])
-        free = scan_from_free_text(q, source="partial")
-        token = free.brand if free.brand != "Unknown" else q.split()[0]
-        return free, token
-    return scan_from_free_text("Supplement", source="partial"), None
+    if _hint_is_generic_filename(q) or len(q) < 3:
+        return scan_from_free_text("Supplement", source="partial"), None
+    try:
+        rows = load_catalog(DB_PATH)
+    except Exception:  # noqa: BLE001
+        rows = []
+    hits, conf = match_catalog_fast(q, rows, top_k=3)
+    if hits and conf >= FAST_MATCH_MIN_CONF and label_agrees_with_sku(q, hits[0]):
+        top = hits[0]
+        scan = scan_from_candidate(
+            {
+                "brand": top.get("brand"),
+                "product_name": top.get("product_name") or top.get("title"),
+                "ingredient": top.get("main_ingredient")
+                or ((top.get("nutrients") or ["Supplement"])[0]),
+                "strength": top.get("strength") or "",
+                "total_count": top.get("total_count") or 60,
+            },
+            source="catalog",
+        )
+        scan.catalog_locked = True
+        return scan, str(top.get("brand") or q.split()[0])
+    free = scan_from_free_text(q, source="partial")
+    token = free.brand if free.brand != "Unknown" else q.split()[0]
+    return free, token
 
 
 def analyze_upload_or_fallback(
@@ -1671,6 +1740,7 @@ def analyze_upload_or_fallback(
         matched, cands, needs_pick, conf, tier = apply_catalog_match(scan)
         _stage("catalog")
         _stage("routine")
+        locked = bool(getattr(matched, "catalog_locked", False)) and conf >= FAST_MATCH_MIN_CONF
         packed = AnalyzeResult(
             scan=matched,
             status=status,
@@ -1680,10 +1750,11 @@ def analyze_upload_or_fallback(
             matched_hint=hint,
             provider=provider,
             candidates=cands,
-            needs_pick=needs_pick or (conf < FAST_MATCH_MIN_CONF and len(cands) >= 2),
+            needs_pick=bool(needs_pick) and len(cands) >= 2 and not locked,
             confidence=conf,
             match_tier=tier,
             pipeline_stage="routine",
+            catalog_miss=not locked,
         )
         return packed
 
@@ -1766,7 +1837,7 @@ def analyze_upload_or_fallback(
 
     # Filename / prior OCR text: high-confidence catalog match skips Vision.
     hint_text = re.sub(r"[_\-.]+", " ", filename_hint or "").strip()
-    if len(hint_text) >= 3:
+    if len(hint_text) >= 3 and not _hint_is_generic_filename(hint_text):
         t_cat = time.perf_counter()
         try:
             catalog_rows = load_catalog(DB_PATH)
@@ -1775,7 +1846,11 @@ def analyze_upload_or_fallback(
         hits, hint_conf = match_catalog_fast(hint_text, catalog_rows, top_k=3)
         catalog_ms += (time.perf_counter() - t_cat) * 1000.0
         conf_out = hint_conf
-        if hits and hint_conf >= FAST_MATCH_MIN_CONF:
+        if (
+            hits
+            and hint_conf >= FAST_MATCH_MIN_CONF
+            and label_agrees_with_sku(hint_text, hits[0])
+        ):
             locked = scan_from_candidate(
                 {
                     "brand": hits[0].get("brand"),
@@ -2018,6 +2093,14 @@ def search_catalog_scan(
             "OR lower(coalesce(m.product_name,'')) LIKE '%b12%' "
             "OR lower(coalesce(d.raw_title,'')) LIKE '%b12%' "
             "OR lower(coalesce(m.main_ingredient,'')) LIKE '%b-12%')"
+        )
+    elif re.search(r"probiotic|lactobacillus|bifido|immune\s*defen[cs]e", q):
+        nutrient_clause = (
+            " AND (lower(coalesce(m.main_ingredient,'')) LIKE '%probiotic%' "
+            "OR lower(coalesce(m.product_name,'')) LIKE '%probiotic%' "
+            "OR lower(coalesce(d.raw_title,'')) LIKE '%probiotic%' "
+            "OR lower(coalesce(m.product_name,'')) LIKE '%lactobacillus%' "
+            "OR lower(coalesce(d.raw_title,'')) LIKE '%bifido%')"
         )
     with get_connection(DB_PATH) as conn:
         rows = conn.execute(

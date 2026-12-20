@@ -167,9 +167,9 @@
       };
 
       // Defaults — overridable via Streamlit args.
-      // Bottle: long edge ≤1400 + q≈0.82. Checkup stays ≤1280 via Streamlit args.
-      let MAX_EDGE = 1400;
-      let JPEG_Q = 0.82;
+      // Bottle: long edge ≤1600 + q≈0.86. Checkup stays ≤1280 via Streamlit args.
+      let MAX_EDGE = 1600;
+      let JPEG_Q = 0.86;
       let MODE = "bottle"; // bottle | checkup
 
       const camBtn = document.getElementById("camBtn");
@@ -189,7 +189,7 @@
         gallery: "Gallery",
         guide: "Align the label inside the frame",
         compressing: "Compressing photo…",
-        ready: "Ready · compressed for fast upload",
+        ready: "Ready · compressed",
         error: "Could not compress this photo. Try again.",
       };
 
@@ -313,7 +313,7 @@
         }
 
         // Prefer a readable long edge (≥1100) when the source photo allows it.
-        const minEdge = Math.min(MODE === "bottle" ? 1280 : 1100, MAX_EDGE);
+        const minEdge = Math.min(MODE === "bottle" ? 1480 : 1100, MAX_EDGE);
         let scale = Math.min(1, MAX_EDGE / Math.max(sw, sh, 1));
         if (Math.max(sw, sh) * scale < minEdge && Math.max(sw, sh) >= minEdge * 0.6) {
           scale = Math.min(MAX_EDGE / Math.max(sw, sh, 1), minEdge / Math.max(sw, sh, 1));
@@ -342,9 +342,9 @@
         // Soft second pass for bulky dumps — keep ≥1100 edge & q≥0.78 for OCR.
         const bulkyLimit = MODE === "checkup" ? 1400 * 1024 : 1800 * 1024;
         if (blob && blob.size > bulkyLimit) {
-          const floor = MODE === "bottle" ? 1280 : 1100;
+          const floor = MODE === "bottle" ? 1480 : 1100;
           const scale2 = Math.min(1, floor / Math.max(canvas.width, canvas.height, 1));
-          const q2 = Math.max(0.78, Math.min(JPEG_Q, 0.8));
+          const q2 = Math.max(0.84, Math.min(JPEG_Q, 0.86));
           if (scale2 < 1) {
             const c2 = document.createElement("canvas");
             c2.width = Math.max(1, Math.round(canvas.width * scale2));
@@ -427,14 +427,14 @@
         guideHint.textContent = labels.guide;
         MODE = (args.mode === "checkup") ? "checkup" : "bottle";
         if (typeof args.max_edge === "number" && args.max_edge >= 640) {
-          MAX_EDGE = Math.min(1400, Math.round(args.max_edge));
+          MAX_EDGE = Math.min(MODE === "checkup" ? 1280 : 1600, Math.round(args.max_edge));
         } else {
-          MAX_EDGE = MODE === "checkup" ? 1280 : 1400;
+          MAX_EDGE = MODE === "checkup" ? 1280 : 1600;
         }
         if (typeof args.jpeg_quality === "number" && args.jpeg_quality > 0.4 && args.jpeg_quality <= 0.95) {
           JPEG_Q = args.jpeg_quality;
         } else {
-          JPEG_Q = 0.82;
+          JPEG_Q = MODE === "checkup" ? 0.82 : 0.86;
         }
         guide.classList.toggle("checkup", MODE === "checkup");
         resize();

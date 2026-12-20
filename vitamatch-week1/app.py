@@ -8,6 +8,7 @@ is used only for Vision rate limits and affiliate click_logs — never name/emai
 from __future__ import annotations
 
 import base64
+import hashlib
 import html
 import json
 import os
@@ -5853,6 +5854,13 @@ def init_state() -> None:
         "nav_sheet": None,  # None | scan | language — sheet above bottom bar
         "scan_kind": None,  # None | bottle | checkup
         "scan_result": None,
+        "matched_sku": None,
+        "demo_result": None,
+        "scan_run_id": "",
+        "scan_image_sha": "",
+        "scan_result_run_id": "",
+        "scan_result_sha": "",
+        "scan_catalog_miss": False,
         "scan_query": "",
         "scan_inline_result": False,
         "scan_status_note": "",
@@ -7812,14 +7820,14 @@ def _consume_compress_component_value(value: Any, *, prefix: str = "scan") -> bo
         "original_bytes": value.get("original_bytes"),
         "compressed_bytes": value.get("compressed_bytes"),
     }
-    # New photo only — clear prior sticky result so the new shot can analyse once.
+    # New photo only — wipe prior scan outputs before the new shot can render.
     if prefix == "scan":
-        st.session_state.scan_inline_result = False
-        st.session_state.scan_status_note = ""
-        st.session_state.scan_status_kind = ""
-        st.session_state.scan_demo_reason = ""
+        _clear_bottle_scan_outputs()
         token = f"compress:{ts}:{value.get('compressed_bytes')}"
         st.session_state.scan_image_token = token
+        sha = _sha256_b64(b64)
+        st.session_state.scan_image_sha = sha
+        st.session_state.scan_run_id = f"scan:{uuid.uuid4().hex}"
     elif prefix == "checkup":
         st.session_state.checkup_result = None
     return True
@@ -7887,23 +7895,82 @@ def _clear_scan_flow_locks(*, keep_photo: bool = False) -> None:
             st.session_state.pop(k, None)
 
 
-def _reset_scan_session(*, full: bool = False) -> None:
-    """Clear inline scan result so Back / Start Over always recover the UI."""
+def _sha256_b64(b64: str) -> str:
+    try:
+        raw = base64.b64decode(b64)
+    except Exception:  # noqa: BLE001
+        raw = (b64 or "").encode("utf-8", errors="ignore")
+    return hashlib.sha256(raw or b"").hexdigest()
+
+
+def _clear_bottle_scan_outputs() -> None:
+    """Drop sticky bottle-scan outputs so a new photo cannot reuse the last SKU."""
+    st.session_state.scan_result = None
+    st.session_state.matched_sku = None
+    st.session_state.demo_result = None
     st.session_state.scan_inline_result = False
     st.session_state.scan_status_note = ""
     st.session_state.scan_status_kind = ""
     st.session_state.scan_demo_reason = ""
+    st.session_state.scan_catalog_miss = False
+    st.session_state.scan_result_run_id = ""
+    st.session_state.scan_result_sha = ""
+    st.session_state.scan_match_candidates = []
+    st.session_state.scan_needs_pick = False
     st.session_state.pop("_scan_analyzed_fp", None)
     st.session_state.pop("scan_photo_fresh", None)
     st.session_state.pop("_scan_status_banner_drawn", None)
     st.session_state.pop("_scan_attempted", None)
     st.session_state.pop("_scan_just_submitted", None)
-    st.session_state.pop("scan_match_candidates", None)
-    st.session_state.pop("scan_needs_pick", None)
     st.session_state.pop("scan_pipeline_stage", None)
+
+
+def _stamp_scan_binding(*, kind: str = "photo") -> None:
+    """Bind the current result to this upload SHA and scan_run_id."""
+    sha = str(st.session_state.get("scan_image_sha") or "")
+    if not sha:
+        b64 = st.session_state.get("scan_compressed_b64")
+        if isinstance(b64, str) and len(b64) >= 32:
+            sha = _sha256_b64(b64)
+            st.session_state.scan_image_sha = sha
+    run_id = str(st.session_state.get("scan_run_id") or "")
+    if not run_id or kind in {"search", "demo"}:
+        run_id = f"{kind}:{uuid.uuid4().hex}"
+        st.session_state.scan_run_id = run_id
+    st.session_state.scan_result_sha = sha
+    st.session_state.scan_result_run_id = run_id
+
+
+def _scan_result_matches_current_upload() -> bool:
+    """Render only when the stored result belongs to the current photo + run."""
+    result = st.session_state.get("scan_result")
+    if result is None:
+        return False
+    run_id = str(st.session_state.get("scan_run_id") or "")
+    result_run = str(st.session_state.get("scan_result_run_id") or "")
+    if not run_id or not result_run or run_id != result_run:
+        return False
+    b64 = st.session_state.get("scan_compressed_b64")
+    current_sha = str(st.session_state.get("scan_image_sha") or "")
+    if isinstance(b64, str) and len(b64) >= 32:
+        live_sha = _sha256_b64(b64)
+        if current_sha and current_sha != live_sha:
+            return False
+        result_sha = str(st.session_state.get("scan_result_sha") or "")
+        if result_sha and result_sha != live_sha:
+            return False
+        if current_sha and result_sha and current_sha != result_sha:
+            return False
+    return True
+
+
+def _reset_scan_session(*, full: bool = False) -> None:
+    """Clear inline scan result so Back / Start Over always recover the UI."""
+    _clear_bottle_scan_outputs()
     if full:
-        st.session_state.scan_result = None
         st.session_state.scan_query = ""
+        st.session_state.scan_run_id = ""
+        st.session_state.scan_image_sha = ""
         _clear_scan_flow_locks(keep_photo=False)
     else:
         _clear_scan_flow_locks(keep_photo=True)
@@ -8102,15 +8169,18 @@ def _execute_bottle_analyse(
     lang: str,
     compressed: dict[str, Any] | None = None,
 ) -> None:
-    """Sync bottle analyse — always writes scan_result (never stuck pending)."""
-    from scan_bottle import fallback_scan_from_hint
+    """Sync bottle analyse — writes only a result bound to this photo SHA + run id."""
+    from scan_bottle import scan_from_free_text
 
     # Ignore leftover locks from a timed-out prior run.
     _clear_scan_flow_locks(keep_photo=True)
     st.session_state.pop("scan_photo_fresh", None)
     st.session_state.scan_needs_pick = False
     st.session_state.scan_match_candidates = []
+    st.session_state.scan_catalog_miss = False
     st.session_state["_scan_fast_catalog"] = False
+    if not st.session_state.get("scan_run_id"):
+        st.session_state.scan_run_id = f"scan:{uuid.uuid4().hex}"
 
     has_key = vision_keys_present()
     b64 = None
@@ -8144,18 +8214,41 @@ def _execute_bottle_analyse(
 
             t_upload = time.perf_counter()
             try:
-                raw = compress_image_for_scan(raw, max_side=1400, quality=82) or raw
+                raw = compress_image_for_scan(raw, max_side=1600, quality=86) or raw
             except Exception:  # noqa: BLE001
                 pass
+            # Bind to the uploaded session JPEG, not a later server re-encode.
+            if isinstance(b64, str) and len(b64) >= 32:
+                st.session_state.scan_image_sha = _sha256_b64(b64)
             st.session_state["_scan_upload_ms"] = (time.perf_counter() - t_upload) * 1000.0
             _paint_stage("ocr")
-            # Catalog-first: filename / prior query so a slow Vision call still has a match.
+            # Catalog-first only when the filename itself names a product — never bottle.jpg.
             hint_q = re.sub(r"[_\-.]+", " ", filename_hint or "").strip()
             fast = None
-            if len(hint_q) >= 3:
+            generic_hint = hint_q.lower() in {
+                "",
+                "bottle",
+                "bottle jpg",
+                "image",
+                "image jpg",
+                "photo",
+                "img",
+            } or hint_q.lower().startswith("img ")
+            if len(hint_q) >= 3 and not generic_hint:
                 try:
                     fast = search_catalog_scan(hint_q, allow_free_text=False)
                 except Exception:  # noqa: BLE001
+                    fast = None
+            if fast is not None:
+                from scan_fast_path import label_agrees_with_sku
+
+                fast_row = {
+                    "brand": getattr(fast, "brand", ""),
+                    "product_name": getattr(fast, "product_name", ""),
+                    "main_ingredient": getattr(fast, "main_ingredient", ""),
+                    "title": getattr(fast, "product_name", ""),
+                }
+                if not label_agrees_with_sku(hint_q, fast_row):
                     fast = None
             if fast is not None:
                 _persist_scan(fast)
@@ -8217,9 +8310,11 @@ def _execute_bottle_analyse(
             st.session_state.scan_status_kind = "search"
             st.session_state.scan_status_note = t("scan_stage_fast_catalog", lang)
         else:
-            fb, _hint = fallback_scan_from_hint(filename_hint)
+            hint = re.sub(r"[_\-.]+", " ", filename_hint or "").strip()
+            fb = scan_from_free_text(hint if hint and hint.lower() not in {"bottle jpg", "bottle", "image jpg"} else "Supplement", source="partial")
             _persist_scan(fb)
             st.session_state.scan_status_kind = "partial"
+            st.session_state.scan_catalog_miss = True
         st.session_state.scan_inline_result = True
         # Fallback result is on screen — do NOT sticky-set scan_partial_note
         # (banner only fires on just_submitted + zero results).
@@ -8235,7 +8330,14 @@ def _execute_bottle_analyse(
         else:
             _persist_scan(result.scan)
             st.session_state.scan_status_kind = result.status
-            if result.status in {"vision", "cache", "search"}:
+            miss = bool(getattr(result, "catalog_miss", False)) and not bool(
+                getattr(result.scan, "catalog_locked", False)
+            )
+            st.session_state.scan_catalog_miss = miss
+            if miss:
+                st.session_state.scan_status_kind = "partial"
+                st.session_state.scan_status_note = ""
+            elif result.status in {"vision", "cache", "search"}:
                 st.session_state.scan_status_note = result.message(lang)
             elif result.status == "partial" or result.status in busy_kinds:
                 st.session_state.scan_status_kind = "partial"
@@ -8273,7 +8375,7 @@ def render_compress_capture(
 ) -> dict[str, Any] | None:
     """Client JPEG compress before Streamlit upload.
 
-    Bottle: long edge ≤1400px · JPEG q≈0.82 (AUST L / panel type).
+    Bottle: long edge ≤1600px · JPEG q≈0.86 (AUST L / small label type).
     Checkup: long edge ≤1280px · JPEG q≈0.82.
     """
     lang = current_lang()
@@ -8281,9 +8383,9 @@ def render_compress_capture(
     q = (
         float(jpeg_quality)
         if isinstance(jpeg_quality, (int, float))
-        else 0.82
+        else (0.82 if is_checkup else 0.86)
     )
-    edge = 1280 if is_checkup else 1400
+    edge = 1280 if is_checkup else 1600
     payload = _compress_photo_component(
         camera_label=t("compress_camera", lang),
         gallery_label=t("compress_gallery", lang),
@@ -8310,13 +8412,7 @@ def render_compress_capture(
     if not isinstance(b64, str) or not b64:
         render_inapp_browser_banner(lang)
         return None
-    meta = st.session_state.get(f"{prefix}_compressed_meta") or {}
-    orig = meta.get("original_bytes")
-    comp = meta.get("compressed_bytes")
-    if isinstance(orig, int) and isinstance(comp, int) and orig > 0:
-        st.caption(
-            f"{t('compress_ready', lang)} · {max(1, orig // 1024)}KB → {max(1, comp // 1024)}KB"
-        )
+    # Ready line lives once in the compress component status — do not repeat it here.
     if st.button(t("compress_clear", lang), key=f"{prefix}_compress_clear", use_container_width=True):
         for k in (
             f"{prefix}_compressed_b64",
@@ -8326,6 +8422,10 @@ def render_compress_capture(
             f"_{prefix}_compress_ts",
         ):
             st.session_state.pop(k, None)
+        if prefix == "scan":
+            _clear_bottle_scan_outputs()
+            st.session_state.scan_run_id = ""
+            st.session_state.scan_image_sha = ""
         st.rerun()
     render_inapp_browser_banner(lang)
     return {
@@ -8832,8 +8932,18 @@ def render_recommend_step() -> None:
             st.rerun()
 
 
-def _persist_scan(scan) -> None:
+def _persist_scan(scan, *, kind: str = "photo") -> None:
     st.session_state.scan_result = scan_to_dict(scan)
+    sku = ""
+    if scan is not None:
+        sku = str(getattr(scan, "product_name", "") or "")
+        brand = str(getattr(scan, "brand", "") or "")
+        st.session_state.matched_sku = f"{brand} · {sku}".strip(" ·") or None
+        if str(getattr(scan, "source", "") or "") == "demo":
+            st.session_state.demo_result = scan_to_dict(scan)
+        else:
+            st.session_state.demo_result = None
+    _stamp_scan_binding(kind=kind)
 
 
 def _duty_free_basket() -> list[dict[str, Any]]:
@@ -10780,12 +10890,16 @@ def render_scan_mode() -> None:
         except Exception:  # noqa: BLE001
             found = None
         if found is None:
-            # Empty query or API/catalog miss → popular demo / hint fallback.
-            found, _hint = fallback_scan_from_hint(q or "magnesium")
-            if found is None:
-                found = sample_by_id("demo_swisse_mag") or sample_by_id(
-                    SAMPLE_BOTTLES[0]["id"]
-                )
+            from scan_bottle import scan_from_free_text
+
+            if q:
+                found = scan_from_free_text(q, source="free_text")
+            else:
+                found, _hint = fallback_scan_from_hint("magnesium")
+                if found is None:
+                    found = sample_by_id("demo_swisse_mag") or sample_by_id(
+                        SAMPLE_BOTTLES[0]["id"]
+                    )
         src = str(getattr(found, "source", "") or "")
         # Search/demo results are complete 4-block answers — never mark as OCR partial.
         if src == "search":
@@ -10808,7 +10922,8 @@ def render_scan_mode() -> None:
         st.session_state["_scan_just_submitted"] = True
         st.session_state.pop("scan_photo_fresh", None)
         st.session_state.pop("_scan_status_banner_drawn", None)
-        _persist_scan(found)
+        st.session_state.scan_catalog_miss = False
+        _persist_scan(found, kind="search")
 
     with st.expander(t("scan_demo", lang), expanded=False):
         st.caption(t("scan_demo_hint", lang))
@@ -10843,7 +10958,8 @@ def render_scan_mode() -> None:
                         st.session_state["_scan_just_submitted"] = True
                         st.session_state.pop("scan_photo_fresh", None)
                         st.session_state.pop("_scan_status_banner_drawn", None)
-                        _persist_scan(demo)
+                        st.session_state.scan_catalog_miss = False
+                        _persist_scan(demo, kind="demo")
 
     with st.expander(t("scan_advanced", lang), expanded=False):
         env_info = load_vision_env(env_path=_ENV_FILE)
@@ -10854,27 +10970,14 @@ def render_scan_mode() -> None:
         st.caption(t("vision_key_status", lang) + key_state)
         st.caption(t("scan_api_note", lang))
 
-    # Single sticky result renderer — survives Streamlit reruns; never pending-only.
+    # Single sticky result renderer — only the current photo SHA + scan_run_id.
     st.session_state.pop("_scan_status_banner_drawn", None)
-    scan = scan_from_session(st.session_state.get("scan_result"))
-    if scan is None and st.session_state.get("scan_inline_result"):
-        from scan_bottle import fallback_scan_from_hint
-
-        scan, _hint = fallback_scan_from_hint(
-            str(st.session_state.get("scan_compressed_name") or "magnesium")
-        )
-        if scan is None:
-            scan = sample_by_id("demo_swisse_mag")
-        if scan is not None:
-            _persist_scan(scan)
-            # Keep existing kind if demo/search. Do NOT sticky-set scan_partial_note
-            # when a fallback result exists — banner only fires on just_submitted + 0 results.
-            if not st.session_state.get("scan_status_kind"):
-                st.session_state.scan_status_kind = "partial"
-            if str(st.session_state.get("scan_status_note") or "").strip() == t(
-                "scan_partial_note", lang
-            ):
-                st.session_state.scan_status_note = ""
+    scan = None
+    if _scan_result_matches_current_upload():
+        scan = scan_from_session(st.session_state.get("scan_result"))
+    elif st.session_state.get("scan_result") is not None:
+        # Stale SKU from a previous bottle / search must not paint over a new shot.
+        st.session_state.scan_inline_result = False
     if scan is not None:
         st.session_state.scan_inline_result = True
         kind = (st.session_state.get("scan_status_kind") or "").strip()
@@ -10911,6 +11014,8 @@ def render_scan_mode() -> None:
                         type="primary" if idx == 0 else "secondary",
                     ):
                         picked = scan_from_candidate(cand, source="catalog")
+                        picked.catalog_locked = True
+                        st.session_state.scan_catalog_miss = False
                         _persist_scan(picked)
                         st.session_state.scan_needs_pick = False
                         st.session_state.scan_status_kind = "search"
@@ -10945,8 +11050,40 @@ def render_scan_mode() -> None:
         holding_pick = bool(st.session_state.get("scan_needs_pick")) and len(
             st.session_state.get("scan_match_candidates") or []
         ) >= 2
+        catalog_miss = bool(st.session_state.get("scan_catalog_miss")) and kind not in {
+            "search",
+            "demo",
+        }
+        if catalog_miss:
+            detected_brand = (getattr(scan, "brand", None) or "").strip() or "—"
+            detected_name = (getattr(scan, "product_name", None) or "").strip() or "—"
+            detected_ing = (getattr(scan, "main_ingredient", None) or "").strip()
+            st.markdown(
+                (
+                    '<div class="scan-block">'
+                    f'<p class="scan-block-label">{esc(t("scan_detected_label", lang))}</p>'
+                    f"<p><strong>{esc(detected_brand)}</strong> · {esc(detected_name)}"
+                    + (f" · {esc(detected_ing)}" if detected_ing else "")
+                    + "</p>"
+                    f'<p><span class="scan-pill">{esc(t("scan_catalog_unregistered", lang))}</span></p>'
+                    f"<p>{esc(t('scan_catalog_unregistered_hint', lang))}</p>"
+                    "</div>"
+                ),
+                unsafe_allow_html=True,
+            )
+            pick_cols = st.columns(4, gap="small")
+            for idx, nutrient in enumerate(("Probiotic", "Magnesium", "Vitamin D", "Omega-3")):
+                with pick_cols[idx]:
+                    if st.button(
+                        nutrient,
+                        key=f"scan_miss_ing_{nutrient}",
+                        use_container_width=True,
+                    ):
+                        st.session_state.scan_query = nutrient
+                        st.session_state["_scan_focus_search"] = True
+                        st.rerun()
         try:
-            if not holding_pick:
+            if not holding_pick and not catalog_miss:
                 render_scan_result(scan)
         except Exception as exc:  # noqa: BLE001
             import logging

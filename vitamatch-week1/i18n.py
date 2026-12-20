@@ -104,9 +104,9 @@ UI: dict[str, dict[str, str]] = {
      'ko': '사진 압축 중…',
  },
  'compress_ready': {
-     'zh': '已压缩，可快速上传',
-     'en': 'Ready · compressed for fast upload',
-     'ko': '압축 완료 · 빠르게 업로드됩니다',
+     'zh': '已就绪 · 已压缩',
+     'en': 'Ready · compressed',
+     'ko': 'Ready · compressed',
  },
  'compress_error': {
      'zh': '压缩失败，请重试',
@@ -624,6 +624,21 @@ UI: dict[str, dict[str, str]] = {
      'zh': '目录中无完全匹配 SKU — 已根据你输入的品牌/成分/含量生成分析。',
      'en': 'No exact catalog SKU — built this analysis from the brand, ingredient and strength you entered.',
      'ko': '카탈로그에 완전 일치 SKU가 없어 입력한 브랜드·성분·함량으로 분석을 구성했습니다.',
+ },
+ 'scan_detected_label': {
+     'zh': '识别到的标签',
+     'en': 'Detected label',
+     'ko': '인식된 라벨',
+ },
+ 'scan_catalog_unregistered': {
+     'zh': 'AU 目录未登记 / 需确认',
+     'en': 'AU catalog unregistered / needs confirmation',
+     'ko': 'AU 카탈로그 미등록/확인 필요',
+ },
+ 'scan_catalog_unregistered_hint': {
+     'zh': '未锁定其他产品卡片。请在下方搜索，或点选成分。',
+     'en': 'No other product card was locked. Search below, or pick an ingredient.',
+     'ko': '다른 제품 카드는 잠그지 않았습니다. 아래에서 검색하거나 성분을 선택하세요.',
  },
  'scan_partial_note': {
      'zh': '已根据可读信息生成分析。可用更清晰照片重拍，或直接选择产品/成分。',
