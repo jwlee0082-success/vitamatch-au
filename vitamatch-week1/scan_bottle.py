@@ -1751,39 +1751,104 @@ def search_catalog_scan(
     if isinstance(cached_q, BottleScan):
         return cached_q
 
-    def _fuzzy() -> BottleScan | None:
-        try:
-            catalog = load_catalog(DB_PATH)
-        except Exception:  # noqa: BLE001
-            catalog = []
-        outcome = fast_catalog_from_hint(original, catalog)
-        if outcome.best is not None and outcome.best.score >= 0.62:
-            return scan_from_candidate(outcome.best, source="search")
-        return None
-
-    fuzzy = run_with_timeout(_fuzzy, SEARCH_TIMEOUT_SEC, default=None)
-    if isinstance(fuzzy, BottleScan):
-        cache_put_query(original, scan_to_dict(fuzzy))
-        return fuzzy
-
     init_db(DB_PATH)
+    tokens = [tok for tok in q.split() if len(tok) >= 2][:4] or [q]
+    token_sql = " AND ".join(
+        [
+            "("
+            "lower(coalesce(m.brand,'')) LIKE ? OR "
+            "lower(coalesce(m.product_name,'')) LIKE ? OR "
+            "lower(coalesce(d.raw_title,'')) LIKE ? OR "
+            "lower(coalesce(m.main_ingredient,'')) LIKE ?"
+            ")"
+            for _ in tokens
+        ]
+    )
+    params: list[str] = []
+    for tok in tokens:
+        like = f"%{tok}%"
+        params.extend([like, like, like, like])
+    # Keep Vitamin D / C / B12 distinct — the letter "d" alone is too short for LIKE.
+    nutrient_clause = ""
+    if re.search(r"vitamin\s*d|\bd3\b", q):
+        nutrient_clause = (
+            " AND (lower(coalesce(m.main_ingredient,'')) LIKE '%vitamin d%' "
+            "OR lower(coalesce(m.product_name,'')) LIKE '%vitamin d%' "
+            "OR lower(coalesce(d.raw_title,'')) LIKE '%vitamin d%' "
+            "OR lower(coalesce(m.product_name,'')) LIKE '%d3%' "
+            "OR lower(coalesce(d.raw_title,'')) LIKE '%d3%')"
+        )
+    elif re.search(r"vitamin\s*c\b|ascorbic", q):
+        nutrient_clause = (
+            " AND (lower(coalesce(m.main_ingredient,'')) LIKE '%vitamin c%' "
+            "OR lower(coalesce(m.product_name,'')) LIKE '%vitamin c%' "
+            "OR lower(coalesce(d.raw_title,'')) LIKE '%vitamin c%')"
+        )
+    elif re.search(r"b[\s\-]?12|cobalamin", q):
+        nutrient_clause = (
+            " AND (lower(coalesce(m.main_ingredient,'')) LIKE '%b12%' "
+            "OR lower(coalesce(m.product_name,'')) LIKE '%b12%' "
+            "OR lower(coalesce(d.raw_title,'')) LIKE '%b12%' "
+            "OR lower(coalesce(m.main_ingredient,'')) LIKE '%b-12%')"
+        )
     with get_connection(DB_PATH) as conn:
         rows = conn.execute(
-            """
+            f"""
             SELECT m.brand, m.product_name, m.main_ingredient, m.total_count, m.dose_amount, m.dose_unit,
                    d.raw_title
             FROM products_master m
             JOIN weekly_deals d ON d.product_id = m.product_id
-            WHERE lower(coalesce(m.brand,'')) LIKE ?
-               OR lower(coalesce(m.product_name,'')) LIKE ?
-               OR lower(coalesce(d.raw_title,'')) LIKE ?
-               OR lower(coalesce(m.main_ingredient,'')) LIKE ?
+            WHERE {token_sql}{nutrient_clause}
             ORDER BY d.sale_price ASC
-            LIMIT 1
+            LIMIT 24
             """,
-            (f"%{q}%", f"%{q}%", f"%{q}%", f"%{q}%"),
+            params,
         ).fetchall()
+    if rows:
+        from scan_pipeline import extract_label_fields, match_au_catalog
+
+        catalog_rows = [
+            {
+                "sku_id": f"search-{i}",
+                "brand": r["brand"],
+                "product_name": r["product_name"],
+                "main_ingredient": r["main_ingredient"],
+                "raw_title": r["raw_title"],
+                "dose_amount": r["dose_amount"],
+                "dose_unit": r["dose_unit"],
+                "total_count": r["total_count"],
+                "sale_price": 0,
+            }
+            for i, r in enumerate(rows)
+        ]
+        ranked = match_au_catalog(
+            extract_label_fields(ocr_text=original, scan_name=original),
+            catalog_rows,
+            limit=3,
+        )
+        if ranked.best is not None:
+            pick_i = int(str(ranked.best.sku_id).split("-")[-1])
+            if 0 <= pick_i < len(rows):
+                rows = [rows[pick_i]]
+            else:
+                rows = rows[:1]
+        else:
+            rows = rows[:1]
     if not rows:
+        def _fuzzy() -> BottleScan | None:
+            try:
+                catalog = load_catalog(DB_PATH)
+            except Exception:  # noqa: BLE001
+                catalog = []
+            outcome = fast_catalog_from_hint(original, catalog)
+            if outcome.best is not None and outcome.best.score >= 0.62:
+                return scan_from_candidate(outcome.best, source="search")
+            return None
+
+        fuzzy = run_with_timeout(_fuzzy, SEARCH_TIMEOUT_SEC, default=None)
+        if isinstance(fuzzy, BottleScan):
+            cache_put_query(original, scan_to_dict(fuzzy))
+            return fuzzy
         # Soft match against demo bottles
         for item in SAMPLE_BOTTLES:
             scan = item["scan"]

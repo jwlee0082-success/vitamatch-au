@@ -28,6 +28,30 @@ SEARCH_TIMEOUT_SEC = 2.5
 _AUST_L_RE = re.compile(r"\bAUST\s*L\s*[:#.]?\s*(\d{4,8})\b", re.I)
 _AUST_R_RE = re.compile(r"\bAUST\s*R\s*[:#.]?\s*(\d{4,8})\b", re.I)
 _STRENGTH_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(mg|mcg|µg|ug|iu|g)\b", re.I)
+_KNOWN_BRANDS: tuple[str, ...] = (
+    "nature's own",
+    "natures own",
+    "ethical nutrients",
+    "healthy care",
+    "herbs of gold",
+    "inner health",
+    "blackmores",
+    "cenovis",
+    "swisse",
+    "ostelin",
+    "bioglan",
+    "thompson's",
+    "thompsons",
+    "musashi",
+    "caruso's",
+    "carusos",
+    "brauer",
+    "elevit",
+    "ferrograd",
+    "centrum",
+    "now foods",
+    "life space",
+)
 
 
 def normalize_query(text: str | None) -> str:
@@ -289,6 +313,14 @@ def extract_label_fields(
         or extract_aust_l(blob)
     )
     brand = str(data.get("brand") or scan_brand or "").strip()
+    if not brand or brand.lower() in {"unknown", "supplement"}:
+        blob_brand = blob.lower()
+        for known in sorted(_KNOWN_BRANDS, key=len, reverse=True):
+            if known in blob_brand:
+                brand = known.replace("natures own", "nature's own").title()
+                if known in {"nature's own", "natures own"}:
+                    brand = "Nature's Own"
+                break
     name = str(data.get("product_name") or data.get("name") or scan_name or "").strip()
     ingredient = str(
         data.get("main_ingredient") or data.get("ingredient") or scan_ingredient or ""
@@ -415,18 +447,32 @@ def _score_row(extract: LabelExtract, row: dict[str, Any]) -> tuple[float, str]:
         str_s = 0.85
 
     fuzzy = 0.42 * brand_s + 0.40 * name_s + 0.12 * ing_s + 0.06 * str_s
+    # A typed/OCR brand must beat a same-ingredient SKU from another brand.
+    brand_mismatch = bool(extract.brand) and brand_s < 0.55
+    qblob = normalize_query(extract.raw_text or extract.product_name)
+    rblob = normalize_query(blob)
+
+    def _penalize(score: float) -> float:
+        if brand_mismatch:
+            score *= 0.45
+        for extra in ("calcium", "k2", "magnesium", "zinc"):
+            if extra in rblob and extra not in qblob and extra != normalize_query(extract.ingredient):
+                score -= 0.10
+        return max(score, 0.0)
+
     if brand_s >= 0.86 and name_s >= 0.72:
-        return max(fuzzy, 0.84), "fuzzy"
+        return _penalize(max(fuzzy, 0.84)), "fuzzy"
     actives = 0.62 * ing_s + 0.23 * str_s + 0.15 * brand_s
     if ing_s >= 0.7 or (
         extract.ingredient
         and normalize_query(extract.ingredient)
         in normalize_query(f"{ing_row} {row.get('product_name') or ''}")
     ):
-        return max(actives, 0.56 + 0.18 * str_s + 0.1 * brand_s + 0.08 * name_s), "actives"
+        score = max(actives, 0.56 + 0.18 * str_s + 0.1 * brand_s + 0.08 * name_s)
+        return _penalize(score), "actives"
     best = max(fuzzy, actives)
     tier = "fuzzy" if fuzzy >= actives else "actives"
-    return best, tier
+    return _penalize(best), tier
 
 
 def match_au_catalog(
